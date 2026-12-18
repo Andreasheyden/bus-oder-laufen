@@ -72,6 +72,8 @@
   li span:last-child { white-space:nowrap; color:var(--navy); font-weight:700; font-variant-numeric:tabular-nums; }
   footer { padding:14px 20px calc(14px + env(safe-area-inset-bottom)); background:#fff; text-align:center; font-size:12px; }
   footer a { color:var(--navy); }
+  footer p { margin:4px 0 0; font-size:14px; }
+  footer p a { display:inline-block; padding:8px 6px; }
 </style>
 </head>
 <body>
@@ -99,7 +101,8 @@
     <button id="aendern" type="button"></button>
   </form>
 </main>
-<footer>Fahrplan: <a href="https://transitous.org/sources/">Transitous</a> · Karte: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · Wetter: <a href="https://open-meteo.com/">Open-Meteo</a></footer>
+<footer>Fahrplan: <a href="https://transitous.org/sources/">Transitous</a> · Karte: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · Wetter: <a href="https://open-meteo.com/">Open-Meteo</a>
+  <p><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p></footer>
 
 <script type="module">
 // Fahrplan, Fußweg und Empfehlung. Bewusst ohne React, damit es einzeln testbar ist.
@@ -314,14 +317,14 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel) {
     zeilen: [['Direkt zum Ziel', km(fuss.m)]],
     maps: { text: 'Route in Google Maps', url: route(ziel.pos) },
   });
+  const fussMitWetter = { ...fussKarte, wetter: lage };
 
   return {
     ziel: ziel.name,
     stand: uhr(jetzt),
     titel: fahren ? `Nimm ${artikel}${linien.join(' + ')}` : 'Lauf los',
     grund,
-    wetter: lage,
-    karten: fahren ? [fahrtKarte, fussKarte] : [fussKarte, fahrtKarte],
+    karten: fahren ? [fahrtKarte, fussMitWetter] : [fussMitWetter, fahrtKarte],
   };
 }
 
@@ -432,12 +435,12 @@ function el(tag, text, cls) {
   return e;
 }
 
-function karteZeigen(k, wetter) {
+function karteZeigen(k) {
   const c = el('div', null, `card${k.empfohlen ? ' best' : ''}`);
   const top = el('div', null, 'top');
   top.append(el('h2', k.titel), el('span', k.eta, 'eta'));
   c.append(top, el('div', k.info, 'sub'));
-  if (k.empfohlen && wetter) c.append(el('div', wetter.text, `wetter${wetter.nass ? ' nass' : ''}`));
+  if (k.wetter) c.append(el('div', k.wetter.text, `wetter${k.wetter.nass ? ' nass' : ''}`));
   if (k.live) c.append(el('div', k.live.text, `live ${k.live.art}`));
   if (k.zeiten) {
     const zeit = el('div', null, 'zeit');
@@ -462,7 +465,7 @@ function zeige(e) {
   $('nach').textContent = `Ziel: ${e.ziel}`;
   if ($('head').textContent !== e.titel) $('head').textContent = e.titel;
   $('why').textContent = e.grund;
-  $('cards').replaceChildren(...e.karten.map(k => karteZeigen(k, e.wetter)));
+  $('cards').replaceChildren(...e.karten.map(karteZeigen));
   $('stand').textContent = `Stand ${e.stand}, aktualisiert sich automatisch`;
   $('result').hidden = $('stand').hidden = false;
   ticken();
