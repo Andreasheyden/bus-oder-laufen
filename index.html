@@ -44,8 +44,8 @@
   #result, #cards { display:grid; gap:14px; }
   h1 { margin:0; color:var(--navy); font:500 36px/1.2 var(--schmal); }
   #why { margin:-8px 0 4px; }
-  #wetter { margin:-4px 0 4px; font-size:15px; }
-  #wetter.nass { color:var(--navy); font-weight:700; }
+  .wetter { font-size:15px; line-height:1.4; margin-top:4px; }
+  .wetter.nass { color:var(--navy); font-weight:700; }
   #letzte p { display:flex; justify-content:space-between; align-items:center; margin:10px 0 0; font-size:14px; }
   #letzte button { width:100%; min-height:46px; padding:10px 14px; border:1px solid var(--linie); background:#fff; color:#222; font:15px/1.35 Helvetica,Arial,sans-serif; text-align:left; text-transform:none; letter-spacing:0; }
   #letzte button + button { border-top:0; }
@@ -80,7 +80,6 @@
   <section id="result" hidden>
     <div aria-live="polite"><p id="nach"></p><h1 id="head"></h1></div>
     <p id="why"></p>
-    <p id="wetter" hidden></p>
     <div id="cards"></div>
   </section>
   <p id="stand" hidden></p>
@@ -433,11 +432,12 @@ function el(tag, text, cls) {
   return e;
 }
 
-function karteZeigen(k) {
+function karteZeigen(k, wetter) {
   const c = el('div', null, `card${k.empfohlen ? ' best' : ''}`);
   const top = el('div', null, 'top');
   top.append(el('h2', k.titel), el('span', k.eta, 'eta'));
   c.append(top, el('div', k.info, 'sub'));
+  if (k.empfohlen && wetter) c.append(el('div', wetter.text, `wetter${wetter.nass ? ' nass' : ''}`));
   if (k.live) c.append(el('div', k.live.text, `live ${k.live.art}`));
   if (k.zeiten) {
     const zeit = el('div', null, 'zeit');
@@ -462,10 +462,7 @@ function zeige(e) {
   $('nach').textContent = `Ziel: ${e.ziel}`;
   if ($('head').textContent !== e.titel) $('head').textContent = e.titel;
   $('why').textContent = e.grund;
-  $('wetter').textContent = e.wetter?.text ?? '';
-  $('wetter').hidden = !e.wetter;
-  $('wetter').className = e.wetter?.nass ? 'nass' : '';
-  $('cards').replaceChildren(...e.karten.map(karteZeigen));
+  $('cards').replaceChildren(...e.karten.map(k => karteZeigen(k, e.wetter)));
   $('stand').textContent = `Stand ${e.stand}, aktualisiert sich automatisch`;
   $('result').hidden = $('stand').hidden = false;
   ticken();
