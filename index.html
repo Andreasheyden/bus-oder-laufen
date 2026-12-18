@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bus/Laufen">
+<meta name="theme-color" content="#ffffff">
+<title>Bus oder laufen?</title>
+<style>
+  :root { --navy:#000040; --gold:#c49922; --goldhell:#f3ebd3; --grau:#e6ebed; --text:#505050; --linie:#d3dadd;
+          --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; color-scheme:light; }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  html { background:var(--grau); }
+  body { margin:0; min-height:100dvh; background:var(--grau); color:var(--text); font:16px/1.5 Helvetica,Arial,sans-serif; display:flex; flex-direction:column; }
+  header { background:#fff; color:var(--navy); box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(16px + env(safe-area-inset-top)) 20px 14px; }
+  header div { width:100%; max-width:460px; margin:auto; }
+  header p { width:max-content; margin:0; font:500 32px/1.15 var(--schmal); }
+  header span { display:block; margin-left:72px; font-size:20px; }
+  main { width:100%; max-width:500px; margin:auto; padding:28px 20px; display:grid; gap:20px; }
+  button { width:100%; min-height:72px; border:0; border-bottom:5px solid var(--gold); border-radius:0; background:var(--navy); color:#fff;
+           font:500 22px var(--schmal); text-transform:uppercase; letter-spacing:.04em; cursor:pointer; }
+  button:disabled { opacity:.7; cursor:progress; }
+  button:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
+  form { display:grid; gap:14px; }
+  label { display:block; margin-bottom:4px; color:var(--navy); font:500 18px var(--schmal); }
+  input { width:100%; min-height:50px; padding:10px 14px; border:1px solid #7d878c; border-radius:0; background:#fff; color:#222; font:16px Helvetica,Arial,sans-serif; -webkit-appearance:none; appearance:none; }
+  input::placeholder { color:#666; opacity:1; }
+  input:focus-visible { outline:3px solid var(--gold); outline-offset:0; }
+  #treffer { background:#fff; border:1px solid #7d878c; border-top:0; }
+  #treffer button { display:block; min-height:46px; padding:10px 14px; border:0; border-top:1px solid var(--linie); background:#fff; color:#222;
+                    font:15px/1.35 Helvetica,Arial,sans-serif; text-align:left; text-transform:none; letter-spacing:0; }
+  #treffer button:hover { background:var(--goldhell); }
+  #treffer button:focus-visible { outline-offset:-3px; }
+  #hinweis { margin:6px 0 0; font-size:14px; }
+  #aendern { min-height:44px; margin:-6px 0 -10px; border:0; background:none; color:var(--navy); font:15px Helvetica,Arial,sans-serif; text-decoration:underline; text-transform:none; letter-spacing:0; }
+  #nach { margin:0 0 2px; font-size:15px; }
+  #status { margin:0; text-align:center; }
+  #status:empty { display:none; }
+  #result, #cards { display:grid; gap:14px; }
+  h1 { margin:0; color:var(--navy); font:500 36px/1.2 var(--schmal); }
+  #why { margin:-8px 0 4px; }
+  .card { background:#fff; padding:16px 18px; border-left:5px solid transparent; }
+  .card.best { border-left-color:var(--gold); }
+  .card.best::before { content:"Empfehlung"; display:inline-block; margin-bottom:6px; padding:1px 8px; background:var(--goldhell); color:var(--navy);
+                       font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
+  .top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; color:var(--navy); font-family:var(--schmal); }
+  h2 { margin:0; font-size:24px; font-weight:500; }
+  .eta { font-size:34px; line-height:1.2; font-weight:500; font-variant-numeric:tabular-nums; }
+  .sub { font-size:15px; }
+  ol { list-style:none; margin:12px 0 0; padding:12px 0 0; border-top:1px solid var(--linie); display:grid; gap:6px; font-size:15px; }
+  li { display:flex; justify-content:space-between; gap:16px; }
+  li span:last-child { white-space:nowrap; color:var(--navy); font-weight:700; font-variant-numeric:tabular-nums; }
+  footer { padding:14px 20px calc(14px + env(safe-area-inset-bottom)); background:#fff; text-align:center; font-size:12px; }
+  footer a { color:var(--navy); }
+</style>
+</head>
+<body>
+<header><div><p>Bus oder laufen?<span>Köln</span></p></div></header>
+<main>
+  <section id="result" aria-live="polite" hidden>
+    <div><p id="nach"></p><h1 id="head"></h1></div>
+    <p id="why"></p>
+    <div id="cards"></div>
+  </section>
+  <p id="status" role="status"></p>
+  <form id="form">
+    <div>
+      <label for="adresse" id="label"></label>
+      <input id="adresse" type="search" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+      <div id="treffer" hidden></div>
+      <p id="hinweis">Die Adresse wird nur auf diesem Gerät gespeichert. Zum Berechnen geht sie an den Fahrplandienst Transitous.</p>
+    </div>
+    <button id="go" type="submit">Verbindung prüfen</button>
+    <button id="aendern" type="button"></button>
+  </form>
+</main>
+<footer>Fahrplan: <a href="https://transitous.org/sources/">Transitous</a> · Karte: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></footer>
+
+<script>
+// ---- Einstellungen ----
+const SPEICHER = "ziel"; // die Zieladresse liegt nur im Browser dieses Geräts
+const WARTEZEIT_S = 60;      // Mindestpuffer an der Haltestelle
+const GLEICHSTAND_S = 120;   // bis zu diesem Unterschied gilt: laufen
+const API = "https://api.transitous.org/api";
+
+const $ = id => document.getElementById(id);
+const ms = t => new Date(t).getTime();
+const uhr = t => new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
+const min = s => Math.max(0, Math.round(s / 60)) + " min";
+const km = m => (m / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " km";
+
+async function api(path, params) {
+  const r = await fetch(`${API}/${path}?${new URLSearchParams(params)}`, { signal: AbortSignal.timeout(20000) });
+  if (!r.ok) throw new Error("Die Fahrplanauskunft antwortet gerade nicht (Fehler " + r.status + ").");
+  return r.json();
+}
+
+function standort() {
+  return new Promise((ok, fail) => {
+    if (!navigator.geolocation) return fail(new Error("Dieses Gerät gibt keinen Standort frei."));
+    navigator.geolocation.getCurrentPosition(p => ok(p.coords), e => fail(new Error(
+      e.code === 1 ? "Ohne Standort geht es nicht. Bitte erlaube den Zugriff in den Browser-Einstellungen."
+                   : "Dein Standort ließ sich nicht bestimmen. Bitte versuch es noch einmal.")),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 15000 });
+  });
+}
+
+async function fussweg(von, nach) {
+  const d = await api("v5/plan", { fromPlace: von, toPlace: nach, directModes: "WALK", transitModes: "", maxDirectTime: 21600 });
+  const w = (d.direct || [])[0];
+  return w ? { s: w.duration, m: w.legs.reduce((a, l) => a + (l.distance || 0), 0) } : null;
+}
+
+const busPlan = (von, jetzt, ziel) => api("v5/plan", { fromPlace: von, toPlace: ziel.pos, time: new Date(jetzt).toISOString(),
+  transitModes: "BUS", directModes: "", numItineraries: 6, maxPreTransitTime: 1800, maxPostTransitTime: 1800 });
+
+async function besterBus(von, jetzt, ziel) {
+  const plan = await busPlan(von, jetzt, ziel);
+  const optionen = (plan.itineraries || []).map(it => {
+    const i = it.legs.findIndex(l => l.mode !== "WALK");
+    if (i < 0 || it.legs.some(l => l.cancelled)) return null;
+    const fahrten = it.legs.filter(l => l.mode !== "WALK");
+    const hin = it.legs.slice(0, i).reduce((a, l) => a + l.duration, 0);
+    const ab = ms(it.legs[i].startTime);
+    const warten = (ab - jetzt) / 1000 - hin;
+    const letzte = fahrten.at(-1);
+    return { hin, ab, warten, an: ms(letzte.endTime), ende: ms(it.endTime), fahrten, aus: letzte.to };
+  }).filter(o => o && o.warten >= WARTEZEIT_S).sort((a, b) => a.ende - b.ende || b.ab - a.ab);
+  const o = optionen[0];
+  return o ? { ...o, rest: (o.ende - o.an) / 1000, eta: o.ende } : null;
+}
+
+// ---- Gespeichertes Ziel ----
+function ladeZiel() {
+  try { const z = JSON.parse(localStorage.getItem(SPEICHER)); return z && z.name && z.pos ? z : null; } catch { return null; }
+}
+
+function modus(neu) {
+  einrichten = neu; gewaehlt = null; listeZu();
+  $("adresse").value = "";
+  $("adresse").placeholder = einrichten ? "Straße, Hausnummer, Ort" : `Sonst: ${gespeichert.name}`;
+  $("label").textContent = einrichten ? "Deine Zieladresse" : "Anderes Ziel (optional)";
+  $("hinweis").hidden = !einrichten;
+  $("go").textContent = einrichten ? "Ziel speichern" : "Verbindung prüfen";
+  $("aendern").textContent = einrichten ? "Abbrechen" : "Gespeichertes Ziel ändern";
+  $("aendern").hidden = !gespeichert;
+  $("status").textContent = "";
+  $("result").hidden = true;
+}
+
+// ---- Adresssuche ----
+let gespeichert = ladeZiel(), einrichten = !gespeichert, gewaehlt = null, suchNr = 0, timer;
+async function suche(text) {
+  const treffer = await api("v1/geocode", { text, language: "de", place: "50.94,6.96", placeBias: 2 });
+  const gesehen = new Set();
+  return treffer.map(t => {
+    const ort = ((t.areas || []).find(a => a.default) || {}).name;
+    const strasse = t.type === "PLACE" && t.street ? [t.street, t.houseNumber].filter(Boolean).join(" ") : "";
+    const name = [t.name, strasse, [t.zip, ort].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+    return { name, pos: `${t.lat},${t.lon}` };
+  }).filter(t => !gesehen.has(t.name) && gesehen.add(t.name)).slice(0, 5);
+}
+
+function listeZu() { clearTimeout(timer); suchNr++; $("treffer").hidden = true; }
+
+async function zielBestimmen() {
+  const text = $("adresse").value.trim();
+  if (!text && einrichten) throw new Error("Bitte gib deine Zieladresse ein.");
+  if (!text) return gespeichert;
+  if (gewaehlt && gewaehlt.name === text) return gewaehlt;
+  const [erster] = await suche(text);
+  if (!erster) throw new Error("Diese Adresse habe ich nicht gefunden. Bitte prüfe die Schreibweise.");
+  return erster;
+}
+
+$("adresse").oninput = () => {
+  listeZu(); gewaehlt = null;
+  const text = $("adresse").value.trim(), nr = suchNr;
+  if (text.length < 4) return;
+  timer = setTimeout(async () => {
+    let liste; try { liste = await suche(text); } catch { return; } // beim Absenden wird erneut gesucht
+    if (nr !== suchNr || !liste.length) return;
+    $("treffer").replaceChildren(...liste.map(z => {
+      const b = el("button", z.name); b.type = "button";
+      b.onclick = () => { gewaehlt = z; $("adresse").value = z.name; listeZu(); $("go").focus(); };
+      return b;
+    }));
+    $("treffer").hidden = false;
+  }, 350);
+};
+
+function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+
+function karte(titel, eta, jetzt, best, zeilen) {
+  const c = el("div", null, "card" + (best ? " best" : ""));
+  const top = el("div", null, "top"); top.append(el("h2", titel), el("span", eta ? uhr(eta) : "–", "eta"));
+  c.append(top, el("div", eta ? `Ankunft in ${min((eta - jetzt) / 1000)}` : "In nächster Zeit keine passende Verbindung", "sub"));
+  if (zeilen.length) {
+    const ol = el("ol");
+    for (const [a, b] of zeilen) { const li = el("li"); li.append(el("span", a), el("span", b)); ol.append(li); }
+    c.append(ol);
+  }
+  return c;
+}
+
+function zeige(bus, fuss, jetzt, genau, ziel) {
+  $("nach").textContent = `Ziel: ${ziel.name}`;
+  const fussEta = fuss && jetzt + fuss.s * 1000;
+  const vorteil = bus && fuss ? (fussEta - bus.eta) / 1000 : null; // > 0: Bus ist früher da
+  const nimmBus = bus && (!fuss || vorteil > GLEICHSTAND_S);
+  const linien = bus && bus.fahrten.map(f => f.routeShortName || f.displayName).join(" + ");
+
+  $("head").textContent = nimmBus ? `Nimm den Bus ${linien}` : "Lauf los";
+  $("why").textContent =
+    !bus ? "Gerade passt kein Bus." :
+    !fuss ? "Einen Fußweg habe ich nicht gefunden." :
+    nimmBus ? `Du bist ${min(vorteil)} früher da als zu Fuß.` :
+    vorteil < -GLEICHSTAND_S ? `Du bist ${min(-vorteil)} früher da als mit dem Bus.` :
+    "Beides dauert fast gleich lang, und zu Fuß hängst du nicht vom Bus ab.";
+  if (genau > 200) $("why").textContent += ` Achtung: Dein Standort ist nur auf etwa ${Math.round(genau)} m genau.`;
+
+  const b = [];
+  if (bus) {
+    const f = bus.fahrten, live = f.every(x => x.realTime);
+    b.push([`Zur Haltestelle ${f[0].from.name.replace(/^Köln /, "")}`, min(bus.hin)],
+           [`Warten, Abfahrt ${uhr(bus.ab)} (${live ? "live" : "laut Fahrplan"})`, min(bus.warten)],
+           [`Bus ${linien} bis ${bus.aus.name.replace(/^Köln /, "")}`, min((bus.an - bus.ab) / 1000)],
+           ["Zu Fuß zum Ziel", min(bus.rest)]);
+  }
+  const busKarte = karte("Bus", bus && bus.eta, jetzt, nimmBus, b);
+  const fussKarte = karte("Zu Fuß", fussEta, jetzt, !nimmBus, fuss ? [["Direkt zum Ziel", km(fuss.m)]] : []);
+  $("cards").replaceChildren(...(nimmBus ? [busKarte, fussKarte] : [fussKarte, busKarte]));
+  $("result").hidden = false;
+}
+
+$("form").onsubmit = async ev => {
+  ev.preventDefault(); listeZu(); $("adresse").blur();
+  const knopf = $("go"), status = $("status");
+  knopf.disabled = $("aendern").disabled = true; $("result").hidden = true;
+  try {
+    if (einrichten) {
+      status.textContent = "Adresse wird gesucht …";
+      const neu = await zielBestimmen();
+      try { localStorage.setItem(SPEICHER, JSON.stringify(neu)); }
+      catch { throw new Error("Dein Browser erlaubt das Speichern nicht. Im privaten Modus merkt sich die App kein Ziel."); }
+      gespeichert = neu;
+      modus(false);
+      status.textContent = `Gespeichert: ${neu.name}`;
+      return;
+    }
+    status.textContent = "Standort wird bestimmt …";
+    const [c, ziel] = await Promise.all([standort(), zielBestimmen()]);
+    const von = `${c.latitude.toFixed(5)},${c.longitude.toFixed(5)}`, jetzt = Date.now();
+    status.textContent = "Bus und Fußweg werden verglichen …";
+    const [bus, fuss] = await Promise.all([besterBus(von, jetzt, ziel), fussweg(von, ziel.pos)]);
+    if (!bus && !fuss) throw new Error("Von hier habe ich weder Bus noch Fußweg gefunden.");
+    zeige(bus, fuss, jetzt, c.accuracy, ziel);
+    scrollTo({ top: 0 });
+    status.textContent = "";
+    knopf.textContent = "Neu berechnen";
+  } catch (e) {
+    status.textContent = e.name === "TimeoutError" || e instanceof TypeError
+      ? "Keine Verbindung zur Fahrplanauskunft. Bitte versuch es noch einmal." : e.message;
+  } finally { knopf.disabled = $("aendern").disabled = false; }
+};
+
+$("aendern").onclick = () => { modus(!einrichten); if (einrichten) $("adresse").focus(); };
+modus(einrichten);
+</script>
+</body>
+</html>
