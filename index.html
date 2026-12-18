@@ -50,6 +50,10 @@
   h2 { margin:0; font-size:24px; font-weight:500; }
   .eta { font-size:34px; line-height:1.2; font-weight:500; font-variant-numeric:tabular-nums; }
   .sub { font-size:15px; }
+  .live { display:inline-block; margin-top:8px; padding:3px 9px; font-size:14px; font-weight:700; }
+  .live.gut { background:#e0f0e5; color:#1d5c34; }
+  .live.spaet { background:#fbe5e2; color:#9c1c10; }
+  .live.offen { background:var(--grau); color:var(--text); font-weight:400; }
   ol { list-style:none; margin:12px 0 0; padding:12px 0 0; border-top:1px solid var(--linie); display:grid; gap:6px; font-size:15px; }
   li { display:flex; justify-content:space-between; gap:16px; }
   li span:last-child { white-space:nowrap; color:var(--navy); font-weight:700; font-variant-numeric:tabular-nums; }
@@ -194,10 +198,22 @@ $("adresse").oninput = () => {
 
 function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
 
-function karte(titel, eta, jetzt, best, zeilen) {
+// Pünktlichkeit des ersten Busses; die Ankunftszeiten rechnen Verspätungen bereits ein.
+function puenktlichkeit(fahrt) {
+  if (!fahrt.realTime) return { art: "offen", text: "Keine Live-Daten, Zeiten laut Fahrplan" };
+  const diff = Math.round((ms(fahrt.startTime) - ms(fahrt.scheduledStartTime)) / 60000);
+  if (!diff) return { art: "gut", text: "Pünktlich (live)" };
+  const zeiten = `${uhr(fahrt.startTime)} statt ${uhr(fahrt.scheduledStartTime)}`;
+  return diff > 0
+    ? { art: "spaet", text: `${diff} min Verspätung: ${zeiten}` }
+    : { art: "spaet", text: `${-diff} min zu früh: ${zeiten}` };
+}
+
+function karte(titel, eta, jetzt, best, zeilen, live) {
   const c = el("div", null, "card" + (best ? " best" : ""));
   const top = el("div", null, "top"); top.append(el("h2", titel), el("span", eta ? uhr(eta) : "–", "eta"));
   c.append(top, el("div", eta ? `Ankunft in ${min((eta - jetzt) / 1000)}` : "In nächster Zeit keine passende Verbindung", "sub"));
+  if (live) c.append(el("div", live.text, "live " + live.art));
   if (zeilen.length) {
     const ol = el("ol");
     for (const [a, b] of zeilen) { const li = el("li"); li.append(el("span", a), el("span", b)); ol.append(li); }
@@ -224,13 +240,13 @@ function zeige(bus, fuss, jetzt, genau, ziel) {
 
   const b = [];
   if (bus) {
-    const f = bus.fahrten, live = f.every(x => x.realTime);
+    const f = bus.fahrten;
     b.push([`Zur Haltestelle ${f[0].from.name.replace(/^Köln /, "")}`, min(bus.hin)],
-           [`Warten, Abfahrt ${uhr(bus.ab)} (${live ? "live" : "laut Fahrplan"})`, min(bus.warten)],
+           [`Warten, Abfahrt ${uhr(bus.ab)}`, min(bus.warten)],
            [`Bus ${linien} bis ${bus.aus.name.replace(/^Köln /, "")}`, min((bus.an - bus.ab) / 1000)],
            ["Zu Fuß zum Ziel", min(bus.rest)]);
   }
-  const busKarte = karte("Bus", bus && bus.eta, jetzt, nimmBus, b);
+  const busKarte = karte("Bus", bus && bus.eta, jetzt, nimmBus, b, bus && puenktlichkeit(bus.fahrten[0]));
   const fussKarte = karte("Zu Fuß", fussEta, jetzt, !nimmBus, fuss ? [["Direkt zum Ziel", km(fuss.m)]] : []);
   $("cards").replaceChildren(...(nimmBus ? [busKarte, fussKarte] : [fussKarte, busKarte]));
   $("result").hidden = false;
