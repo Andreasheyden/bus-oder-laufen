@@ -44,6 +44,13 @@
   #result, #cards { display:grid; gap:14px; }
   h1 { margin:0; color:var(--navy); font:500 36px/1.2 var(--schmal); }
   #why { margin:-8px 0 4px; }
+  #wetter { margin:-4px 0 4px; font-size:15px; }
+  #wetter.nass { color:var(--navy); font-weight:700; }
+  #letzte p { display:flex; justify-content:space-between; align-items:center; margin:10px 0 0; font-size:14px; }
+  #letzte button { width:100%; min-height:46px; padding:10px 14px; border:1px solid var(--linie); background:#fff; color:#222; font:15px/1.35 Helvetica,Arial,sans-serif; text-align:left; text-transform:none; letter-spacing:0; }
+  #letzte button + button { border-top:0; }
+  #letzte button:hover { background:var(--goldhell); }
+  #letzte #vergessen { width:auto; min-height:44px; padding:0 0 0 14px; border:0; background:none; color:var(--navy); font-size:14px; text-decoration:underline; }
   .card { background:#fff; padding:16px 18px; border-left:5px solid transparent; }
   .card.best { border-left-color:var(--gold); }
   .card.best::before { content:"Empfehlung"; display:inline-block; margin-bottom:6px; padding:1px 8px; background:var(--goldhell); color:var(--navy);
@@ -73,6 +80,7 @@
   <section id="result" hidden>
     <div aria-live="polite"><p id="nach"></p><h1 id="head"></h1></div>
     <p id="why"></p>
+    <p id="wetter" hidden></p>
     <div id="cards"></div>
   </section>
   <p id="stand" hidden></p>
@@ -82,13 +90,17 @@
       <label for="adresse" id="label"></label>
       <input id="adresse" type="search" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
       <div id="treffer" hidden></div>
+      <div id="letzte" hidden>
+        <p>Letzte Ziele <button id="vergessen" type="button">Löschen</button></p>
+        <div id="liste"></div>
+      </div>
       <p id="hinweis">Die Adresse wird nur auf diesem Gerät gespeichert. Zum Berechnen geht sie an den Fahrplandienst Transitous.</p>
     </div>
     <button id="go" type="submit">Verbindung prüfen</button>
     <button id="aendern" type="button"></button>
   </form>
 </main>
-<footer>Fahrplan: <a href="https://transitous.org/sources/">Transitous</a> · Karte: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></footer>
+<footer>Fahrplan: <a href="https://transitous.org/sources/">Transitous</a> · Karte: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · Wetter: <a href="https://open-meteo.com/">Open-Meteo</a></footer>
 
 <script type="module">
 // Fahrplan, Fußweg und Empfehlung. Bewusst ohne React, damit es einzeln testbar ist.
@@ -149,6 +161,41 @@ async function bestimmeZiel(eingabe, gewaehlt) {
   const [erster] = await sucheAdresse(text);
   if (!erster) throw new Error('Diese Adresse habe ich nicht gefunden. Bitte prüfe die Schreibweise.');
   return erster;
+}
+
+// Neuestes zuerst, ohne Doppelte, höchstens drei.
+const merkeZiel = (liste, ziel) => [ziel, ...liste.filter(z => z.name !== ziel.name)].slice(0, 3);
+
+// WMO-Wettercodes, jeweils bis einschließlich
+const WETTER = [
+  [0, 'klar'], [1, 'meist klar'], [2, 'wolkig'], [3, 'bedeckt'], [48, 'Nebel'], [55, 'Nieselregen'],
+  [57, 'gefrierender Nieselregen'], [61, 'leichter Regen'], [63, 'Regen'], [65, 'starker Regen'],
+  [67, 'gefrierender Regen'], [71, 'leichter Schneefall'], [73, 'Schneefall'], [75, 'starker Schneefall'],
+  [77, 'Schneegriesel'], [80, 'leichte Schauer'], [81, 'Schauer'], [82, 'heftige Schauer'], [86, 'Schneeschauer'],
+  [94, 'wechselhaft'], [99, 'Gewitter'],
+];
+
+// Das Wetter ist Beiwerk: Klappt es nicht, erscheint einfach keins.
+async function wetter(latitude, longitude) {
+  const abbruch = new AbortController();
+  const timer = setTimeout(() => abbruch.abort(), 5000);
+  try {
+    // Auf etwa 1 km gerundet, genauer muss der Wetterdienst den Standort nicht kennen.
+    const antwort = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(2)}&longitude=${longitude.toFixed(2)}`
+      + '&current=temperature_2m,precipitation,weather_code&minutely_15=precipitation&forecast_minutely_15=5', { signal: abbruch.signal });
+    if (!antwort.ok) return null;
+    const { current, minutely_15: bald } = await antwort.json();
+    const code = current.weather_code;
+    const lage = WETTER.find(([bis]) => code <= bis)?.[1] ?? 'wechselhaft';
+    const nass = code >= 51 || current.precipitation > 0;
+    const regenBald = !nass && bald.precipitation.reduce((a, b) => a + b, 0) >= 0.2;
+    const hinweis = nass ? ' Denk an Schirm oder Jacke.' : regenBald ? ' In der nächsten Stunde kann es nass werden.' : '';
+    return { text: `Wetter: ${Math.round(current.temperature_2m) || 0} °C, ${lage}.${hinweis}`, nass: nass || regenBald };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function fussweg(von, nach) {
@@ -226,7 +273,9 @@ function puenktlichkeit(fahrt) {
 async function vergleiche({ latitude, longitude, accuracy }, ziel) {
   const jetzt = Date.now();
   const von = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
-  const [fahrt, fuss] = await Promise.all([besteFahrt(von, jetzt, ziel), fussweg(von, ziel.pos)]);
+  const [fahrt, fuss, lage] = await Promise.all([
+    besteFahrt(von, jetzt, ziel), fussweg(von, ziel.pos), wetter(latitude, longitude),
+  ]);
   if (!fahrt && !fuss) throw new Error('Von hier habe ich weder Verbindung noch Fußweg gefunden.');
 
   const fussEta = fuss && jetzt + fuss.s * 1000;
@@ -272,6 +321,7 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel) {
     stand: uhr(jetzt),
     titel: fahren ? `Nimm ${artikel}${linien.join(' + ')}` : 'Lauf los',
     grund,
+    wetter: lage,
     karten: fahren ? [fahrtKarte, fussKarte] : [fussKarte, fahrtKarte],
   };
 }
@@ -298,6 +348,21 @@ function speichereZiel(ziel) {
   }
 }
 
+function ladeLetzte() {
+  try {
+    const liste = JSON.parse(localStorage.getItem('letzte'));
+    return Array.isArray(liste) ? liste.filter(z => z?.name && z?.pos).slice(0, 3) : [];
+  } catch {
+    return [];
+  }
+}
+function setzeLetzte(liste) {
+  letzte = liste;
+  try { localStorage.setItem('letzte', JSON.stringify(liste)); } catch { /* dann nur bis zum Schließen */ }
+  zeigeLetzte();
+}
+
+let letzte = ladeLetzte();
 let gespeichert = ladeZiel(), einrichten = !gespeichert, gewaehlt = null, suchNr = 0, timer;
 let ergebnis = null, letztesZiel = null, laedt = false, letzterVersuch = 0, runden = 0;
 
@@ -326,7 +391,19 @@ function modus(neu) {
   $('aendern').textContent = einrichten ? 'Abbrechen' : 'Gespeichertes Ziel ändern';
   $('aendern').hidden = !gespeichert;
   $('status').textContent = '';
+  zeigeLetzte();
 }
+
+function zeigeLetzte() {
+  const liste = letzte.filter(z => z.name !== gespeichert?.name);
+  $('letzte').hidden = einrichten || !liste.length;
+  $('liste').replaceChildren(...liste.map(z => {
+    const b = el('button', z.name); b.type = 'button';
+    b.onclick = () => { if (laedt) return; $('adresse').value = z.name; gewaehlt = z; absenden(); };
+    return b;
+  }));
+}
+$('vergessen').onclick = () => setzeLetzte([]);
 
 // ---- Vorschläge ----
 function listeZu() { clearTimeout(timer); suchNr++; $('treffer').hidden = true; }
@@ -385,6 +462,9 @@ function zeige(e) {
   $('nach').textContent = `Ziel: ${e.ziel}`;
   if ($('head').textContent !== e.titel) $('head').textContent = e.titel;
   $('why').textContent = e.grund;
+  $('wetter').textContent = e.wetter?.text ?? '';
+  $('wetter').hidden = !e.wetter;
+  $('wetter').className = e.wetter?.nass ? 'nass' : '';
   $('cards').replaceChildren(...e.karten.map(karteZeigen));
   $('stand').textContent = `Stand ${e.stand}, aktualisiert sich automatisch`;
   $('result').hidden = $('stand').hidden = false;
@@ -427,8 +507,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---- Knopf ----
-$('form').onsubmit = async ev => {
-  ev.preventDefault();
+async function absenden() {
   if (laedt) return;
   listeZu(); $('adresse').blur(); leeren();
   const knopf = $('go'), status = $('status');
@@ -439,9 +518,7 @@ $('form').onsubmit = async ev => {
       const neu = await bestimmeZiel($('adresse').value, gewaehlt);
       speichereZiel(neu);
       gespeichert = neu;
-      modus(false);
-      status.textContent = `Gespeichert: ${neu.name}`;
-      return;
+      modus(false); // und gleich losrechnen
     }
     status.textContent = 'Standort wird bestimmt …';
     const eingabe = $('adresse').value;
@@ -450,6 +527,7 @@ $('form').onsubmit = async ev => {
     const neu = await vergleiche(position, ziel);
     letztesZiel = ziel; letzterVersuch = Date.now(); runden = 0;
     zeige(neu);
+    if (ziel.name !== gespeichert.name) setzeLetzte(merkeZiel(letzte, ziel));
     scrollTo({ top: 0 });
     status.textContent = '';
     knopf.textContent = 'Neu berechnen';
@@ -458,10 +536,12 @@ $('form').onsubmit = async ev => {
   } finally {
     laedt = knopf.disabled = $('aendern').disabled = false;
   }
-};
+}
+$('form').onsubmit = ev => { ev.preventDefault(); absenden(); };
 
 $('aendern').onclick = () => { modus(!einrichten); if (einrichten) $('adresse').focus(); };
 modus(einrichten);
+if (gespeichert) absenden(); // Sofortstart
 </script>
 </body>
 </html>
