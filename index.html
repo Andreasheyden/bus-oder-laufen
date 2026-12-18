@@ -6,6 +6,8 @@
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bus/Laufen">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#ffffff">
 <title>Bus oder laufen?</title>
 <style>
@@ -54,6 +56,10 @@
   .live.gut { background:#e0f0e5; color:#1d5c34; }
   .live.spaet { background:#fbe5e2; color:#9c1c10; }
   .live.offen { background:var(--grau); color:var(--text); font-weight:400; }
+  .zeit { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-top:12px; padding:6px 12px; background:var(--navy); color:#fff; font:500 20px/1.5 var(--schmal); }
+  .zeit b { font-size:28px; font-weight:500; font-variant-numeric:tabular-nums; }
+  .maps { display:flex; align-items:center; min-height:44px; margin:8px 0 -10px; color:var(--navy); font-size:15px; }
+  #stand { margin:-10px 0 0; text-align:center; font-size:13px; }
   ol { list-style:none; margin:12px 0 0; padding:12px 0 0; border-top:1px solid var(--linie); display:grid; gap:6px; font-size:15px; }
   li { display:flex; justify-content:space-between; gap:16px; }
   li span:last-child { white-space:nowrap; color:var(--navy); font-weight:700; font-variant-numeric:tabular-nums; }
@@ -64,11 +70,12 @@
 <body>
 <header><div><p>Bus oder laufen?<span>Köln</span></p></div></header>
 <main>
-  <section id="result" aria-live="polite" hidden>
-    <div><p id="nach"></p><h1 id="head"></h1></div>
+  <section id="result" hidden>
+    <div aria-live="polite"><p id="nach"></p><h1 id="head"></h1></div>
     <p id="why"></p>
     <div id="cards"></div>
   </section>
+  <p id="stand" hidden></p>
   <p id="status" role="status"></p>
   <form id="form">
     <div>
@@ -83,207 +90,377 @@
 </main>
 <footer>Fahrplan: <a href="https://transitous.org/sources/">Transitous</a> · Karte: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a></footer>
 
-<script>
-// ---- Einstellungen ----
-const SPEICHER = "ziel"; // die Zieladresse liegt nur im Browser dieses Geräts
-const WARTEZEIT_S = 60;      // Mindestpuffer an der Haltestelle
-const GLEICHSTAND_S = 120;   // bis zu diesem Unterschied gilt: laufen
-const API = "https://api.transitous.org/api";
+<script type="module">
+// Fahrplan, Fußweg und Empfehlung. Bewusst ohne React, damit es einzeln testbar ist.
 
-const $ = id => document.getElementById(id);
+const WARTEZEIT_S = 60; // Mindestpuffer an der Haltestelle
+const AN_HALTESTELLE_S = 120; // wer so nah dran ist, braucht keinen Puffer
+const GLEICHSTAND_S = 120; // bis zu diesem Unterschied gilt: laufen
+const VERKEHRSMITTEL = 'BUS,TRAM,SUBWAY,SUBURBAN,REGIONAL_RAIL,REGIONAL_FAST_RAIL'; // ohne Fernzüge
+const API = 'https://api.transitous.org/api';
+
 const ms = t => new Date(t).getTime();
-const uhr = t => new Date(t).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Berlin" });
-const min = s => Math.max(0, Math.round(s / 60)) + " min";
-const km = m => (m / 1000).toLocaleString("de-DE", { maximumFractionDigits: 1 }) + " km";
+const uhr = t =>
+  new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
+const min = s => `${Math.max(0, Math.round(s / 60))} min`;
+const km = m => `${(m / 1000).toFixed(1).replace('.', ',').replace(',0', '')} km`;
+const ohneKoeln = name => name.replace(/^Köln /, '');
 
-async function api(path, params) {
-  const r = await fetch(`${API}/${path}?${new URLSearchParams(params)}`, { signal: AbortSignal.timeout(20000) });
-  if (!r.ok) throw new Error("Die Fahrplanauskunft antwortet gerade nicht (Fehler " + r.status + ").");
-  return r.json();
+async function api(pfad, parameter) {
+  const query = Object.entries(parameter)
+    .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
+    .join('&');
+  const abbruch = new AbortController();
+  const timer = setTimeout(() => abbruch.abort(), 20000);
+  let daten, status;
+  try {
+    const antwort = await fetch(`${API}/${pfad}?${query}`, {
+      signal: abbruch.signal,
+    });
+    status = antwort.status;
+    if (antwort.ok) daten = await antwort.json();
+  } catch {
+    throw new Error('Keine Verbindung zur Fahrplanauskunft. Bitte versuch es noch einmal.');
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!daten) throw new Error(`Die Fahrplanauskunft antwortet gerade nicht (Fehler ${status}).`);
+  return daten;
 }
 
+async function sucheAdresse(text) {
+  const treffer = await api('v1/geocode', { text, language: 'de', place: '50.94,6.96', placeBias: 2 });
+  const gesehen = new Set();
+  return treffer
+    .map(t => {
+      const ort = (t.areas || []).find(a => a.default)?.name;
+      const strasse = t.type === 'PLACE' && t.street ? [t.street, t.houseNumber].filter(Boolean).join(' ') : '';
+      const name = [t.name, strasse, [t.zip, ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      return { name, pos: `${t.lat},${t.lon}` };
+    })
+    .filter(t => !gesehen.has(t.name) && gesehen.add(t.name))
+    .slice(0, 5);
+}
+
+async function bestimmeZiel(eingabe, gewaehlt) {
+  const text = eingabe.trim();
+  if (!text) throw new Error('Bitte gib deine Zieladresse ein.');
+  if (gewaehlt?.name === text) return gewaehlt;
+  const [erster] = await sucheAdresse(text);
+  if (!erster) throw new Error('Diese Adresse habe ich nicht gefunden. Bitte prüfe die Schreibweise.');
+  return erster;
+}
+
+async function fussweg(von, nach) {
+  const plan = await api('v5/plan', {
+    fromPlace: von, toPlace: nach, directModes: 'WALK', transitModes: '', maxDirectTime: 21600,
+  });
+  const weg = plan.direct?.[0];
+  return weg ? { s: weg.duration, m: weg.legs.reduce((a, l) => a + (l.distance || 0), 0) } : null;
+}
+
+const fahrplan = (von, jetzt, ziel) => api('v5/plan', {
+  fromPlace: von, toPlace: ziel.pos, time: new Date(jetzt).toISOString(),
+  transitModes: VERKEHRSMITTEL, directModes: '', numItineraries: 6, maxPreTransitTime: 1800, maxPostTransitTime: 1800,
+});
+
+const linie = f => `${f.mode === 'BUS' ? 'Bus' : 'Bahn'} ${f.routeShortName || f.displayName}`;
+const sekunden = (von, bis) => (ms(bis) - ms(von)) / 1000;
+const route = pos => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(pos)}&travelmode=walking`;
+
+// Was der Countdown gerade anzeigen soll. null: Abfahrt vorbei, neu berechnen.
+function countdown({ losgehen, spaetestens, abfahrt }, jetzt) {
+  const rest = bis => {
+    const s = Math.ceil((bis - jetzt) / 1000);
+    const zwei = n => String(n).padStart(2, '0');
+    const h = Math.floor(s / 3600);
+    return `${h ? `${h}:${zwei(Math.floor(s / 60) % 60)}` : Math.floor(s / 60)}:${zwei(s % 60)}`;
+  };
+  if (jetzt < losgehen) return { was: 'Losgehen in', wert: rest(losgehen) };
+  if (jetzt < spaetestens) return { was: 'Jetzt losgehen!', wert: rest(spaetestens) };
+  if (jetzt < abfahrt) return { was: 'Abfahrt in', wert: rest(abfahrt) };
+  return null;
+}
+
+async function besteFahrt(von, jetzt, ziel) {
+  const plan = await fahrplan(von, jetzt, ziel);
+  const [beste] = (plan.itineraries || [])
+    .map(it => {
+      const i = it.legs.findIndex(l => l.mode !== 'WALK');
+      if (i < 0 || it.legs.some(l => l.cancelled)) return null;
+      const fahrten = it.legs.filter(l => l.mode !== 'WALK');
+      const hin = it.legs.slice(0, i).reduce((a, l) => a + l.duration, 0);
+      const ab = ms(fahrten[0].startTime);
+      return { hin, ab, warten: (ab - jetzt) / 1000 - hin, eta: ms(it.endTime), fahrten };
+    })
+    .filter(o => o && o.warten >= (o.hin <= AN_HALTESTELLE_S ? 0 : WARTEZEIT_S))
+    .sort((a, b) => a.eta - b.eta || a.fahrten.length - b.fahrten.length || b.ab - a.ab);
+  return beste || null;
+}
+
+function fahrtZeilen({ hin, ab, warten, eta, fahrten }) {
+  const zeilen = [
+    [`Zur Haltestelle ${ohneKoeln(fahrten[0].from.name)}`, min(hin)],
+    [`Warten, Abfahrt ${uhr(ab)}`, min(warten)],
+  ];
+  fahrten.forEach((f, i) => {
+    if (i) zeilen.push([`Umsteigen, Abfahrt ${uhr(f.startTime)}`, min(sekunden(fahrten[i - 1].endTime, f.startTime))]);
+    zeilen.push([`${linie(f)} bis ${ohneKoeln(f.to.name)}`, min(sekunden(f.startTime, f.endTime))]);
+  });
+  zeilen.push(['Zu Fuß zum Ziel', min((eta - ms(fahrten[fahrten.length - 1].endTime)) / 1000)]);
+  return zeilen;
+}
+
+// Pünktlichkeit der ersten Fahrt; die Ankunftszeiten rechnen Verspätungen bereits ein.
+function puenktlichkeit(fahrt) {
+  if (!fahrt.realTime) return { art: 'offen', text: 'Keine Live-Daten, Zeiten laut Fahrplan' };
+  const diff = Math.round((ms(fahrt.startTime) - ms(fahrt.scheduledStartTime)) / 60000);
+  if (!diff) return { art: 'gut', text: 'Pünktlich (live)' };
+  const zeiten = `${uhr(fahrt.startTime)} statt ${uhr(fahrt.scheduledStartTime)}`;
+  return diff > 0
+    ? { art: 'spaet', text: `${diff} min Verspätung: ${zeiten}` }
+    : { art: 'spaet', text: `${-diff} min zu früh: ${zeiten}` };
+}
+
+// Liefert alles, was die Oberfläche anzeigt, fertig formuliert.
+async function vergleiche({ latitude, longitude, accuracy }, ziel) {
+  const jetzt = Date.now();
+  const von = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+  const [fahrt, fuss] = await Promise.all([besteFahrt(von, jetzt, ziel), fussweg(von, ziel.pos)]);
+  if (!fahrt && !fuss) throw new Error('Von hier habe ich weder Verbindung noch Fußweg gefunden.');
+
+  const fussEta = fuss && jetzt + fuss.s * 1000;
+  const vorteil = fahrt && fuss ? (fussEta - fahrt.eta) / 1000 : null; // > 0: mit Bus oder Bahn früher da
+  const fahren = Boolean(fahrt && (!fuss || vorteil > GLEICHSTAND_S));
+  const linien = fahrt?.fahrten.map(linie);
+  const nurBus = fahrt?.fahrten.every(f => f.mode === 'BUS');
+  const nurBahn = fahrt?.fahrten.every(f => f.mode !== 'BUS');
+  const artikel = linien?.length === 1 ? (nurBus ? 'den ' : 'die ') : '';
+
+  let grund;
+  if (!fahrt) grund = 'Gerade passt weder Bus noch Bahn.';
+  else if (!fuss) grund = 'Einen Fußweg habe ich nicht gefunden.';
+  else if (fahren) grund = `Du bist ${min(vorteil)} früher da als zu Fuß.`;
+  else if (vorteil < -GLEICHSTAND_S) grund = `Du bist ${min(-vorteil)} früher da als mit Bus oder Bahn.`;
+  else grund = 'Beides dauert fast gleich lang, und zu Fuß musst du auf nichts warten.';
+  if (accuracy > 200) grund += ` Achtung: Dein Standort ist nur auf etwa ${Math.round(accuracy)} m genau.`;
+
+  const karte = (titel, eta, empfohlen, rest) => ({
+    titel, empfohlen,
+    eta: eta ? uhr(eta) : '–',
+    info: eta ? `Ankunft in ${min((eta - jetzt) / 1000)}` : 'In nächster Zeit keine passende Verbindung',
+    zeilen: [],
+    ...rest,
+  });
+  const fahrtKarte = karte(!fahrt ? 'Bus und Bahn' : nurBus ? 'Bus' : nurBahn ? 'Bahn' : 'Bus und Bahn', fahrt?.eta, fahren, fahrt && {
+    live: puenktlichkeit(fahrt.fahrten[0]),
+    zeilen: fahrtZeilen(fahrt),
+    zeiten: {
+      losgehen: fahrt.ab - (fahrt.hin + WARTEZEIT_S) * 1000,
+      spaetestens: fahrt.ab - fahrt.hin * 1000,
+      abfahrt: fahrt.ab,
+    },
+    maps: { text: 'Weg zur Haltestelle in Google Maps', url: route(`${fahrt.fahrten[0].from.lat},${fahrt.fahrten[0].from.lon}`) },
+  });
+  const fussKarte = karte('Zu Fuß', fussEta, !fahren, fuss && {
+    zeilen: [['Direkt zum Ziel', km(fuss.m)]],
+    maps: { text: 'Route in Google Maps', url: route(ziel.pos) },
+  });
+
+  return {
+    ziel: ziel.name,
+    stand: uhr(jetzt),
+    titel: fahren ? `Nimm ${artikel}${linien.join(' + ')}` : 'Lauf los',
+    grund,
+    karten: fahren ? [fahrtKarte, fussKarte] : [fussKarte, fahrtKarte],
+  };
+}
+
+// ---- Gespeichertes Ziel (nur im Browser dieses Geräts) ----
+const $ = id => document.getElementById(id);
+const SPEICHER = 'ziel';
+const ALLE_MS = 120000; // Zeiten auffrischen, solange die App offen ist
+const HOECHSTENS = 10; // danach erst wieder nach Knopfdruck oder erneutem Öffnen
+
+function ladeZiel() {
+  try {
+    const z = JSON.parse(localStorage.getItem(SPEICHER));
+    return z?.name && z?.pos ? z : null;
+  } catch {
+    return null;
+  }
+}
+function speichereZiel(ziel) {
+  try {
+    localStorage.setItem(SPEICHER, JSON.stringify(ziel));
+  } catch {
+    throw new Error('Dein Browser erlaubt das Speichern nicht. Im privaten Modus merkt sich die App kein Ziel.');
+  }
+}
+
+let gespeichert = ladeZiel(), einrichten = !gespeichert, gewaehlt = null, suchNr = 0, timer;
+let ergebnis = null, letztesZiel = null, laedt = false, letzterVersuch = 0, runden = 0;
+
 function standort() {
-  return new Promise((ok, fail) => {
-    if (!navigator.geolocation) return fail(new Error("Dieses Gerät gibt keinen Standort frei."));
-    navigator.geolocation.getCurrentPosition(p => ok(p.coords), e => fail(new Error(
-      e.code === 1 ? "Ohne Standort geht es nicht. Bitte erlaube den Zugriff in den Browser-Einstellungen."
-                   : "Dein Standort ließ sich nicht bestimmen. Bitte versuch es noch einmal.")),
+  return new Promise((ok, fehler) => {
+    if (!navigator.geolocation) return fehler(new Error('Dieses Gerät gibt keinen Standort frei.'));
+    navigator.geolocation.getCurrentPosition(p => ok(p.coords), e => fehler(new Error(
+      e.code === 1 ? 'Ohne Standort geht es nicht. Bitte erlaube den Zugriff in den Browser-Einstellungen.'
+                   : 'Dein Standort ließ sich nicht bestimmen. Bitte versuch es noch einmal.')),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 15000 });
   });
 }
 
-async function fussweg(von, nach) {
-  const d = await api("v5/plan", { fromPlace: von, toPlace: nach, directModes: "WALK", transitModes: "", maxDirectTime: 21600 });
-  const w = (d.direct || [])[0];
-  return w ? { s: w.duration, m: w.legs.reduce((a, l) => a + (l.distance || 0), 0) } : null;
-}
-
-const busPlan = (von, jetzt, ziel) => api("v5/plan", { fromPlace: von, toPlace: ziel.pos, time: new Date(jetzt).toISOString(),
-  transitModes: "BUS", directModes: "", numItineraries: 6, maxPreTransitTime: 1800, maxPostTransitTime: 1800 });
-
-async function besterBus(von, jetzt, ziel) {
-  const plan = await busPlan(von, jetzt, ziel);
-  const optionen = (plan.itineraries || []).map(it => {
-    const i = it.legs.findIndex(l => l.mode !== "WALK");
-    if (i < 0 || it.legs.some(l => l.cancelled)) return null;
-    const fahrten = it.legs.filter(l => l.mode !== "WALK");
-    const hin = it.legs.slice(0, i).reduce((a, l) => a + l.duration, 0);
-    const ab = ms(it.legs[i].startTime);
-    const warten = (ab - jetzt) / 1000 - hin;
-    const letzte = fahrten.at(-1);
-    return { hin, ab, warten, an: ms(letzte.endTime), ende: ms(it.endTime), fahrten, aus: letzte.to };
-  }).filter(o => o && o.warten >= WARTEZEIT_S).sort((a, b) => a.ende - b.ende || b.ab - a.ab);
-  const o = optionen[0];
-  return o ? { ...o, rest: (o.ende - o.an) / 1000, eta: o.ende } : null;
-}
-
-// ---- Gespeichertes Ziel ----
-function ladeZiel() {
-  try { const z = JSON.parse(localStorage.getItem(SPEICHER)); return z && z.name && z.pos ? z : null; } catch { return null; }
+function leeren() {
+  ergebnis = null;
+  $('result').hidden = $('stand').hidden = true;
 }
 
 function modus(neu) {
-  einrichten = neu; gewaehlt = null; listeZu();
-  $("adresse").value = "";
-  $("adresse").placeholder = einrichten ? "Straße, Hausnummer, Ort" : `Sonst: ${gespeichert.name}`;
-  $("label").textContent = einrichten ? "Deine Zieladresse" : "Anderes Ziel (optional)";
-  $("hinweis").hidden = !einrichten;
-  $("go").textContent = einrichten ? "Ziel speichern" : "Verbindung prüfen";
-  $("aendern").textContent = einrichten ? "Abbrechen" : "Gespeichertes Ziel ändern";
-  $("aendern").hidden = !gespeichert;
-  $("status").textContent = "";
-  $("result").hidden = true;
+  einrichten = neu; gewaehlt = null; listeZu(); leeren();
+  $('adresse').value = '';
+  $('adresse').placeholder = einrichten ? 'Straße, Hausnummer, Ort' : `Sonst: ${gespeichert.name}`;
+  $('label').textContent = einrichten ? 'Deine Zieladresse' : 'Anderes Ziel (optional)';
+  $('hinweis').hidden = !einrichten;
+  $('go').textContent = einrichten ? 'Ziel speichern' : 'Verbindung prüfen';
+  $('aendern').textContent = einrichten ? 'Abbrechen' : 'Gespeichertes Ziel ändern';
+  $('aendern').hidden = !gespeichert;
+  $('status').textContent = '';
 }
 
-// ---- Adresssuche ----
-let gespeichert = ladeZiel(), einrichten = !gespeichert, gewaehlt = null, suchNr = 0, timer;
-async function suche(text) {
-  const treffer = await api("v1/geocode", { text, language: "de", place: "50.94,6.96", placeBias: 2 });
-  const gesehen = new Set();
-  return treffer.map(t => {
-    const ort = ((t.areas || []).find(a => a.default) || {}).name;
-    const strasse = t.type === "PLACE" && t.street ? [t.street, t.houseNumber].filter(Boolean).join(" ") : "";
-    const name = [t.name, strasse, [t.zip, ort].filter(Boolean).join(" ")].filter(Boolean).join(", ");
-    return { name, pos: `${t.lat},${t.lon}` };
-  }).filter(t => !gesehen.has(t.name) && gesehen.add(t.name)).slice(0, 5);
-}
+// ---- Vorschläge ----
+function listeZu() { clearTimeout(timer); suchNr++; $('treffer').hidden = true; }
 
-function listeZu() { clearTimeout(timer); suchNr++; $("treffer").hidden = true; }
-
-async function zielBestimmen() {
-  const text = $("adresse").value.trim();
-  if (!text && einrichten) throw new Error("Bitte gib deine Zieladresse ein.");
-  if (!text) return gespeichert;
-  if (gewaehlt && gewaehlt.name === text) return gewaehlt;
-  const [erster] = await suche(text);
-  if (!erster) throw new Error("Diese Adresse habe ich nicht gefunden. Bitte prüfe die Schreibweise.");
-  return erster;
-}
-
-$("adresse").oninput = () => {
+$('adresse').oninput = () => {
   listeZu(); gewaehlt = null;
-  const text = $("adresse").value.trim(), nr = suchNr;
+  const text = $('adresse').value.trim(), nr = suchNr;
   if (text.length < 4) return;
   timer = setTimeout(async () => {
-    let liste; try { liste = await suche(text); } catch { return; } // beim Absenden wird erneut gesucht
+    let liste;
+    try { liste = await sucheAdresse(text); } catch { return; } // beim Absenden wird erneut gesucht
     if (nr !== suchNr || !liste.length) return;
-    $("treffer").replaceChildren(...liste.map(z => {
-      const b = el("button", z.name); b.type = "button";
-      b.onclick = () => { gewaehlt = z; $("adresse").value = z.name; listeZu(); $("go").focus(); };
+    $('treffer').replaceChildren(...liste.map(z => {
+      const b = el('button', z.name); b.type = 'button';
+      b.onclick = () => { gewaehlt = z; $('adresse').value = z.name; listeZu(); $('go').focus(); };
       return b;
     }));
-    $("treffer").hidden = false;
+    $('treffer').hidden = false;
   }, 350);
 };
 
-function el(tag, text, cls) { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
-
-// Pünktlichkeit des ersten Busses; die Ankunftszeiten rechnen Verspätungen bereits ein.
-function puenktlichkeit(fahrt) {
-  if (!fahrt.realTime) return { art: "offen", text: "Keine Live-Daten, Zeiten laut Fahrplan" };
-  const diff = Math.round((ms(fahrt.startTime) - ms(fahrt.scheduledStartTime)) / 60000);
-  if (!diff) return { art: "gut", text: "Pünktlich (live)" };
-  const zeiten = `${uhr(fahrt.startTime)} statt ${uhr(fahrt.scheduledStartTime)}`;
-  return diff > 0
-    ? { art: "spaet", text: `${diff} min Verspätung: ${zeiten}` }
-    : { art: "spaet", text: `${-diff} min zu früh: ${zeiten}` };
+// ---- Anzeige ----
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
 }
 
-function karte(titel, eta, jetzt, best, zeilen, live) {
-  const c = el("div", null, "card" + (best ? " best" : ""));
-  const top = el("div", null, "top"); top.append(el("h2", titel), el("span", eta ? uhr(eta) : "–", "eta"));
-  c.append(top, el("div", eta ? `Ankunft in ${min((eta - jetzt) / 1000)}` : "In nächster Zeit keine passende Verbindung", "sub"));
-  if (live) c.append(el("div", live.text, "live " + live.art));
-  if (zeilen.length) {
-    const ol = el("ol");
-    for (const [a, b] of zeilen) { const li = el("li"); li.append(el("span", a), el("span", b)); ol.append(li); }
+function karteZeigen(k) {
+  const c = el('div', null, `card${k.empfohlen ? ' best' : ''}`);
+  const top = el('div', null, 'top');
+  top.append(el('h2', k.titel), el('span', k.eta, 'eta'));
+  c.append(top, el('div', k.info, 'sub'));
+  if (k.live) c.append(el('div', k.live.text, `live ${k.live.art}`));
+  if (k.zeiten) {
+    const zeit = el('div', null, 'zeit');
+    zeit.append(el('span'), el('b'));
+    c.append(zeit);
+  }
+  if (k.zeilen.length) {
+    const ol = el('ol');
+    for (const [was, wert] of k.zeilen) { const li = el('li'); li.append(el('span', was), el('span', wert)); ol.append(li); }
     c.append(ol);
+  }
+  if (k.maps) {
+    const a = el('a', k.maps.text, 'maps');
+    a.href = k.maps.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+    c.append(a);
   }
   return c;
 }
 
-function zeige(bus, fuss, jetzt, genau, ziel) {
-  $("nach").textContent = `Ziel: ${ziel.name}`;
-  const fussEta = fuss && jetzt + fuss.s * 1000;
-  const vorteil = bus && fuss ? (fussEta - bus.eta) / 1000 : null; // > 0: Bus ist früher da
-  const nimmBus = bus && (!fuss || vorteil > GLEICHSTAND_S);
-  const linien = bus && bus.fahrten.map(f => f.routeShortName || f.displayName).join(" + ");
-
-  $("head").textContent = nimmBus ? `Nimm den Bus ${linien}` : "Lauf los";
-  $("why").textContent =
-    !bus ? "Gerade passt kein Bus." :
-    !fuss ? "Einen Fußweg habe ich nicht gefunden." :
-    nimmBus ? `Du bist ${min(vorteil)} früher da als zu Fuß.` :
-    vorteil < -GLEICHSTAND_S ? `Du bist ${min(-vorteil)} früher da als mit dem Bus.` :
-    "Beides dauert fast gleich lang, und zu Fuß hängst du nicht vom Bus ab.";
-  if (genau > 200) $("why").textContent += ` Achtung: Dein Standort ist nur auf etwa ${Math.round(genau)} m genau.`;
-
-  const b = [];
-  if (bus) {
-    const f = bus.fahrten;
-    b.push([`Zur Haltestelle ${f[0].from.name.replace(/^Köln /, "")}`, min(bus.hin)],
-           [`Warten, Abfahrt ${uhr(bus.ab)}`, min(bus.warten)],
-           [`Bus ${linien} bis ${bus.aus.name.replace(/^Köln /, "")}`, min((bus.an - bus.ab) / 1000)],
-           ["Zu Fuß zum Ziel", min(bus.rest)]);
-  }
-  const busKarte = karte("Bus", bus && bus.eta, jetzt, nimmBus, b, bus && puenktlichkeit(bus.fahrten[0]));
-  const fussKarte = karte("Zu Fuß", fussEta, jetzt, !nimmBus, fuss ? [["Direkt zum Ziel", km(fuss.m)]] : []);
-  $("cards").replaceChildren(...(nimmBus ? [busKarte, fussKarte] : [fussKarte, busKarte]));
-  $("result").hidden = false;
+function zeige(e) {
+  ergebnis = e;
+  $('nach').textContent = `Ziel: ${e.ziel}`;
+  if ($('head').textContent !== e.titel) $('head').textContent = e.titel;
+  $('why').textContent = e.grund;
+  $('cards').replaceChildren(...e.karten.map(karteZeigen));
+  $('stand').textContent = `Stand ${e.stand}, aktualisiert sich automatisch`;
+  $('result').hidden = $('stand').hidden = false;
+  ticken();
 }
 
-$("form").onsubmit = async ev => {
-  ev.preventDefault(); listeZu(); $("adresse").blur();
-  const knopf = $("go"), status = $("status");
-  knopf.disabled = $("aendern").disabled = true; $("result").hidden = true;
+// ---- Countdown und automatisches Aktualisieren ----
+function ticken() {
+  if (!ergebnis || document.hidden) return;
+  const zeiten = ergebnis.karten.find(k => k.zeiten)?.zeiten;
+  const stand = zeiten && countdown(zeiten, Date.now());
+  const feld = document.querySelector('.zeit');
+  if (feld) {
+    feld.children[0].textContent = stand ? stand.was : 'Abgefahren';
+    feld.children[1].textContent = stand ? stand.wert : '';
+  }
+  const seit = Date.now() - letzterVersuch;
+  if ((zeiten && !stand && seit > 20000) || seit > ALLE_MS) auffrischen();
+}
+
+async function auffrischen() {
+  if (laedt || !ergebnis || runden >= HOECHSTENS) return;
+  laedt = true; letzterVersuch = Date.now(); runden++;
+  const vorher = ergebnis;
+  try {
+    const neu = await vergleiche(await standort(), letztesZiel);
+    if (ergebnis === vorher) zeige(neu);
+  } catch {
+    if (ergebnis === vorher) $('stand').textContent = `Stand ${vorher.stand}, Aktualisieren hat nicht geklappt`;
+  } finally {
+    laedt = false;
+  }
+}
+setInterval(ticken, 1000);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  runden = 0;
+  if (Date.now() - letzterVersuch > 15000) auffrischen();
+  ticken();
+});
+
+// ---- Knopf ----
+$('form').onsubmit = async ev => {
+  ev.preventDefault();
+  if (laedt) return;
+  listeZu(); $('adresse').blur(); leeren();
+  const knopf = $('go'), status = $('status');
+  laedt = knopf.disabled = $('aendern').disabled = true;
   try {
     if (einrichten) {
-      status.textContent = "Adresse wird gesucht …";
-      const neu = await zielBestimmen();
-      try { localStorage.setItem(SPEICHER, JSON.stringify(neu)); }
-      catch { throw new Error("Dein Browser erlaubt das Speichern nicht. Im privaten Modus merkt sich die App kein Ziel."); }
+      status.textContent = 'Adresse wird gesucht …';
+      const neu = await bestimmeZiel($('adresse').value, gewaehlt);
+      speichereZiel(neu);
       gespeichert = neu;
       modus(false);
       status.textContent = `Gespeichert: ${neu.name}`;
       return;
     }
-    status.textContent = "Standort wird bestimmt …";
-    const [c, ziel] = await Promise.all([standort(), zielBestimmen()]);
-    const von = `${c.latitude.toFixed(5)},${c.longitude.toFixed(5)}`, jetzt = Date.now();
-    status.textContent = "Bus und Fußweg werden verglichen …";
-    const [bus, fuss] = await Promise.all([besterBus(von, jetzt, ziel), fussweg(von, ziel.pos)]);
-    if (!bus && !fuss) throw new Error("Von hier habe ich weder Bus noch Fußweg gefunden.");
-    zeige(bus, fuss, jetzt, c.accuracy, ziel);
+    status.textContent = 'Standort wird bestimmt …';
+    const eingabe = $('adresse').value;
+    const [position, ziel] = await Promise.all([standort(), eingabe.trim() ? bestimmeZiel(eingabe, gewaehlt) : gespeichert]);
+    status.textContent = 'Verbindung und Fußweg werden verglichen …';
+    const neu = await vergleiche(position, ziel);
+    letztesZiel = ziel; letzterVersuch = Date.now(); runden = 0;
+    zeige(neu);
     scrollTo({ top: 0 });
-    status.textContent = "";
-    knopf.textContent = "Neu berechnen";
+    status.textContent = '';
+    knopf.textContent = 'Neu berechnen';
   } catch (e) {
-    status.textContent = e.name === "TimeoutError" || e instanceof TypeError
-      ? "Keine Verbindung zur Fahrplanauskunft. Bitte versuch es noch einmal." : e.message;
-  } finally { knopf.disabled = $("aendern").disabled = false; }
+    status.textContent = e.message;
+  } finally {
+    laedt = knopf.disabled = $('aendern').disabled = false;
+  }
 };
 
-$("aendern").onclick = () => { modus(!einrichten); if (einrichten) $("adresse").focus(); };
+$('aendern').onclick = () => { modus(!einrichten); if (einrichten) $('adresse').focus(); };
 modus(einrichten);
 </script>
 </body>
