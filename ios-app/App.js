@@ -96,6 +96,8 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
   const [adresse, setAdresse] = useState(anfangsZiel?.name ?? '');
   const [gewaehlt, setGewaehlt] = useState(anfangsZiel);
   const [offen, setOffen] = useState(false); // Liste unter dem Adressfeld
+  const [anders, setAnders] = useState(false); // Feld für „Anderes Ziel“ geöffnet
+  const fokus = useRef(false); // Das Feld soll beim Erscheinen gleich den Cursor bekommen
   const vorschlaege = useVorschlaege(adresse, gewaehlt, offen, stadt);
   const [status, setStatus] = useState('');
   const [schritt, setSchritt] = useState(''); // Text der Softbox, leer: keine Softbox
@@ -107,14 +109,15 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
   const [erinnerung, setErinnerung] = useState(null); // { um, id, fahrt } oder null
 
   const laedt = schritt !== '';
-  const geaendert = !einrichten && adresse.trim() !== ziel.name;
+  const geaendert = !einrichten && adresse.trim() !== '' && adresse.trim() !== ziel.name;
   const istSchule = !einrichten && Boolean(schule) && ziel.name === schule.name;
   const istZuhause = !einrichten && Boolean(zuhause) && ziel.name === zuhause.name;
+  const feldDa = einrichten || anders || (!ergebnis && !istSchule && !istZuhause);
 
   // Für Timer und App-Wechsel: immer der aktuelle Stand, ohne neu zu zeichnen.
   const lauf = useRef({ nr: 0, aktiv: false, laedt: false, letzter: 0, runden: 0, fehlschlaege: 0, protokoll: anfang.protokoll }).current;
   const aktuell = useRef({});
-  aktuell.current = { ergebnis, ziel, rad, einrichten, geaendert, zuhause, schule, erinnerung, eigenes: istSchule || istZuhause };
+  aktuell.current = { ergebnis, ziel, rad, einrichten, geaendert: geaendert || anders, zuhause, schule, erinnerung, eigenes: istSchule || istZuhause };
 
   // Merkt sich eine Störung oder ihr Ende. Ohne Ziel ist die Adresssuche gescheitert.
   const melde = (art, betroffen) => {
@@ -204,21 +207,22 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
 
   const betreten = () => {
     clearTimeout(zuTimer.current);
+    fokus.current = false;
     setOffen(true);
   };
   const verlassen = () => {
     // Kurz warten, damit ein Tipp daneben nicht ins Leere geht, weil die Seite springt.
-    zuTimer.current = setTimeout(() => {
-      setOffen(false);
-      if (!einrichten) setAdresse(text => (text.trim() ? text : aktuell.current.ziel.name));
-    }, 200);
+    zuTimer.current = setTimeout(() => setOffen(false), 200);
   };
 
   const abbrechen = () => {
     lauf.nr += 1; // was noch unterwegs ist, wird verworfen
     lauf.aktiv = lauf.laedt = false;
     setSchritt('');
-    if (!einrichten && ergebnis) fuelle(ziel);
+    if (!einrichten && ergebnis) {
+      setAnders(false);
+      fuelle(ziel);
+    }
   };
 
   // eingabe: angetipptes Ziel, sonst zählt das Adressfeld. automatisch: Vorschlag nach Standort.
@@ -259,6 +263,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
       if (nr !== lauf.nr) return;
       Object.assign(lauf, { aktiv: false, laedt: false, letzter: Date.now(), runden: 0 });
       setSchritt('');
+      setAnders(false);
       setZiel(neuesZiel);
       fuelle(neuesZiel);
       melde(neu.stoerung, neuesZiel);
@@ -271,6 +276,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
       lauf.aktiv = lauf.laedt = false;
       setSchritt('');
       if (gesucht) {
+        setAnders(false);
         setZiel(gesucht);
         fuelle(gesucht);
         lauf.fehlschlaege = 0;
@@ -327,6 +333,17 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
     speichereRad(an);
     if (!geaendert) absenden({ mitRad: an });
   };
+  // Adressfeld zeigen, wenn es noch fehlt, und hineinspringen
+  const insFeld = () => {
+    fokus.current = true;
+    scroll.current?.scrollTo({ y: 0, animated: false });
+    feld.current?.focus();
+  };
+  const anderesZiel = () => {
+    fuelle(null);
+    setAnders(true);
+    insFeld();
+  };
   const zuhauseAendern = () => {
     lauf.nr += 1; // ein laufendes Auffrischen soll hier nichts mehr einblenden
     lauf.aktiv = false;
@@ -335,9 +352,9 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
     setStoerung(null);
     lauf.fehlschlaege = 0;
     setStatus('');
+    setAnders(false);
     fuelle(null);
-    scroll.current?.scrollTo({ y: 0, animated: false });
-    feld.current?.focus();
+    insFeld();
   };
   const aendernAbbrechen = () => {
     setEinrichten(false);
@@ -378,7 +395,8 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
     setOffen(false);
     setAnsicht(null);
     if (einrichten && ziel) aendernAbbrechen();
-    else if (geaendert) {
+    else if (anders || geaendert) {
+      setAnders(false);
       fuelle(ziel);
       setStatus('');
     }
@@ -465,6 +483,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
 
   const weitere = letzte.filter(z => z.name !== zuhause?.name && z.name !== schule?.name);
   const zieleZeigen = offen && weitere.length > 0 && !einrichten && (!geaendert || !adresse.trim());
+  const erinnerungInKarte = erinnerung && ergebnis?.karten.some(k => k.zeiten && k.fahrtId === erinnerung.id);
   const eintrag = z => <Eintrag key={z.name} name={z.name} tun={() => absenden({ eingabe: z })} />;
 
   return (
@@ -507,71 +526,49 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
         automaticallyAdjustKeyboardInsets
       >
         <View style={s.inhalt}>
-          <View>
-            <Text style={s.label}>{einrichten ? `Deine Adresse zu Hause in ${stadt.name}` : 'Ziel'}</Text>
-            <Adressfeld
-              ref={feld}
-              value={adresse}
-              onChangeText={text => {
-                setGewaehlt(null);
-                setAdresse(text);
-              }}
-              onFocus={betreten}
-              onBlur={verlassen}
-              onSubmitEditing={() => absenden()}
-              accessibilityLabel={einrichten ? 'Deine Adresse zu Hause' : 'Ziel'}
-              returnKeyType="go"
-            />
-            {zieleZeigen && (
-              <View style={s.liste}>
-                <View style={s.listenKopf}>
-                  <Text style={s.listenText}>Letzte Ziele</Text>
-                  <Pressable accessibilityRole="button" accessibilityLabel="Letzte Ziele löschen" onPress={() => merke([])} style={s.vergessen}>
-                    <Text style={[s.listenText, s.link]}>Löschen</Text>
-                  </Pressable>
-                </View>
-                {weitere.map(eintrag)}
+          {feldDa && (
+            <View>
+              <View style={s.feldkopf}>
+                <Text style={s.label}>{einrichten ? `Deine Adresse zu Hause in ${stadt.name}` : 'Anderes Ziel'}</Text>
+                {anders && (
+                  <Pressable accessibilityRole="button" onPress={zurStartseite} hitSlop={8}><Text style={s.aendernText}>Abbrechen</Text></Pressable>
+                )}
               </View>
-            )}
-            {offen && !zieleZeigen && vorschlaege.length > 0 && <View style={s.liste}>{vorschlaege.map(eintrag)}</View>}
-            {einrichten && (
-              <>
-                <Nebenknopf text="📍 Ich bin gerade zu Hause" tun={hierZuhause} style={s.hier} />
-                <Text style={s.hinweis}>
-                  Die Adresse wird nur auf diesem iPhone gespeichert. Zum Berechnen geht sie an den Fahrplandienst Transitous.
-                </Text>
-              </>
-            )}
-          </View>
-
-          <View style={s.ziele}>
-            {!einrichten && (
-              <Ziel
-                link={zuhause && 'Adresse ändern'} aendern={zuhauseAendern} name={zuhause ? 'Nach Hause' : 'Zuhause eingeben'} symbol="🏠"
-                gewaehlt={istZuhause} gehe={() => gehe('zuhause')}
+              <Adressfeld
+                ref={feld}
+                autoFocus={fokus.current}
+                value={adresse}
+                onChangeText={text => {
+                  setGewaehlt(null);
+                  setAdresse(text);
+                }}
+                onFocus={betreten}
+                onBlur={verlassen}
+                onSubmitEditing={() => absenden()}
+                accessibilityLabel={einrichten ? 'Deine Adresse zu Hause' : 'Anderes Ziel'}
+                returnKeyType="go"
               />
-            )}
-            <Ziel
-              link={schule && 'Schule ändern'} aendern={() => setAnsicht({ art: 'schulen' })}
-              name={schule ? schulname(schule) : 'Schule auswählen'} symbol={schule ? null : '🏫'} logo={LOGOS[eigeneSchule?.l]}
-              gewaehlt={istSchule} gehe={() => gehe('schule')}
-            />
-          </View>
-
-          {!einrichten && (
-            <View style={s.radzeile}>
-              <View style={s.flex}>
-                <Text style={s.text}>🚲 Fahrrad dabei</Text>
-                <Text style={s.listenText}>Vergleicht auch den Weg mit dem Rad</Text>
-              </View>
-              <Switch value={rad} onValueChange={schalteRad} trackColor={{ true: NAVY }} accessibilityLabel="Fahrrad dabei" accessibilityHint="Vergleicht auch den Weg mit dem Rad" />
+              {zieleZeigen && (
+                <View style={s.liste}>
+                  <View style={s.listenKopf}>
+                    <Text style={s.listenText}>Letzte Ziele</Text>
+                    <Pressable accessibilityRole="button" accessibilityLabel="Letzte Ziele löschen" onPress={() => merke([])} style={s.vergessen}>
+                      <Text style={[s.listenText, s.link]}>Löschen</Text>
+                    </Pressable>
+                  </View>
+                  {weitere.map(eintrag)}
+                </View>
+              )}
+              {offen && !zieleZeigen && vorschlaege.length > 0 && <View style={s.liste}>{vorschlaege.map(eintrag)}</View>}
+              {einrichten && (
+                <>
+                  <Nebenknopf text="📍 Ich bin gerade zu Hause" tun={hierZuhause} style={s.hier} />
+                  <Text style={s.hinweis}>
+                    Die Adresse wird nur auf diesem iPhone gespeichert. Zum Berechnen geht sie an den Fahrplandienst Transitous.
+                  </Text>
+                </>
+              )}
             </View>
-          )}
-          {istSchule && (
-            <Pressable accessibilityRole="button" onPress={() => setAnsicht({ art: 'beginn' })} style={s.radzeile}>
-              <Text style={s.text}>⏰ Schulbeginn</Text>
-              <Text style={[s.text, s.link]}>{beginn ? `${beginn} Uhr` : 'Eintragen'}</Text>
-            </Pressable>
           )}
 
           {(einrichten || geaendert || !ergebnis) && (
@@ -593,25 +590,65 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
 
           {status !== '' && <Text style={s.status} accessibilityLiveRegion="polite">{status}</Text>}
 
-          {erinnerung && (
+          {ergebnis && (
+            <Antwort
+              {...ergebnis} ziel={istZuhause ? 'Nach Hause' : `Ziel: ${ziel.schule ? schulname(ziel) : ziel.name}`} puffer={puffer}
+              bescheid={nachricht(ergebnis, ziel, zuhause)}
+            />
+          )}
+
+          <View>
+            <View style={s.ziele}>
+              {!einrichten && <Ziel name={zuhause ? 'Nach Hause' : 'Zuhause eingeben'} symbol="🏠" gewaehlt={istZuhause} gehe={() => gehe('zuhause')} />}
+              <Ziel
+                name={schule ? schulname(schule) : 'Schule auswählen'} symbol={schule ? null : '🏫'} logo={LOGOS[eigeneSchule?.l]}
+                gewaehlt={istSchule} gehe={() => gehe('schule')}
+              />
+            </View>
+            <View style={s.ziellinks}>
+              {!einrichten && zuhause && <Ziellink text="Adresse ändern" tun={zuhauseAendern} />}
+              {schule && <Ziellink text="Schule ändern" tun={() => setAnsicht({ art: 'schulen' })} />}
+              {!einrichten && <Ziellink text="Anderes Ziel" tun={anderesZiel} />}
+            </View>
+          </View>
+
+          {erinnerung && !erinnerungInKarte && (
             <View style={s.erinnerung}>
               <Text style={[s.text, s.flex]}>🔔 Erinnerung um {uhr(erinnerung.um)} Uhr: {erinnerung.fahrt}</Text>
-              <Pressable accessibilityRole="button" accessibilityLabel="Erinnerung ausschalten" onPress={vergissErinnerung} style={s.vergessen}>
-                <Text style={[s.text, s.link]}>Aus</Text>
-              </Pressable>
+              <ErinnerungAus tun={vergissErinnerung} />
             </View>
           )}
 
-          {ergebnis && (
-            <Ergebnis
-              {...ergebnis} zielZeigen={geaendert} puffer={puffer} bescheid={nachricht(ergebnis, ziel, zuhause)}
-              erinnere={karte => karte.fahrtId !== erinnerung?.id && (() => erinnere(karte))}
-            />
+          {ergebnis && !ergebnis.da && (
+            <View style={s.karten}>
+              {ergebnis.karten.map(k => (
+                <Karte
+                  key={k.art} {...k} veraltet={ergebnis.veraltet} erinnerung={k.zeiten && k.fahrtId === erinnerung?.id ? erinnerung : null}
+                  erinnere={() => erinnere(k)} vergiss={vergissErinnerung}
+                />
+              ))}
+            </View>
           )}
           {ergebnis && (
             <Text style={s.stand}>
               Stand {ergebnis.stand}, {ergebnis.veraltet ? 'nicht aktuell' : 'aktualisiert sich automatisch'}
             </Text>
+          )}
+
+          {!einrichten && (
+            <View style={s.radzeile}>
+              <View style={s.flex}>
+                <Text style={s.text}>🚲 Fahrrad dabei</Text>
+                <Text style={s.listenText}>Vergleicht auch den Weg mit dem Rad</Text>
+              </View>
+              <Switch value={rad} onValueChange={schalteRad} trackColor={{ true: NAVY }} accessibilityLabel="Fahrrad dabei" accessibilityHint="Vergleicht auch den Weg mit dem Rad" />
+            </View>
+          )}
+          {istSchule && (
+            <Pressable accessibilityRole="button" onPress={() => setAnsicht({ art: 'beginn' })} style={s.radzeile}>
+              <Text style={s.text}>⏰ Schulbeginn</Text>
+              <Text style={[s.text, s.link]}>{beginn ? `${beginn} Uhr` : 'Eintragen'}</Text>
+            </Pressable>
           )}
 
           {einrichten && ziel && (
@@ -677,42 +714,58 @@ function Link({ url, children }) {
   return <Text style={s.link} accessibilityRole="link" onPress={() => Linking.openURL(url)}>{children}</Text>;
 }
 
-// Kasten für Zuhause oder Schule: Tipp darauf rechnet sofort, der Link darüber ändert ihn.
-function Ziel({ link, aendern, name, symbol, logo, gewaehlt, gehe }) {
+// Kasten für Zuhause oder Schule: Tipp darauf rechnet sofort
+function Ziel({ name, symbol, logo, gewaehlt, gehe }) {
   return (
-    <View style={s.zielspalte}>
-      {link ? (
-        <Pressable accessibilityRole="button" hitSlop={{ top: 6 }} onPress={aendern} style={s.zielLink}>
-          <Text style={[s.listenText, s.unterstrichen]}>{link}</Text>
-        </Pressable>
-      ) : <View style={s.zielLink} />}
-      <Pressable
-        accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: gewaehlt }} onPress={gehe}
-        style={({ pressed }) => [s.zielkasten, gewaehlt && s.zielGewaehlt, pressed && s.eintragAktiv]}
-      >
-        {logo ? <Image source={logo} style={s.schulLogo} resizeMode="contain" /> : (
-          <>
-            {symbol && <Text style={s.schulSymbol}>{symbol}</Text>}
-            <Text style={s.zielname} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
-          </>
-        )}
-      </Pressable>
-    </View>
+    <Pressable
+      accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: gewaehlt }} onPress={gehe}
+      style={({ pressed }) => [s.zielkasten, gewaehlt && s.gold, pressed && s.eintragAktiv]}
+    >
+      {logo ? <Image source={logo} style={s.schulLogo} resizeMode="contain" /> : (
+        <>
+          {symbol && <Text style={s.schulSymbol}>{symbol}</Text>}
+          <Text style={s.zielname} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
+        </>
+      )}
+    </Pressable>
   );
 }
+const Ziellink = ({ text, tun }) => (
+  <Pressable accessibilityRole="button" onPress={tun} style={s.ziellink}>
+    <Text style={[s.listenText, s.link]}>{text}</Text>
+  </Pressable>
+);
+const ErinnerungAus = ({ tun }) => (
+  <Pressable accessibilityRole="button" accessibilityLabel="Erinnerung ausschalten" onPress={tun} style={s.vergessen}>
+    <Text style={[s.text, s.link]}>Aus</Text>
+  </Pressable>
+);
 
-function Ergebnis({ ziel, zielZeigen, titel, grund, karten, veraltet, puffer, bescheid, erinnere }) {
+// Das Wichtigste zuerst: Empfehlung, Countdown und alle Ankunftszeiten nebeneinander
+const REIHE = ['fuss', 'fahrt', 'rad'];
+function Antwort({ ziel, titel, grund, karten, da, veraltet, puffer, bescheid }) {
+  const { zeiten } = karten.find(k => k.empfohlen) ?? {};
   return (
-    <View style={s.ergebnis}>
-      <View>
-        {zielZeigen && <Text style={s.ziel}>Ziel: {ziel}</Text>}
-        <Text style={s.titel} accessibilityRole="header">{titel}</Text>
-        <Text style={s.text}>{grund}</Text>
-        {puffer && <Text style={[s.live, s[puffer.art]]}>{puffer.text}</Text>}
-      </View>
-      {karten.map(k => (
-        <Karte key={k.titel} {...k} veraltet={veraltet} bescheid={k.empfohlen && bescheid} erinnere={k.zeiten && erinnere(k)} />
-      ))}
+    <View>
+      <Text style={s.klein}>{ziel}</Text>
+      <Text style={s.titel} accessibilityRole="header">{titel}</Text>
+      <Text style={s.text}>{grund}</Text>
+      {puffer && <Text style={[s.live, s[puffer.art]]}>{puffer.text}</Text>}
+      {zeiten && <Countdown zeiten={zeiten} />}
+      {!da && (
+        <View style={s.vergleich}>
+          {REIHE.map(art => karten.find(k => k.art === art)).filter(Boolean).map(k => (
+            <View
+              key={k.art} style={[s.feld, k.empfohlen && s.gold]} accessible
+              accessibilityLabel={`${k.kurz}: ${k.eta === '–' ? k.info : `Ankunft ${k.eta}`}${k.empfohlen ? ', Empfehlung' : ''}`}
+            >
+              <Text style={s.klein}>{k.symbol} {k.kurz}</Text>
+              <Text style={[s.eta, veraltet && s.alt]} numberOfLines={1} adjustsFontSizeToFit>{k.eta}</Text>
+            </View>
+          ))}
+        </View>
+      )}
+      {bescheid && <Bescheid text={bescheid} />}
     </View>
   );
 }
@@ -733,61 +786,81 @@ function Bescheid({ text }) {
   );
 }
 
-function Countdown({ zeiten, naechste, erinnere }) {
+function useSekunde() {
   const [jetzt, setJetzt] = useState(Date.now);
   useEffect(() => {
     const takt = setInterval(() => setJetzt(Date.now()), 1000);
     return () => clearInterval(takt);
   }, []);
-  const stand = countdown(zeiten, Math.max(jetzt, 0));
+  return jetzt;
+}
+function Countdown({ zeiten }) {
+  const stand = countdown(zeiten, useSekunde());
   return (
-    <>
-      <View style={s.zeit}>
-        <Text style={s.zeitWas}>{stand ? stand.was : 'Abgefahren'}</Text>
-        <Text style={s.zeitWert}>{stand?.wert}</Text>
+    <View style={s.zeit}>
+      <Text style={s.zeitWas}>{stand ? stand.was : 'Abgefahren'}</Text>
+      <Text style={s.zeitWert}>{stand?.wert}</Text>
+    </View>
+  );
+}
+function Erinnerung({ zeiten, erinnerung, erinnere, vergiss }) {
+  const jetzt = useSekunde();
+  if (erinnerung) {
+    return (
+      <View style={s.erinnerungZeile}>
+        <Text style={[s.klein, s.flex]}>🔔 Erinnerung um {uhr(erinnerung.um)} Uhr</Text>
+        <ErinnerungAus tun={vergiss} />
       </View>
-      {naechste && <Text style={[s.klein, s.naechste]}>{naechste}</Text>}
-      {erinnere && jetzt < zeiten.losgehen && (
-        <Pressable accessibilityRole="button" onPress={erinnere} style={s.maps}>
-          <Text style={s.mapsText}>🔔 Ans Losgehen erinnern</Text>
-        </Pressable>
-      )}
-    </>
+    );
+  }
+  return jetzt < zeiten.losgehen && (
+    <Pressable accessibilityRole="button" onPress={erinnere} style={s.erinnerungZeile}>
+      <Text style={s.mapsText}>🔔 Ans Losgehen erinnern</Text>
+    </Pressable>
   );
 }
 
-function Karte({ veraltet, symbol, titel, eta, info, empfohlen, zeilen, live, zeiten, naechste, maps, wetter, bescheid, erinnere }) {
+// Eingeklappt bleibt alles Wichtige sichtbar: Verspätung, Regen und Erinnerung. Ein Tipp zeigt den genauen Weg.
+function Karte({ veraltet, symbol, titel, linien, info, empfohlen, zeilen, live, zeiten, naechste, maps, wetter, erinnerung, erinnere, vergiss }) {
+  const [auf, setAuf] = useState(false);
+  const mehr = zeilen.length > 0 || Boolean(maps);
   return (
     <View style={[s.karte, empfohlen && s.karteEmpfohlen]}>
-      {empfohlen && <Text style={s.tag}>Empfehlung</Text>}
-      <View style={s.karteKopf}>
-        <Text style={s.karteTitel} accessibilityLabel={titel}><Text style={s.symbol}>{symbol}</Text> {titel}</Text>
-        <Text style={[s.eta, veraltet && s.alt]}>{eta}</Text>
-      </View>
-      <Text style={s.klein}>{info}</Text>
-      {wetter?.symbol ? (
+      <Pressable
+        accessibilityRole={mehr ? 'button' : undefined} accessibilityState={mehr ? { expanded: auf } : undefined} disabled={!mehr}
+        onPress={() => setAuf(!auf)} style={s.karteKopf}
+      >
+        <View style={s.flex}>
+          <Text style={s.karteTitel}><Text style={s.symbol}>{symbol}</Text> {linien ?? titel}</Text>
+          <Text style={s.klein}>{zeiten ? `Abfahrt ${uhr(zeiten.abfahrt)}, ${info}` : info}</Text>
+          {wetter && !wetter.symbol && <Text style={s.klein}>{wetter.text}</Text>}
+          {live && <Text style={[s.live, s[live.art]]}>{live.text}</Text>}
+        </View>
+        {mehr && <Text style={s.pfeil} accessible={false}>{auf ? '▴' : '▾'}</Text>}
+      </Pressable>
+      {wetter?.symbol && (
         <View style={[s.wetterkasten, s[wetter.art]]} accessible accessibilityLabel={wetter.text}>
           <Text style={s.wettersymbol}>{wetter.symbol}</Text>
-          <Text style={[s.wetter, s.flex, s.fett, s[`${wetter.art}Text`]]}>{wetter.text}</Text>
+          <Text style={[s.klein, s.flex, s.fett, s[`${wetter.art}Text`]]}>{wetter.text}</Text>
         </View>
-      ) : wetter && <Text style={[s.wetter, s.trocken]}>{wetter.text}</Text>}
-      {live && <Text style={[s.live, s[live.art]]}>{live.text}</Text>}
-      {zeiten && <Countdown zeiten={zeiten} naechste={naechste} erinnere={erinnere} />}
-      {bescheid && <Bescheid text={bescheid} />}
-      {zeilen.length > 0 && (
-        <View style={[s.zeilen, veraltet && s.alt]}>
+      )}
+      {zeiten && <Erinnerung zeiten={zeiten} erinnerung={erinnerung} erinnere={erinnere} vergiss={vergiss} />}
+      {auf && (
+        <View style={s.zeilen}>
+          {zeiten && !empfohlen && <Countdown zeiten={zeiten} />}
           {zeilen.map(([was, wert]) => (
-            <View key={was} style={s.zeile}>
+            <View key={was} style={[s.zeile, veraltet && s.alt]}>
               <Text style={[s.klein, s.flex]}>{was}</Text>
               <Text style={s.wert}>{wert}</Text>
             </View>
           ))}
+          {naechste && <Text style={s.klein}>{naechste}</Text>}
+          {maps && (
+            <Pressable accessibilityRole="link" onPress={() => Linking.openURL(maps.url)} style={s.maps}>
+              <Text style={s.mapsText}>{maps.text}</Text>
+            </Pressable>
+          )}
         </View>
-      )}
-      {maps && (
-        <Pressable accessibilityRole="link" onPress={() => Linking.openURL(maps.url)} style={s.maps}>
-          <Text style={s.mapsText}>{maps.text}</Text>
-        </Pressable>
       )}
     </View>
   );
@@ -824,12 +897,9 @@ const s = StyleSheet.create({
   neuText: { fontSize: 28, lineHeight: 34, color: NAVY },
   rolle: { flexGrow: 1 },
   inhalt: { flexGrow: 1, padding: 20, gap: 18 },
-  ergebnis: { gap: 14 },
-  ziel: { fontSize: 15, color: TEXT },
+  karten: { gap: 10 },
   titel: { ...schmal, fontSize: 36, lineHeight: 50 },
   text: { fontSize: 16, lineHeight: 23, color: TEXT },
-  wetter: { fontSize: 15, lineHeight: 21, color: TEXT },
-  trocken: { marginTop: 4 },
   wetterkasten: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, paddingHorizontal: 12, paddingVertical: 8 },
   wettersymbol: { fontSize: 24, lineHeight: 30 },
   fett: { fontWeight: '700' },
@@ -846,7 +916,7 @@ const s = StyleSheet.create({
   listenText: { fontSize: 13, color: TEXT },
   vergessen: { minHeight: 44, paddingLeft: 14, justifyContent: 'center' },
   eintragAktiv: { backgroundColor: GOLD_HELL },
-  radzeile: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, marginTop: -6, marginBottom: -8 },
+  radzeile: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, marginVertical: -6 },
   schleier: {
     position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 2,
     alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,64,0.35)',
@@ -856,15 +926,12 @@ const s = StyleSheet.create({
   abbrechen: { minHeight: 44, paddingHorizontal: 20, justifyContent: 'center' },
   status: { fontSize: 16, lineHeight: 23, color: TEXT, textAlign: 'center' },
   klein: { fontSize: 15, lineHeight: 21, color: TEXT },
-  karte: { backgroundColor: '#fff', paddingVertical: 16, paddingHorizontal: 18, borderLeftWidth: 5, borderLeftColor: '#fff' },
+  karte: { backgroundColor: '#fff', paddingVertical: 12, paddingHorizontal: 16, borderLeftWidth: 5, borderLeftColor: '#fff' },
   karteEmpfohlen: { borderLeftColor: GOLD },
-  tag: {
-    alignSelf: 'flex-start', marginBottom: 4, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: GOLD_HELL,
-    color: NAVY, fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase',
-  },
-  karteKopf: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
-  karteTitel: { ...schmal, fontSize: 24, lineHeight: 34 },
-  eta: { ...schmal, fontSize: 34, lineHeight: 46, fontVariant: ['tabular-nums'] },
+  karteKopf: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pfeil: { width: 24, fontSize: 22, lineHeight: 28, color: NAVY, textAlign: 'center' },
+  karteTitel: { ...schmal, fontSize: 21, lineHeight: 31 },
+  eta: { ...schmal, fontSize: 30, lineHeight: 42, fontVariant: ['tabular-nums'] },
   live: { alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 9, paddingVertical: 3, fontSize: 14, fontWeight: '700' },
   gut: { backgroundColor: '#e0f0e5', color: '#1d5c34' },
   spaet: { backgroundColor: '#fbe5e2', color: '#9c1c10' },
@@ -876,27 +943,30 @@ const s = StyleSheet.create({
   },
   zeitWas: { ...schmal, color: '#fff', fontSize: 20, lineHeight: 30 },
   zeitWert: { ...schmal, color: '#fff', fontSize: 28, lineHeight: 40, fontVariant: ['tabular-nums'] },
-  maps: { minHeight: 44, marginTop: 8, marginBottom: -10, justifyContent: 'center' },
+  maps: { minHeight: 44, marginBottom: -8, justifyContent: 'center' },
   mapsText: { fontSize: 15, color: NAVY, textDecorationLine: 'underline' },
-  naechste: { marginTop: 8 },
+  vergleich: { flexDirection: 'row', gap: 8, marginTop: 12 },
+  feld: { flex: 1, justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: LINIE, backgroundColor: '#fff' },
+  gold: { backgroundColor: GOLD_HELL, borderColor: GOLD },
   bescheid: { flexDirection: 'row', gap: 10, marginTop: 12 },
-  stand: { marginTop: -10, fontSize: 13, color: TEXT, textAlign: 'center' },
+  stand: { marginTop: -8, fontSize: 13, color: TEXT, textAlign: 'center' },
   zeilen: { marginTop: 12, paddingTop: 12, gap: 6, borderTopWidth: 1, borderTopColor: LINIE },
   zeile: { flexDirection: 'row', gap: 16 },
   wert: { fontSize: 15, lineHeight: 21, fontWeight: '700', color: NAVY, fontVariant: ['tabular-nums'] },
   label: { ...schmal, fontSize: 18, lineHeight: 26, marginBottom: 4 },
+  feldkopf: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   hier: { marginTop: 10 },
-  ziele: { flexDirection: 'row', gap: 10, marginTop: -12 },
-  zielspalte: { flex: 1 },
-  zielLink: { minHeight: 32, justifyContent: 'center' },
+  ziele: { flexDirection: 'row', gap: 10 },
+  ziellinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, marginBottom: -10 },
+  ziellink: { minHeight: 44, justifyContent: 'center' },
   zielkasten: {
-    flexGrow: 1, flexDirection: 'row', gap: 8, minHeight: 62, paddingHorizontal: 10, paddingVertical: 8, alignItems: 'center', justifyContent: 'center',
+    flex: 1, flexDirection: 'row', gap: 8, minHeight: 62, paddingHorizontal: 10, paddingVertical: 8, alignItems: 'center', justifyContent: 'center',
     borderWidth: 1, borderColor: RAHMEN, backgroundColor: '#fff',
   },
-  zielGewaehlt: { backgroundColor: GOLD_HELL, borderColor: GOLD },
   zielname: { flexShrink: 1, fontSize: 15, lineHeight: 19, fontWeight: '700', color: NAVY, textAlign: 'center' },
   schulSymbol: { fontSize: 21, lineHeight: 26 },
-  erinnerung: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 14, backgroundColor: GOLD_HELL },
+  erinnerung: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: GOLD_HELL },
+  erinnerungZeile: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginBottom: -6 },
   schulLogo: { width: 68, height: 46 },
   hinweis: { marginTop: 6, fontSize: 14, lineHeight: 20, color: TEXT },
   aendern: { minHeight: 44, marginVertical: -8, alignItems: 'center', justifyContent: 'center' },
