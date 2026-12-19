@@ -19,9 +19,11 @@
   body { margin:0; min-height:100dvh; background:var(--grau); color:var(--text); font:16px/1.5 Helvetica,Arial,sans-serif; display:flex; flex-direction:column; }
   header { background:#fff; color:var(--navy); box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(6px + env(safe-area-inset-top)) 20px 6px; }
   header div { display:flex; align-items:center; justify-content:space-between; min-height:44px; max-width:460px; margin:auto; }
-  header p { margin:0; font:500 26px/1.2 var(--schmal); white-space:nowrap; }
-  header span { font-size:18px; }
-  header button { flex:none; width:44px; min-height:44px; margin-right:-10px; border:0; background:none; color:var(--navy); font:28px/1 Helvetica,Arial,sans-serif; }
+  header p { margin:0; font:500 24px/1.2 var(--schmal); white-space:nowrap; }
+  header span { font-size:17px; }
+  header button { flex:0 1 auto; display:flex; align-items:center; justify-content:flex-end; gap:8px; width:auto; min-width:44px; min-height:44px; margin:0 -2px 0 14px; padding:0;
+                  border:0; background:none; color:var(--navy); font:28px/1 Helvetica,Arial,sans-serif; text-transform:none; letter-spacing:0; }
+  #ort { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; hyphens:auto; color:var(--text); font-size:12px; line-height:1.25; text-align:right; }
   main { flex:1; width:100%; max-width:500px; margin:0 auto; padding:20px; display:grid; align-content:start; gap:18px; }
   button { width:100%; min-height:72px; border:0; border-bottom:5px solid var(--gold); border-radius:0; background:var(--navy); color:#fff;
            font:500 22px var(--schmal); text-transform:uppercase; letter-spacing:.04em; cursor:pointer; }
@@ -94,7 +96,7 @@
 <body>
 <header><div>
   <p>Bus oder laufen? <span>Köln</span></p>
-  <button id="neu" type="button" aria-label="Standort aktualisieren" title="Standort aktualisieren" hidden>↻</button>
+  <button id="neu" type="button" aria-label="Standort aktualisieren" title="Standort aktualisieren" hidden><small id="ort"></small>↻</button>
 </div></header>
 <main>
   <form id="form">
@@ -228,6 +230,33 @@ async function wetter(latitude, longitude) {
   }
 }
 
+// Luftlinie in Metern, auf kurze Strecken genau genug
+function abstand(lat1, lon1, lat2, lon2) {
+  const grad = Math.PI / 180;
+  return 6371000 * grad * Math.hypot(lat2 - lat1, (lon2 - lon1) * Math.cos(lat1 * grad));
+}
+
+// Adresse zum Standort, kurz geschrieben. Auch nur Beiwerk: Klappt es nicht oder dauert es zu lange, bleibt sie weg.
+async function ortsname(latitude, longitude, accuracy) {
+  let timer;
+  const zuLange = new Promise(fertig => { timer = setTimeout(fertig, 4000, null); });
+  const suche = async () => {
+    const [naechste] = await api('v1/reverse-geocode', {
+      place: `${latitude.toFixed(5)},${longitude.toFixed(5)}`, type: 'ADDRESS', language: 'de',
+    });
+    if (!naechste) return null;
+    const m = abstand(latitude, longitude, naechste.lat, naechste.lon);
+    if (m > 500) return null;
+    const name = m <= 60 && !(accuracy > 100) ? naechste.name : `Nähe ${naechste.street || naechste.name}`;
+    return name.replace(/straße\b/g, 'str.').replace(/Straße\b/g, 'Str.').replace(/ (?=\d)/, '\u00a0');
+  };
+  try {
+    return await Promise.race([suche().catch(() => null), zuLange]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // modus: WALK oder BIKE
 async function direktweg(von, nach, modus) {
   const plan = await api('v5/plan', {
@@ -316,11 +345,12 @@ function begruende(art, etas) {
 async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad = false) {
   const jetzt = Date.now();
   const von = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
-  const [fahrt, fuss, rad, lage] = await Promise.all([
+  const [fahrt, fuss, rad, lage, ort] = await Promise.all([
     besteFahrt(von, jetzt, ziel),
     direktweg(von, ziel.pos, 'WALK'),
     mitRad ? direktweg(von, ziel.pos, 'BIKE') : null,
     wetter(latitude, longitude),
+    ortsname(latitude, longitude, accuracy),
   ]);
   if (!fahrt && !fuss && !rad) throw new Error('Von hier habe ich keinen Weg zum Ziel gefunden.');
 
@@ -383,7 +413,7 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad = fals
   }
   if (accuracy > 200) grund += ` Achtung: Dein Standort ist nur auf etwa ${Math.round(accuracy)} m genau.`;
 
-  return { ziel: ziel.name, stand: uhr(jetzt), titel, grund, karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
+  return { ziel: ziel.name, ort, stand: uhr(jetzt), titel, grund, karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
 }
 
 // ---- Speicher (nur im Browser dieses Geräts) ----
@@ -553,6 +583,8 @@ function zeige(e) {
   $('nach').textContent = `Ziel: ${e.ziel}`;
   if ($('head').textContent !== e.titel) $('head').textContent = e.titel;
   $('why').textContent = e.grund;
+  $('ort').textContent = e.ort ? `📍 ${e.ort}` : '';
+  $('neu').setAttribute('aria-label', `Standort aktualisieren${e.ort ? `, zuletzt ${e.ort}` : ''}`);
   $('cards').replaceChildren(...e.karten.map(karteZeigen));
   $('stand').textContent = `Stand ${e.stand}, aktualisiert sich automatisch`;
   stelle();
