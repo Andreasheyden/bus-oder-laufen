@@ -10,6 +10,12 @@
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#ffffff">
 <title>Bus oder laufen?</title>
+<meta name="description" content="Bus, Bahn, Rad oder zu Fuß: Womit bist du am schnellsten da?">
+<meta property="og:title" content="Bus oder laufen?">
+<meta property="og:description" content="Bus, Bahn, Rad oder zu Fuß: Womit bist du am schnellsten da?">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://andreasheyden.github.io/bus-oder-laufen/">
+<meta property="og:image" content="https://andreasheyden.github.io/bus-oder-laufen/icon.png">
 <style>
   :root { --navy:#000040; --gold:#c49922; --goldhell:#f3ebd3; --grau:#e6ebed; --text:#505050; --linie:#d3dadd;
           --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; color-scheme:light; }
@@ -34,11 +40,17 @@
   input { width:100%; min-height:50px; padding:10px 14px; border:1px solid #7d878c; border-radius:0; background:#fff; color:#222; font:16px Helvetica,Arial,sans-serif; -webkit-appearance:none; appearance:none; }
   input::placeholder { color:#666; opacity:1; }
   input:focus-visible { outline:3px solid var(--gold); outline-offset:0; }
-  .zielzeile { display:flex; gap:10px; }
-  .zielzeile input { flex:1; min-width:0; }
-  #schule { flex:none; width:68px; min-height:50px; padding:4px; border:1px solid #7d878c; background:#fff; color:var(--navy); font:11px/1.2 Helvetica,Arial,sans-serif; text-transform:none; letter-spacing:0; }
-  #schule img { display:block; width:100%; height:38px; object-fit:contain; }
-  #schule b { display:block; font-size:21px; line-height:1.1; }
+  #ziele { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; margin-top:-12px; }
+  #ziele > div { display:flex; flex-direction:column; }
+  #ziele .link { align-self:flex-start; width:auto; min-height:34px; padding:0; border:0; background:none; color:var(--navy); font:13px Helvetica,Arial,sans-serif; text-transform:none; letter-spacing:0; text-decoration:underline; }
+  #zuhause, #schule { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; min-height:62px; padding:8px 10px; border:1px solid #7d878c; background:#fff; color:var(--navy);
+                      font:700 15px/1.3 Helvetica,Arial,sans-serif; text-transform:none; letter-spacing:0; overflow-wrap:anywhere; hyphens:auto; }
+  #zuhause[aria-current], #schule[aria-current] { border-color:var(--gold); background:var(--goldhell); }
+  #schule img { display:block; width:68px; height:46px; object-fit:contain; }
+  #ziele b { font-size:21px; line-height:1.1; }
+  #beginnzeile { display:flex; justify-content:space-between; align-items:center; min-height:44px; margin:0 0 -8px; font:16px Helvetica,Arial,sans-serif; color:var(--text); }
+  #beginn { min-height:44px; padding:0 4px; border:0; background:none; color:var(--navy); font:16px Helvetica,Arial,sans-serif; text-decoration:underline; }
+  #puffer { display:inline-block; margin:8px 0 0; }
   #stoerung { padding:12px 14px; border-left:5px solid #9c1c10; background:#fbe5e2; color:#6d140b; font-size:15px; }
   #stoerung a { display:flex; align-items:center; min-height:44px; margin-bottom:-8px; color:inherit; }
   #liste { background:#fff; border:1px solid #7d878c; border-top:0; }
@@ -49,6 +61,7 @@
   #liste button:focus-visible { outline-offset:-3px; }
   #liste .weg { width:auto; min-height:44px; padding:0 0 0 14px; border:0; background:none; color:var(--navy); font-size:13px; text-decoration:underline; }
   #radzeile { display:flex; justify-content:space-between; align-items:center; min-height:44px; margin:-4px 0 -8px; font:16px Helvetica,Arial,sans-serif; cursor:pointer; }
+  #radtext { display:block; color:var(--text); font-size:13px; line-height:1.3; }
   #rad { flex:none; position:relative; width:50px; min-height:30px; height:30px; padding:0; border:0; border-radius:15px; background:#8a949a; cursor:pointer; }
   #rad::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:left .15s; }
   #rad:checked { background:var(--navy); }
@@ -123,6 +136,7 @@
   .live { display:inline-block; margin-top:8px; padding:3px 9px; font-size:14px; font-weight:700; }
   .live.gut { background:#e0f0e5; color:#1d5c34; }
   .live.spaet { background:#fbe5e2; color:#9c1c10; }
+  .live.knapp { background:#fff0bd; color:#5c4300; }
   .live.offen { background:var(--grau); color:var(--text); font-weight:400; }
   .zeit { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-top:12px; padding:6px 12px; background:var(--navy); color:#fff; font:500 20px/1.5 var(--schmal); }
   .zeit b { font-size:28px; font-weight:500; font-variant-numeric:tabular-nums; }
@@ -147,14 +161,16 @@
   <form id="form">
     <div>
       <label for="adresse" id="label"></label>
-      <div class="zielzeile">
-        <input id="adresse" type="search" placeholder="Straße, Hausnummer, Ort" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
-        <button type="button" id="schule" aria-haspopup="dialog"></button>
-      </div>
+      <input id="adresse" type="search" placeholder="Straße, Hausnummer, Ort" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
       <div id="liste" hidden></div>
       <p id="hinweis">Die Adresse wird nur auf diesem Gerät gespeichert. Zum Berechnen geht sie an den Fahrplandienst Transitous.</p>
     </div>
-    <label id="radzeile" hidden><span>🚲 Fahrrad dabei</span><input id="rad" type="checkbox" role="switch"></label>
+    <div id="ziele">
+      <div id="zuhausespalte"><button type="button" class="link" id="zaendern">Adresse ändern</button><button type="button" id="zuhause"></button></div>
+      <div><button type="button" class="link" id="saendern" aria-haspopup="dialog">Schule ändern</button><button type="button" id="schule"></button></div>
+    </div>
+    <label id="radzeile" hidden><span>🚲 Fahrrad dabei<small id="radtext">Vergleicht auch den Weg mit dem Rad</small></span><input id="rad" type="checkbox" role="switch" aria-label="Fahrrad dabei" aria-describedby="radtext"></label>
+    <label id="beginnzeile" hidden><span>⏰ Schulbeginn</span><select id="beginn"></select></label>
     <button id="go" type="submit">Verbindung prüfen</button>
   </form>
   <div id="stoerung" role="status" hidden><span></span><a target="_blank" rel="noopener noreferrer">Route in Google Maps öffnen</a></div>
@@ -162,10 +178,11 @@
   <section id="result" hidden>
     <div aria-live="polite"><p id="nach"></p><h1 id="head"></h1></div>
     <p id="why"></p>
+    <p id="puffer" hidden></p>
     <div id="cards"></div>
   </section>
   <p id="stand" hidden></p>
-  <button id="aendern" type="button"></button>
+  <button id="aendern" type="button">Abbrechen</button>
 </main>
 <dialog id="laden" aria-label="Berechnung läuft">
   <div class="dreh"></div>
@@ -272,6 +289,17 @@ async function bestimmeZiel(eingabe, gewaehlt, stadt) {
 const merkeZiel = (liste, ziel) => [ziel, ...liste.filter(z => z.name !== ziel.name)].slice(0, 3);
 
 const alsZiel = schule => ({ name: `${schule.n}, ${schule.a}`, pos: schule.p, schule: true });
+const schulname = ziel => ziel.name.split(', ')[0];
+
+// Früher gab es nur ein gespeichertes Ziel, auch für Schulen, und in Köln einen festen Knopf fürs APG.
+// schule: null heißt nie gewählt, false heißt bewusst keine. Wer das APG schon kennt, behält es.
+const APG = { name: 'Apostel-Gymnasium, Biggestr. 2, 50931 Köln', pos: '50.93292,6.91514', schule: true };
+function trenne(ziel, schule, stadt, angeheftet) {
+  if (schule !== null) return { zuhause: ziel, schule: schule || null };
+  if (ziel?.schule) return { zuhause: null, schule: ziel };
+  const kenntApg = ziel && stadt.id === 'koeln' && angeheftet?.includes('Apostel-Gymnasium');
+  return { zuhause: ziel, schule: kenntApg ? APG : null };
+}
 
 // Hinweis bei einer Störung. Nennt immer Verkehrsbetrieb und Stadt. Ohne ziel ist die Adresssuche gescheitert, die wiederholt sich nicht von selbst.
 function hinweis(stadt, art, ziel) {
@@ -310,6 +338,7 @@ const alsVeraltet = e => (e.veraltet ? e : {
   veraltet: true,
   titel: `Stand von ${e.stand} Uhr`,
   grund: 'Diese Zeiten sind nicht mehr aktuell.',
+  ankunft: null,
   karten: e.karten.map(k => ({ ...k, empfohlen: false, zeiten: null, live: k.live && { art: 'offen', text: `Nicht aktuell, Stand ${e.stand} Uhr` } })),
 });
 
@@ -354,6 +383,27 @@ async function wetter(latitude, longitude) {
 function abstand(lat1, lon1, lat2, lon2) {
   const grad = Math.PI / 180;
   return 6371000 * grad * Math.hypot(lat2 - lat1, (lon2 - lon1) * Math.cos(lat1 * grad));
+}
+
+// Wohin beim Öffnen? Von zu Hause zur Schule, sonst nach Hause.
+const ZU_HAUSE_M = 300;
+function vorschlag({ latitude, longitude }, zuhause, schule) {
+  if (!zuhause || !schule) return zuhause ?? schule;
+  const [h, s] = [zuhause, schule].map(z => abstand(latitude, longitude, ...z.pos.split(',').map(Number)));
+  return h <= ZU_HAUSE_M && h <= s ? schule : zuhause;
+}
+
+// Wie viel Luft bleibt bis zum Schulbeginn? Nur werktags und nur, wenn er bald ansteht. beginn: '8:00'
+const minuten = zeit => zeit.split(':').reduce((h, m) => h * 60 + Number(m), 0);
+const BEGINNZEITEN = Array.from({ length: 37 }, (_, i) => `${7 + Math.floor(i / 12)}:${String((i % 12) * 5).padStart(2, '0')}`);
+function schulzeit(ankunft, beginn, jetzt = Date.now()) {
+  const bis = minuten(beginn) - minuten(uhr(jetzt));
+  const tag = new Date(jetzt).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Europe/Berlin' });
+  if (/^S/.test(tag) || bis > 180 || bis < -30) return null;
+  const luft = minuten(beginn) - minuten(uhr(ankunft));
+  if (luft < 0) return { art: 'spaet', text: `Du kommst ${-luft} min nach Schulbeginn an (${beginn} Uhr).` };
+  if (luft < 5) return { art: 'knapp', text: `Das wird knapp: Du bist ${luft ? `${luft} min vor` : 'genau zum'} Schulbeginn da (${beginn} Uhr).` };
+  return { art: 'gut', text: `Du bist ${luft} min vor Schulbeginn da (${beginn} Uhr).` };
 }
 
 // Adresse zum Standort, kurz geschrieben. Auch nur Beiwerk: Klappt es nicht oder dauert es zu lange, bleibt sie weg.
@@ -535,6 +585,8 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt
       grund = 'Die Verbindungen fehlen gerade, deshalb gibt es keine Empfehlung.';
     } else karten.push(karte('fahrt', nurBus ? '🚌' : nurBahn ? '🚋' : '🚌🚋', nurBus ? 'Bus' : nurBahn ? 'Bahn' : 'Bus und Bahn', fahrt && {
       live: puenktlichkeit(fahrt.fahrten[0]),
+      linie: linie(fahrt.fahrten[0]),
+      fahrtId: fahrt.fahrten[0].tripId ?? `${linie(fahrt.fahrten[0])} ${fahrt.fahrten[0].scheduledStartTime}`,
       haltestelle: ohneStadt(fahrt.fahrten[0].from.name),
       zeilen: fahrtZeilen(fahrt),
       zeiten: {
@@ -557,13 +609,14 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt
   if (accuracy > 200) grund += ` Achtung: Dein Standort ist nur auf etwa ${Math.round(accuracy)} m genau.`;
 
   const stoerung = da ? null : fehler ? fehler.art : fahrt?.ohneLive ? 'echtzeit' : null;
-  return { ziel: ziel.name, ort, stoerung, stand: uhr(jetzt), titel, grund, karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
+  return { ziel: ziel.name, ort, stoerung, stand: uhr(jetzt), titel, grund, ankunft: da || fehler ? null : etas[art], karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
 }
 
 // ---- Speicher (nur im Browser dieses Geräts) ----
 const $ = id => document.getElementById(id);
 const ALLE_MS = 120000; // Zeiten auffrischen, solange die App offen ist
 const HOECHSTENS = 10; // danach erst wieder nach Knopfdruck oder erneutem Öffnen
+const PAUSE_MS = 1800000; // nach einer halben Stunde neu vorschlagen, wohin es geht
 
 function lade(schluessel) {
   try { return JSON.parse(localStorage.getItem(schluessel)); } catch { return null; }
@@ -574,22 +627,31 @@ function merke(schluessel, wert) {
 const gueltig = z => Boolean(z?.name && z?.pos);
 
 let stadt = stadtMit(lade('stadt'));
-const fuerStadt = was => (stadt.id === 'koeln' ? was : `${was}_${stadt.id}`); // Köln behält die bisherigen Namen
-let gespeichert, letzte, einrichten;
+let oben = { koeln: ['Apostel-Gymnasium'], ...lade('schulen') }; // angeheftete Schulen je Stadt
+const fuerStadt = (was, s = stadt) => (s.id === 'koeln' ? was : `${was}_${s.id}`); // Köln behält die bisherigen Namen
+// Zuhause und Schule einer Stadt. Trennt beim ersten Mal das frühere gemeinsame Ziel.
+function ladeZiele(s) {
+  const z = lade(fuerStadt('ziel', s)), w = lade(fuerStadt('schule', s)), ziel = gueltig(z) ? z : null;
+  const wahl = w === false || gueltig(w) ? w : null;
+  const ziele = trenne(ziel, wahl, s, oben[s.id]);
+  if (wahl === null && merke(fuerStadt('schule', s), ziele.schule ?? false) && ziel && !ziele.zuhause) merke(fuerStadt('ziel', s), null);
+  return ziele;
+}
+let zuhause, schule, letzte, einrichten; // einrichten: Adresse von zu Hause eingeben
 let ziel; // womit gerade gerechnet wird
 function ladeStadt() {
-  gespeichert = lade(fuerStadt('ziel'));
-  if (!gueltig(gespeichert)) gespeichert = null;
+  ({ zuhause, schule } = ladeZiele(stadt));
   letzte = lade(fuerStadt('letzte'));
   letzte = Array.isArray(letzte) ? letzte.filter(gueltig).slice(0, 3) : [];
-  einrichten = !gespeichert;
-  ziel = gespeichert;
+  ziel = zuhause ?? schule;
+  einrichten = !ziel;
 }
 ladeStadt();
 $('rad').checked = lade('rad') === true;
 let protokoll = lade('protokoll');
 if (!Array.isArray(protokoll)) protokoll = [];
-let oben = { koeln: ['Apostel-Gymnasium'], ...lade('schulen') }; // angeheftete Schulen je Stadt
+let beginn = lade('beginn'); // Schulbeginn wie '8:00' oder null
+if (!/^\d\d?:\d\d$/.test(beginn)) beginn = null;
 let stoerung = null; // { art, ziel } oder null
 let fehlschlaege = 0, schulen = null;
 let gewaehlt = null, suchNr = 0, suchTimer, zuTimer;
@@ -608,9 +670,11 @@ function standort() {
 
 // ---- Zustand der Seite ----
 const geaendert = () => !einrichten && $('adresse').value.trim() !== ziel.name;
+const istZiel = z => !einrichten && Boolean(z) && ziel.name === z.name;
+const markiere = (id, an) => (an ? $(id).setAttribute('aria-current', 'true') : $(id).removeAttribute('aria-current'));
 
 function stelle() {
-  $('label').textContent = einrichten ? `Deine Zieladresse in ${stadt.name}` : 'Ziel';
+  $('label').textContent = einrichten ? `Deine Adresse zu Hause in ${stadt.name}` : 'Ziel';
   $('hinweis').hidden = !einrichten;
   $('radzeile').hidden = $('neu').hidden = einrichten;
   $('stadt').textContent = `${stadt.name} ▾`;
@@ -622,10 +686,24 @@ function stelle() {
     $('stoerung').lastChild.hidden = !stoerung.ziel;
     if (stoerung.ziel) $('stoerung').lastChild.href = route(stoerung.ziel.pos, 'transit');
   }
-  $('go').textContent = einrichten ? 'Ziel speichern' : 'Verbindung prüfen';
+  $('go').textContent = einrichten ? 'Adresse speichern' : 'Verbindung prüfen';
   $('go').hidden = !einrichten && !geaendert() && Boolean(ergebnis);
-  $('aendern').textContent = einrichten ? 'Abbrechen' : 'Gespeichertes Ziel ändern';
-  $('aendern').hidden = !gespeichert;
+  $('aendern').hidden = !einrichten || !ziel;
+  $('zuhausespalte').hidden = einrichten;
+  $('zaendern').style.visibility = zuhause ? '' : 'hidden';
+  $('zuhause').replaceChildren(symbol('🏠', 'b'), zuhause ? 'Nach Hause' : 'Zuhause eingeben');
+  markiere('zuhause', istZiel(zuhause));
+  $('saendern').style.visibility = schule ? '' : 'hidden';
+  const logo = schule && schulen?.[stadt.id].find(s => s.l && alsZiel(s).name === schule.name);
+  $('schule').replaceChildren(...(logo ? [schulBild(logo)] : schule ? [schulname(schule)] : [symbol('🏫', 'b'), 'Schule auswählen']));
+  $('schule').setAttribute('aria-label', schule ? schulname(schule) : 'Schule auswählen');
+  markiere('schule', istZiel(schule));
+  $('beginnzeile').hidden = !istZiel(schule);
+  $('beginn').options[0].textContent = beginn ? 'Keine Angabe' : 'Eintragen';
+  $('beginn').value = beginn ?? '';
+  const puffer = istZiel(schule) && beginn && ergebnis?.ankunft ? schulzeit(ergebnis.ankunft, beginn) : null;
+  $('puffer').hidden = !puffer;
+  if (puffer) { $('puffer').textContent = puffer.text; $('puffer').className = `live ${puffer.art}`; }
   $('result').hidden = $('stand').hidden = !ergebnis;
   if (!ergebnis) $('ort').textContent = '';
   $('nach').hidden = !geaendert(); // sonst steht das Ziel schon im Feld
@@ -637,7 +715,7 @@ function feldAuf(z) {
 }
 
 function modus(neu) {
-  einrichten = neu; ergebnis = null; ziel = gespeichert; stoerung = null; fehlschlaege = 0;
+  einrichten = neu; ergebnis = null; stoerung = null; fehlschlaege = 0;
   listeZu();
   feldAuf(einrichten ? null : ziel);
   $('status').textContent = '';
@@ -647,8 +725,8 @@ function modus(neu) {
 // ---- Auswahlliste unter dem Adressfeld ----
 function listeZu() { clearTimeout(suchTimer); suchNr++; $('liste').hidden = true; }
 
-function eintrag(z, symbol) {
-  const b = el('button', symbol ? `${symbol} ${z.name}` : z.name);
+function eintrag(z) {
+  const b = el('button', z.name);
   b.type = 'button';
   b.onclick = () => { if (laedt) return; feldAuf(z); absenden(); };
   return b;
@@ -656,16 +734,13 @@ function eintrag(z, symbol) {
 
 function zeigeZiele() {
   if (einrichten) return;
-  const andere = letzte.filter(z => z.name !== gespeichert.name);
-  const teile = [el('p', 'Gespeichertes Ziel'), eintrag(gespeichert, '🏠')];
-  if (andere.length) {
-    const kopf = el('p', 'Letzte Ziele'), weg = el('button', 'Löschen', 'weg');
-    weg.type = 'button';
-    weg.onclick = () => { letzte = []; merke(fuerStadt('letzte'), letzte); zeigeZiele(); };
-    kopf.append(weg);
-    teile.push(kopf, ...andere.map(z => eintrag(z)));
-  }
-  $('liste').replaceChildren(...teile);
+  const andere = letzte.filter(z => z.name !== zuhause?.name && z.name !== schule?.name);
+  if (!andere.length) return listeZu();
+  const kopf = el('p', 'Letzte Ziele'), weg = el('button', 'Löschen', 'weg');
+  weg.type = 'button';
+  weg.onclick = () => { letzte = []; merke(fuerStadt('letzte'), letzte); zeigeZiele(); };
+  kopf.append(weg);
+  $('liste').replaceChildren(kopf, ...andere.map(eintrag));
   $('liste').hidden = false;
 }
 
@@ -694,7 +769,7 @@ $('adresse').oninput = () => {
     let treffer;
     try { treffer = await sucheAdresse(text, stadt); } catch { return; } // beim Absenden wird erneut gesucht
     if (nr !== suchNr || !treffer.length) return;
-    $('liste').replaceChildren(...treffer.map(z => eintrag(z)));
+    $('liste').replaceChildren(...treffer.map(eintrag));
     $('liste').hidden = false;
   }, 350);
 };
@@ -706,8 +781,8 @@ function el(tag, text, cls) {
   if (cls) e.className = cls;
   return e;
 }
-function symbol(zeichen) {
-  const e = el('span', zeichen, 'symbol');
+function symbol(zeichen, tag = 'span') {
+  const e = el(tag, zeichen, 'symbol');
   e.setAttribute('aria-hidden', 'true');
   return e;
 }
@@ -784,16 +859,31 @@ async function auffrischen() {
     return;
   }
   const nr = ++laufNr;
+  // Nach langer Pause ist man meist woanders, dann gilt wieder der Vorschlag.
+  const neuVorschlagen = Date.now() - letzterVersuch > PAUSE_MS && (istZiel(zuhause) || istZiel(schule)) && !geaendert();
   aktiv = true; letzterVersuch = Date.now(); runden++;
+  if (neuVorschlagen && ergebnis) zeige(alsVeraltet(ergebnis));
+  let wohin = ziel;
+  const wechsle = () => {
+    if (wohin === ziel) return;
+    const unberuehrt = !geaendert();
+    ziel = wohin; ergebnis = null;
+    if (unberuehrt) feldAuf(ziel);
+  };
   try {
-    const neu = await vergleiche(await standort(), ziel, $('rad').checked, stadt);
+    const position = await standort();
     if (nr !== laufNr) return;
+    if (neuVorschlagen) wohin = vorschlag(position, zuhause, schule);
+    const neu = await vergleiche(position, wohin, $('rad').checked, stadt);
+    if (nr !== laufNr) return;
+    wechsle();
     melde(neu.stoerung, ziel);
     if (!stoerung) $('status').textContent = '';
     zeige(neu);
   } catch (f) {
     if (nr !== laufNr) return;
-    if (f.art) melde(f.art, ziel);
+    wechsle();
+    if (f.art) melde(f.art, ziel); else if (!ergebnis) $('status').textContent = f.message;
     if (ergebnis) zeige(alsVeraltet(ergebnis)); else stelle();
   } finally {
     if (nr === laufNr) aktiv = false;
@@ -830,7 +920,8 @@ $('abbrechen').onclick = abbrechen;
 $('laden').oncancel = e => { e.preventDefault(); abbrechen(); };
 
 // ---- Berechnen ----
-async function absenden() {
+// automatisch: Vorschlag nach Standort, sonst zählt das Adressfeld.
+async function absenden({ automatisch = false } = {}) {
   if (laedt) return;
   let gesucht = null; // Ziel steht fest, es fehlt nur noch die Verbindung
   const nr = ++laufNr; // ein laufendes Auffrischen ist damit überholt
@@ -846,20 +937,21 @@ async function absenden() {
       if (nr !== laufNr) return;
     }
     if (einrichten) {
-      if (!merke(fuerStadt('ziel'), neuesZiel)) throw new Error('Dein Browser erlaubt das Speichern nicht. Im privaten Modus merkt sich die App kein Ziel.');
-      gespeichert = neuesZiel;
+      if (!merke(fuerStadt('ziel'), neuesZiel)) throw new Error('Dein Browser erlaubt das Speichern nicht. Im privaten Modus merkt sich die App keine Adresse.');
+      zuhause = ziel = neuesZiel;
       modus(false); // und gleich losrechnen
     }
     schritt('Standort wird bestimmt …');
     const position = await standort();
     if (nr !== laufNr) return;
+    if (automatisch) neuesZiel = vorschlag(position, zuhause, schule);
     schritt('Verbindungen werden verglichen …');
     gesucht = neuesZiel;
     const neu = await vergleiche(position, neuesZiel, $('rad').checked, stadt);
     if (nr !== laufNr) return;
     ziel = neuesZiel; letzterVersuch = Date.now(); runden = 0;
     feldAuf(ziel);
-    if (ziel.name !== gespeichert.name) { letzte = merkeZiel(letzte, ziel); merke(fuerStadt('letzte'), letzte); }
+    if (!istZiel(zuhause) && !istZiel(schule)) { letzte = merkeZiel(letzte, ziel); merke(fuerStadt('letzte'), letzte); }
     melde(neu.stoerung, ziel);
     zeige(neu);
     ladenEnde();
@@ -889,22 +981,34 @@ async function absenden() {
 }
 $('form').onsubmit = ev => { ev.preventDefault(); absenden(); };
 $('neu').onclick = () => { feldAuf(ziel); absenden(); };
+// Tipp auf „Nach Hause“ oder die Schule
+function geheZu(z) {
+  if (laedt) return;
+  if (einrichten) { verwerfe(); ziel = z; modus(false); }
+  feldAuf(z); absenden();
+}
+function zuhauseAendern() { verwerfe(); modus(true); $('adresse').focus(); }
 
 // ---- Auswahl von Stadt und Schule ----
 function waehleStadt(s) {
   $('auswahl').close();
   if (s.id === stadt.id) return;
   setzeStadt(s);
-  if (gespeichert) absenden();
+  if (ziel) absenden({ automatisch: true });
 }
 function setzeStadt(s) {
   verwerfe();
   stadt = s; merke('stadt', s.id);
-  ladeStadt(); modus(einrichten); schuleKnopf();
+  ladeStadt(); modus(einrichten);
 }
 function waehleSchule(s) {
   $('auswahl').close();
-  feldAuf(alsZiel(s)); absenden();
+  const neu = alsZiel(s);
+  // Die bisherige Schule bleibt unter den letzten Zielen erreichbar, etwa für Geschwister.
+  letzte = (schule && schule.name !== neu.name ? merkeZiel(letzte, schule) : letzte).filter(z => z.name !== neu.name);
+  merke(fuerStadt('letzte'), letzte);
+  schule = neu; merke(fuerStadt('schule'), neu);
+  geheZu(neu);
 }
 function knopf(text, cls, tun) {
   const b = el('button', text, cls);
@@ -945,19 +1049,20 @@ function zeigeStaedte() {
   }));
 }
 function stadtEinstellungen(s) {
-  const schluessel = was => (s.id === 'koeln' ? was : `${was}_${s.id}`);
-  const z = lade(schluessel('ziel')), l = lade(schluessel('letzte')), p = protokoll.filter(e => e.stadt === s.id);
+  const { zuhause: z, schule: sch } = ladeZiele(s), l = lade(fuerStadt('letzte', s)), p = protokoll.filter(e => e.stadt === s.id);
   const leeren = was => () => {
-    merke(schluessel(was), null);
+    merke(fuerStadt(was, s), was === 'schule' ? false : null);
     if (s.id === stadt.id) {
-      if (was === 'ziel') { verwerfe(); ladeStadt(); modus(einrichten); } else letzte = [];
+      if (was === 'letzte') letzte = []; else { verwerfe(); ladeStadt(); modus(einrichten); }
     }
     stadtEinstellungen(s);
   };
   ansicht(s.name, [
     absatz('Verkehrsbetrieb', `${s.betrieb}, Echtzeitdaten über Transitous`),
-    absatz('Gespeichertes Ziel', gueltig(z) ? z.name : 'Noch keins'),
-    ...(gueltig(z) ? [knopf('Gespeichertes Ziel löschen', 'aktion', leeren('ziel'))] : []),
+    absatz('Zuhause', z ? z.name : 'Noch keine Adresse'),
+    ...(z ? [knopf('Adresse löschen', 'aktion', leeren('ziel'))] : []),
+    absatz('Schule', sch ? schulname(sch) : 'Noch keine'),
+    ...(sch ? [knopf('Schule löschen', 'aktion', leeren('schule'))] : []),
     ...(Array.isArray(l) && l.length ? [knopf('Letzte Ziele löschen', 'aktion', leeren('letzte'))] : []),
     absatz('Letzte Störungen', p.length ? 'Nur auf diesem Gerät gespeichert:' : 'Keine aufgezeichnet', p.slice(0, 5).map(protokollZeile)),
   ], zeigeStaedte);
@@ -968,12 +1073,6 @@ function schulBild(s) {
   const i = el('img'); i.src = `${s.l}.png`; i.alt = '';
   return i;
 }
-// Der Knopf zeigt das Logo der angehefteten Schule, sonst ein allgemeines Symbol.
-function schuleKnopf() {
-  const mitLogo = schulen?.[stadt.id].find(s => s.l && angeheftet(s));
-  $('schule').replaceChildren(...(mitLogo ? [schulBild(mitLogo)] : [el('b', '🏫'), 'Schulen']));
-  $('schule').setAttribute('aria-label', `Schule in ${stadt.name} auswählen`);
-}
 async function ladeSchulen() {
   if (schulen) return;
   const antwort = await fetch('schulen.json');
@@ -982,9 +1081,9 @@ async function ladeSchulen() {
 }
 async function zeigeSchulen() {
   try { await ladeSchulen(); } catch {
-    return ansicht('Schulen:', [absatz('Die Schulliste ließ sich nicht laden.', 'Bitte prüfe deine Internetverbindung.'), knopf('Noch einmal versuchen', 'aktion', zeigeSchulen)]);
+    return ansicht('Deine Schule', [absatz('Die Schulliste ließ sich nicht laden.', 'Bitte prüfe deine Internetverbindung.'), knopf('Noch einmal versuchen', 'aktion', zeigeSchulen)]);
   }
-  ansicht('Schulen:', []);
+  ansicht('Deine Schule', []);
   $('asuche').hidden = false;
   filtereSchulen();
 }
@@ -999,7 +1098,7 @@ function schulZeilen(suche, waehlen, einstellen, gewaehlte) {
   });
 }
 function filtereSchulen() {
-  $('ainhalt').replaceChildren(...schulZeilen($('asuche').value, waehleSchule, schulEinstellungen));
+  $('ainhalt').replaceChildren(...schulZeilen($('asuche').value, waehleSchule, schulEinstellungen, schule && schulen[stadt.id].find(s => alsZiel(s).name === schule.name)));
 }
 $('asuche').oninput = filtereSchulen;
 function schulEinstellungen(s) {
@@ -1008,30 +1107,30 @@ function schulEinstellungen(s) {
     knopf(angeheftet(s) ? '★ Nicht mehr oben in der Liste zeigen' : '☆ Oben in der Liste zeigen', 'aktion', () => {
       const liste = oben[stadt.id] ?? [];
       oben = { ...oben, [stadt.id]: angeheftet(s) ? liste.filter(n => n !== s.n) : [...liste, s.n] };
-      merke('schulen', oben); schuleKnopf(); schulEinstellungen(s);
-    }),
-    knopf(`Als gespeichertes Ziel für ${stadt.name} übernehmen`, 'aktion', () => {
-      if (!merke(fuerStadt('ziel'), alsZiel(s))) return;
-      $('auswahl').close(); verwerfe();
-      ladeStadt(); modus(false); absenden();
+      merke('schulen', oben); schulEinstellungen(s);
     }),
   ], zeigeSchulen);
 }
 $('stadt').onclick = () => { if (!laedt) zeigeStaedte(); };
-$('schule').onclick = () => { if (laedt) return; $('asuche').value = ''; zeigeSchulen(); };
+$('saendern').onclick = () => { if (laedt) return; $('asuche').value = ''; zeigeSchulen(); };
+$('schule').onclick = () => (schule ? geheZu(schule) : $('saendern').onclick());
+$('zuhause').onclick = () => { if (laedt) return; if (zuhause) geheZu(zuhause); else zuhauseAendern(); };
+$('zaendern').onclick = () => { if (!laedt) zuhauseAendern(); };
+$('beginn').onchange = () => { beginn = $('beginn').value || null; merke('beginn', beginn); stelle(); };
 $('rad').onchange = () => {
   merke('rad', $('rad').checked);
   if (!geaendert()) absenden();
 };
-$('aendern').onclick = () => { verwerfe(); modus(!einrichten); if (einrichten) $('adresse').focus(); else absenden(); };
+$('aendern').onclick = () => geheZu(ziel); // Abbrechen
 
 // ---- Einführung in drei Schritten ----
 let eSchritt = 1, eStadt, eSchule;
 const PUNKTE = [
   ['🚋', 'Bus und Bahn live', 'Echte Abfahrten mit Verspätungen für Berlin, Frankfurt, Köln und Stuttgart.'],
-  ['🚶', 'Lohnt sich das Warten?', 'Die App vergleicht mit dem Fußweg und auf Wunsch mit dem Fahrrad.'],
+  ['🚶', 'Lohnt sich das Warten?', 'Die App vergleicht mit dem Fußweg. Hast du dein Fahrrad dabei, schalte es einfach dazu.'],
+  ['🏠', 'Nach Hause und zur Schule', 'Beides liegt einen Tipp entfernt. Beim Öffnen schlägt die App das passende Ziel vor.'],
   ['⏱️', 'Rechtzeitig los', 'Ein Countdown zeigt, wann du losgehen musst. Bei Regen warnt dich die App.'],
-  ['🔒', 'Kostenlos und ohne Konto', 'Keine Werbung. Dein Ziel wird nur auf diesem Gerät gespeichert.'],
+  ['🔒', 'Kostenlos und ohne Konto', 'Keine Werbung. Deine Ziele werden nur auf diesem Gerät gespeichert.'],
 ];
 function einfuehrung(nr = 1) {
   if (laedt) abbrechen();
@@ -1065,10 +1164,10 @@ function eZeige(nr) {
     eStaedte();
   } else {
     $('etitel').textContent = 'Deine Schule';
-    $('eeinleitung').textContent = gespeichert
-      ? `Sie ersetzt dein gespeichertes Ziel in ${stadt.name}: ${gespeichert.name}`
-      : `Wähle deine Schule in ${stadt.name}. Sie wird dein gespeichertes Ziel.`;
-    $('eohne').textContent = gespeichert ? 'Bisheriges Ziel behalten' : 'Ohne Schule weiter, Adresse eingeben';
+    $('eeinleitung').textContent = schule
+      ? `Bisher: ${schulname(schule)}. Wähle eine andere oder behalte sie.`
+      : `Wähle deine Schule in ${stadt.name}. Danach rechnet ein Tipp sofort den Weg dorthin.`;
+    $('eohne').textContent = schule ? 'Bisherige Schule behalten' : zuhause ? 'Ohne Schule weiter' : 'Ohne Schule weiter, Adresse eingeben';
     $('eweiter').textContent = 'Fertig';
     $('eweiter').disabled = !eSchule;
     eSchulen();
@@ -1098,8 +1197,7 @@ async function eSchulen() {
 function eEnde() {
   merke('einfuehrung', true);
   $('einfuehrung').close();
-  schuleKnopf();
-  if (gespeichert) { modus(false); absenden(); } else { modus(true); $('adresse').focus(); }
+  if (ziel) { modus(false); absenden({ automatisch: true }); } else { modus(true); $('adresse').focus(); }
 }
 $('eweiter').onclick = async () => {
   if (eSchritt === 1) return eZeige(2);
@@ -1119,8 +1217,8 @@ $('eweiter').onclick = async () => {
     }
     return eZeige(3);
   }
-  if (!merke(fuerStadt('ziel'), alsZiel(eSchule))) {
-    $('emeldung').textContent = 'Dein Browser erlaubt das Speichern nicht. Im privaten Modus merkt sich die App kein Ziel.';
+  if (!merke(fuerStadt('schule'), alsZiel(eSchule))) {
+    $('emeldung').textContent = 'Dein Browser erlaubt das Speichern nicht. Im privaten Modus merkt sich die App keine Schule.';
     return;
   }
   ladeStadt(); eEnde();
@@ -1139,11 +1237,11 @@ function neustart() {
 }
 addEventListener('hashchange', neustart);
 
+$('beginn').append(new Option('', ''), ...BEGINNZEITEN.map(z => new Option(`${z} Uhr`, z)));
 modus(einrichten);
-schuleKnopf();
-ladeSchulen().then(schuleKnopf, () => {}); // klappt es nicht, kommt der Hinweis beim Öffnen der Liste
+ladeSchulen().then(stelle, () => {}); // klappt es nicht, kommt der Hinweis beim Öffnen der Liste
 if (!neustart()) {
-  if (gespeichert) absenden(); // Sofortstart
+  if (ziel) absenden({ automatisch: true }); // Sofortstart
   else if (!lade('einfuehrung')) einfuehrung();
 }
 </script>
