@@ -11,7 +11,7 @@ import Einfuehrung from './src/Einfuehrung';
 import { loescheErinnerung, offeneErinnerung, stelleErinnerung } from './src/erinnerung';
 import {
   adresseHier, alsVeraltet, alsZiel, bestimmeZiel, countdown, hinweis, merkeZiel, nachricht, naechsterVersuch, protokolliere, PRUEFE_ADRESSE,
-  route, schulname, schulzeit, stadtMit, uhr, vergleiche, vorschlag, whatsapp,
+  route, schulfrei, schulname, schulzeit, stadtMit, uhr, vergleiche, vorschlag, whatsapp,
 } from './src/logik';
 import { LOGOS } from './src/logos';
 import {
@@ -479,7 +479,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
     },
   };
   const eigeneSchule = schule && schulenIn(stadt).find(x => alsZiel(x).name === schule.name);
-  const puffer = istSchule && beginn && ergebnis?.ankunft ? schulzeit(ergebnis.ankunft, beginn) : null;
+  const zurSchule = ankunft => (istSchule && beginn && ankunft ? schulzeit(ankunft, beginn, stadt.land) : null);
 
   const weitere = letzte.filter(z => z.name !== zuhause?.name && z.name !== schule?.name);
   const zieleZeigen = offen && weitere.length > 0 && !einrichten && (!geaendert || !adresse.trim());
@@ -592,7 +592,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
 
           {ergebnis && (
             <Antwort
-              {...ergebnis} ziel={istZuhause ? 'Nach Hause' : `Ziel: ${ziel.schule ? schulname(ziel) : ziel.name}`} puffer={puffer}
+              {...ergebnis} ziel={istZuhause ? 'Nach Hause' : `Ziel: ${ziel.schule ? schulname(ziel) : ziel.name}`} puffer={zurSchule(ergebnis.ankunft)} zuSpaet={k => zurSchule(k.ankunft)?.art === 'spaet'}
               bescheid={nachricht(ergebnis, ziel, zuhause)}
             />
           )}
@@ -646,7 +646,10 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
           )}
           {istSchule && (
             <Pressable accessibilityRole="button" onPress={() => setAnsicht({ art: 'beginn' })} style={s.radzeile}>
-              <Text style={s.text}>⏰ Schulbeginn</Text>
+              <View style={s.flex}>
+                <Text style={s.text}>⏰ Schulbeginn</Text>
+                {beginn && schulfrei(stadt.land) && <Text style={s.listenText}>Heute ist schulfrei</Text>}
+              </View>
               <Text style={[s.text, s.link]}>{beginn ? `${beginn} Uhr` : 'Eintragen'}</Text>
             </Pressable>
           )}
@@ -684,12 +687,11 @@ function Fuss({ unten, ueber }) {
   return (
     <View style={[s.fuss, { paddingBottom: unten + 12 }]}>
       <Text style={s.fussText}>
-        Fahrplan: <Link url="https://transitous.org/sources/">Transitous</Link>
-        {' · '}Karte: <Link url="https://www.openstreetmap.org/copyright">© OpenStreetMap</Link>
-        {' · '}Wetter: <Link url="https://open-meteo.com/">Open-Meteo</Link>
-        {' · '}Schulen: <Link url="https://jedeschule.codefor.de/">JedeSchule</Link>
+        Daten: <Link url="https://transitous.org/sources/">Transitous</Link>
+        {' · '}<Link url="https://www.openstreetmap.org/copyright">© OpenStreetMap</Link>
+        {' · '}<Link url="https://open-meteo.com/">Open-Meteo</Link>
       </Text>
-      <Text style={[s.fussText, s.fussHinweis]}>Nicht kommerzielles Angebot: kostenlos, ohne Werbung und ohne Abo.</Text>
+      <Text style={[s.fussText, s.fussHinweis]}>Nicht kommerziell, kostenlos und ohne Werbung</Text>
       <View style={s.recht}>
         {[['Impressum', 'impressum'], ['Datenschutz', 'datenschutz']].map(([name, datei]) => (
           <Pressable
@@ -743,24 +745,30 @@ const ErinnerungAus = ({ tun }) => (
 
 // Das Wichtigste zuerst: Empfehlung, Countdown und alle Ankunftszeiten nebeneinander
 const REIHE = ['fuss', 'fahrt', 'rad'];
-function Antwort({ ziel, titel, grund, karten, da, veraltet, puffer, bescheid }) {
+function Antwort({ ziel, titel, grund, karten, da, veraltet, puffer, zuSpaet, bescheid }) {
   const { zeiten } = karten.find(k => k.empfohlen) ?? {};
   return (
     <View>
       <Text style={s.klein}>{ziel}</Text>
       <Text style={s.titel} accessibilityRole="header">{titel}</Text>
       <Text style={s.text}>{grund}</Text>
-      {puffer && <Text style={[s.live, s[puffer.art]]}>{puffer.text}</Text>}
+      {puffer?.titel ? (
+        <View style={s.warnung} accessible accessibilityRole="alert" accessibilityLabel={`Achtung: ${puffer.titel}. ${puffer.text}`}>
+          <Text style={[s.stoerungText, s.fett]}>⚠️ {puffer.titel}</Text>
+          <Text style={s.stoerungText}>{puffer.text}</Text>
+        </View>
+      ) : puffer && <Text style={[s.live, s[puffer.art]]}>{puffer.text}</Text>}
       {zeiten && <Countdown zeiten={zeiten} />}
       {!da && (
         <View style={s.vergleich}>
           {REIHE.map(art => karten.find(k => k.art === art)).filter(Boolean).map(k => (
             <View
               key={k.art} style={[s.feld, k.empfohlen && s.gold]} accessible
-              accessibilityLabel={`${k.kurz}: ${k.eta === '–' ? k.info : `Ankunft ${k.eta}`}${k.empfohlen ? ', Empfehlung' : ''}`}
+              accessibilityLabel={`${k.kurz}: ${k.eta === '–' ? k.info : `Ankunft ${k.eta}`}${k.empfohlen ? ', Empfehlung' : ''}${zuSpaet(k) ? ', zu spät zur Schule' : ''}`}
             >
               <Text style={s.klein}>{k.symbol} {k.kurz}</Text>
               <Text style={[s.eta, veraltet && s.alt]} numberOfLines={1} adjustsFontSizeToFit>{k.eta}</Text>
+              {zuSpaet(k) && <Text style={s.zuSpaet}>Zu spät</Text>}
             </View>
           ))}
         </View>
@@ -889,6 +897,8 @@ const s = StyleSheet.create({
   ort: { ...schmal, fontSize: 17, lineHeight: 26, textDecorationLine: 'underline' },
   alt: { opacity: 0.5 },
   stoerung: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4, borderLeftWidth: 5, borderLeftColor: '#9c1c10', backgroundColor: '#fbe5e2' },
+  warnung: { marginTop: 10, paddingHorizontal: 14, paddingVertical: 10, borderLeftWidth: 5, borderLeftColor: '#9c1c10', backgroundColor: '#fbe5e2' },
+  zuSpaet: { fontSize: 14, lineHeight: 19, fontWeight: '700', color: '#9c1c10' },
   stoerungText: { fontSize: 15, lineHeight: 21, color: '#6d140b' },
   stoerungLink: { minHeight: 44, justifyContent: 'center' },
   unterstrichen: { textDecorationLine: 'underline' },
@@ -946,7 +956,7 @@ const s = StyleSheet.create({
   maps: { minHeight: 44, marginBottom: -8, justifyContent: 'center' },
   mapsText: { fontSize: 15, color: NAVY, textDecorationLine: 'underline' },
   vergleich: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  feld: { flex: 1, justifyContent: 'space-between', paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: LINIE, backgroundColor: '#fff' },
+  feld: { flex: 1, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: LINIE, backgroundColor: '#fff' },
   gold: { backgroundColor: GOLD_HELL, borderColor: GOLD },
   bescheid: { flexDirection: 'row', gap: 10, marginTop: 12 },
   stand: { marginTop: -8, fontSize: 13, color: TEXT, textAlign: 'center' },
