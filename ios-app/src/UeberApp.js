@@ -22,7 +22,7 @@ export default function UeberApp({ einfuehrung }) {
       />
       <Absatz
         titel="Nach Hause und zur Schule"
-        text="Beim Öffnen schlägt die App das passende Ziel vor: Bist du zu Hause, geht es zur Schule, sonst nach Hause. Trägst du den Schulbeginn ein, siehst du montags bis freitags, ob du pünktlich bist. Ferien und Feiertage kennt die App nicht."
+        text="Beim Öffnen schlägt die App das passende Ziel vor: Bist du zu Hause, geht es zur Schule, sonst nach Hause. Trägst du den Schulbeginn ein, siehst du an Schultagen, ob du pünktlich bist. Jeder Weg, der zu spät ankommt, ist markiert. Die Ferien deines Bundeslands sind bis Sommer 2030 eingebaut. Bewegliche Ferientage deiner Schule kennt die App nicht."
       />
       <Absatz
         titel="Erinnerung"
@@ -49,6 +49,8 @@ export default function UeberApp({ einfuehrung }) {
         text="Amtliche Schulverzeichnisse von Berlin, Baden-Württemberg, Hessen und Nordrhein-Westfalen, zusammengeführt von JedeSchule, Auswahl und Schreibweise angepasst"
       />
       <Aktion text="JedeSchule" tun={oeffne('https://jedeschule.codefor.de/')} />
+      <Absatz titel="Schulferien" text="Ferienordnungen von Berlin, Baden-Württemberg, Hessen und Nordrhein-Westfalen, alle Länder im Überblick bei der Kultusministerkonferenz" />
+      <Aktion text="Ferienkalender der Kultusministerkonferenz" tun={oeffne('https://www.kmk.org/service/ferienregelung/ferienkalender.html')} />
       <Text style={u.titel} accessibilityRole="header">Open-Source-Lizenz</Text>
       <Absatz
         titel="MIT-Lizenz, Copyright (c) 2026 Andreas Heyden"

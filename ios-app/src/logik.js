@@ -14,14 +14,36 @@ export const uhr = t =>
   new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
 export const min = s => `${Math.max(0, Math.round(s / 60))} min`;
 const km = m => `${(m / 1000).toFixed(1).replace('.', ',').replace(',0', '')} km`;
-const ohneStadt = name => (name ?? 'unbekannt').replace(/^(Köln|Berlin|Stuttgart|Frankfurt( \(Main\))?) /, '').replace(/ \(Berlin\)$/, '');
+
+// Haltestellennamen ohne Stadt. Köln nennt zusätzlich den Stadtteil: „Köln Lindenthal Kitschburger Str.“
+// Er entfällt bei Straßen und Plätzen und wenn er im Namen noch einmal vorkommt („Mülheim Bf Mülheim“), sonst bleibt er stehen.
+// Straßennamen, die es an mehreren Haltestellen in Köln gibt, behalten ihn (geprüft an allen Kölner Haltestellen am 19.12.2026).
+const VIERTEL = new Set(`
+  Auweiler Bayenthal Bickendorf Bilderstöckchen Blumenberg Bocklemünd Braunsfeld Brück Buchforst Buchheim Chorweiler
+  Dellbrück Deutz Dünnwald Ehrenfeld Eil Ensen Esch Feldkassel Finkenberg Flittard Fühlingen
+  Godorf Gremberghoven Grengel Hahnwald Heimersdorf Hochkirchen Holweide Humboldt/Gremberg Höhenberg Höhenhaus Höningen
+  Immendorf Junkersdorf Kalk Klettenberg Langel Libur Lind Lindenthal Lindweiler Longerich Lövenich
+  Marienburg Marsdorf Mauenheim Merheim Merkenich Meschenich Mülheim Müngersdorf Neubrück Neuehrenfeld Niehl
+  Nippes Ossendorf Ostheim Pesch Poll Porz Porz-Langel Raderberg Raderthal Rath/Heumar Rheinkassel
+  Riehl Rodenkirchen Roggendorf Roggendorf/Thenhoven Rondorf Seeberg Stammheim Sülz Sürth Urbach Vingst
+  Vogelsang Volkhoven/Weiler Wahn Wahnheide Weiden Weidenpesch Weiß Westhoven Widdersdorf Worringen Zollstock
+  Zündorf`.trim().split(/\s+/));
+const STRASSE = /^(Am|An|Auf|Im|In|Unter|Zum|Zur) |str\b|straße|platz|weg|allee|ring|gasse|gürtel|damm|ufer/i;
+const MEHRFACH = ['Berliner Str.', 'Frankfurter Str.', 'Hauptstr.', 'Mauspfad'];
+export function haltestelle(name) {
+  const kurz = (name ?? 'unbekannt').replace(/^(Köln|Berlin|Stuttgart|Frankfurt( \(Main\)| am Main)?),? /, '').replace(' (Berlin)', '');
+  if (!name?.startsWith('Köln ')) return kurz;
+  const [viertel] = kurz.split(' '), rest = kurz.slice(viertel.length + 1);
+  if (!VIERTEL.has(viertel) || MEHRFACH.includes(rest)) return kurz;
+  return rest.includes(viertel) || STRASSE.test(rest) ? rest : kurz;
+}
 
 // Nur Städte, für die Transitous nachweislich Echtzeitdaten liefert (geprüft am 19.12.2026).
 export const STAEDTE = [
-  { id: 'berlin', name: 'Berlin', betrieb: 'BVG', mitte: [52.52, 13.405] },
-  { id: 'frankfurt', name: 'Frankfurt', betrieb: 'VGF', mitte: [50.112, 8.683] },
-  { id: 'koeln', name: 'Köln', betrieb: 'KVB', mitte: [50.94, 6.96] },
-  { id: 'stuttgart', name: 'Stuttgart', betrieb: 'SSB', mitte: [48.777, 9.18] },
+  { id: 'berlin', name: 'Berlin', betrieb: 'BVG', land: 'BE', mitte: [52.52, 13.405] },
+  { id: 'frankfurt', name: 'Frankfurt', betrieb: 'VGF', land: 'HE', mitte: [50.112, 8.683] },
+  { id: 'koeln', name: 'Köln', betrieb: 'KVB', land: 'NW', mitte: [50.94, 6.96] },
+  { id: 'stuttgart', name: 'Stuttgart', betrieb: 'SSB', land: 'BW', mitte: [48.777, 9.18] },
 ];
 export const stadtMit = id => STAEDTE.find(s => s.id === id) ?? STAEDTE.find(s => s.id === 'koeln');
 const UMKREIS_M = 60000; // weiter weg ergibt ein Vergleich mit dem Fußweg keinen Sinn
@@ -158,7 +180,7 @@ export const alsVeraltet = e => (e.veraltet ? e : {
   grund: 'Diese Zeiten sind nicht mehr aktuell.',
   ankunft: null,
   karten: e.karten.map(k => ({
-    ...k, empfohlen: false, zeiten: null, naechste: null, live: k.live && { art: 'offen', text: `Nicht aktuell, Stand ${e.stand} Uhr` },
+    ...k, empfohlen: false, ankunft: null, zeiten: null, naechste: null, live: k.live && { art: 'offen', text: `Nicht aktuell, Stand ${e.stand} Uhr` },
   })),
 });
 
@@ -171,6 +193,7 @@ const WETTER = [
   [94, 'wechselhaft'], [99, 'Gewitter'],
 ];
 
+const REGEN_MM = 0.1; // so viel in 15 Minuten zählt als Regen
 // Das Wetter ist Beiwerk: Klappt es nicht, erscheint einfach keins.
 async function wetter(latitude, longitude) {
   const abbruch = new AbortController();
@@ -178,25 +201,41 @@ async function wetter(latitude, longitude) {
   try {
     // Auf etwa 1 km gerundet, genauer muss der Wetterdienst den Standort nicht kennen.
     const antwort = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(2)}&longitude=${longitude.toFixed(2)}`
-      + '&current=temperature_2m,precipitation,weather_code&minutely_15=precipitation&forecast_minutely_15=5', { signal: abbruch.signal });
+      + '&current=temperature_2m,precipitation,weather_code&minutely_15=precipitation,snowfall&forecast_minutely_15=24&timeformat=unixtime', { signal: abbruch.signal });
     if (!antwort.ok) return null;
     const { current, minutely_15: bald } = await antwort.json();
-    const code = current.weather_code;
-    const lage = WETTER.find(([bis]) => code <= bis)?.[1] ?? 'wechselhaft';
-    const nass = code >= 51 || current.precipitation > 0;
-    const regenBald = !nass && bald.precipitation.reduce((a, b) => a + b, 0) >= 0.2;
-    const hinweis = nass ? ' Denk an Schirm oder Jacke.' : regenBald ? ' In der nächsten Stunde kann es nass werden.' : '';
-    const schnee = (code >= 71 && code <= 77) || code === 85 || code === 86;
     return {
-      text: `Wetter: ${Math.round(current.temperature_2m) || 0} °C, ${lage}.${hinweis}`,
-      art: nass ? 'nass' : regenBald ? 'bald' : 'trocken',
-      symbol: !nass ? (regenBald ? '🌦️' : '') : code >= 95 ? '⛈️' : schnee ? '🌨️' : '🌧️',
+      grad: Math.round(current.temperature_2m) || 0,
+      code: current.weather_code,
+      nass: current.weather_code >= 51 || current.precipitation > 0,
+      // Jeder Wert gilt für die 15 Minuten vor seiner Uhrzeit.
+      regen: bald.time.map((t, i) => ({ von: (t - 900) * 1000, bis: t * 1000, menge: bald.precipitation[i], schnee: bald.snowfall[i] > 0 }))
+        .filter(r => r.menge >= REGEN_MM),
     };
   } catch {
     return null;
   } finally {
     clearTimeout(timer);
   }
+}
+
+// Wetter für einen Weg: Gewarnt wird vor Regen bis zur Ankunft, nicht danach. Ohne Ankunft zählt die nächste Stunde.
+function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000) {
+  if (!lage) return null;
+  const { grad, code, nass } = lage;
+  const kommt = lage.regen.find(r => r.bis > jetzt);
+  const bald = !nass && kommt?.von < ankunft;
+  const danach = !nass && !bald && kommt?.von < ankunft + 3600000;
+  const schnee = nass ? (code >= 71 && code <= 77) || code === 85 || code === 86 : kommt?.schnee;
+  const wann = bald && (kommt.von > jetzt ? `Ab etwa ${uhr(kommt.von)} Uhr` : 'Gleich');
+  const hinweis = nass ? ' Denk an Schirm oder Jacke.'
+    : bald ? ` ${wann} kann es ${schnee ? 'schneien' : 'regnen'}. Denk an Schirm oder Jacke.`
+      : danach ? ` Du bist vor dem ${schnee ? 'Schnee' : 'Regen'} da.` : '';
+  return {
+    text: `Wetter: ${grad} °C, ${WETTER.find(([bis]) => code <= bis)?.[1] ?? 'wechselhaft'}.${hinweis}`,
+    art: nass ? 'nass' : bald ? 'bald' : 'trocken',
+    symbol: nass ? (code >= 95 ? '⛈️' : schnee ? '🌨️' : '🌧️') : bald ? (schnee ? '🌨️' : '🌦️') : '',
+  };
 }
 
 // Luftlinie in Metern, auf kurze Strecken genau genug
@@ -213,15 +252,57 @@ export function vorschlag({ latitude, longitude }, zuhause, schule) {
   return h <= ZU_HAUSE_M && h <= s ? schule : zuhause;
 }
 
-// Wie viel Luft bleibt bis zum Schulbeginn? Nur werktags und nur, wenn er bald ansteht. beginn: '8:00'
+// Ferien und unterrichtsfreie Einzeltage aus den Ferienordnungen der Länder, erster und letzter Tag (Stand 19.12.2026).
+// Sie reichen bis Sommer 2030. Bewegliche Ferientage legt jede Schule selbst fest, sie fehlen hier.
+const FERIEN = {
+  BE: `2026-12-23/2027-01-02 2027-02-01/2027-02-06 2027-03-22/2027-04-02 2027-05-07 2027-05-18/2027-05-19 2027-07-01/2027-08-14
+    2027-10-11/2027-10-23 2027-12-22/2027-12-31 2028-01-31/2028-02-05 2028-04-10/2028-04-22 2028-05-26 2028-06-01/2028-06-02 2028-07-01/2028-08-12
+    2028-10-02/2028-10-14 2028-12-22/2029-01-02 2029-01-29/2029-02-03 2029-03-09 2029-03-26/2029-04-06 2029-04-30 2029-05-11 2029-05-22/2029-05-25 2029-07-01/2029-08-11
+    2029-10-01/2029-10-12 2029-12-21/2030-01-04 2030-02-04/2030-02-09 2030-04-15/2030-04-26 2030-05-31 2030-06-07 2030-07-04/2030-08-17`,
+  BW: `2026-12-23/2027-01-09 2027-03-25 2027-03-30/2027-04-03 2027-05-18/2027-05-29 2027-07-29/2027-09-11
+    2027-11-02/2027-11-06 2027-12-23/2028-01-08 2028-04-13 2028-04-18/2028-04-22 2028-06-06/2028-06-17 2028-07-27/2028-09-09
+    2028-10-30/2028-11-03 2028-12-23/2029-01-05 2029-03-26/2029-04-07 2029-05-22/2029-06-01 2029-07-26/2029-09-08
+    2029-10-29/2029-11-02 2029-12-22/2030-01-05 2030-04-15/2030-04-26 2030-06-11/2030-06-21 2030-07-25/2030-09-07`,
+  HE: `2026-12-23/2027-01-12 2027-03-22/2027-04-02 2027-06-28/2027-08-06
+    2027-10-04/2027-10-16 2027-12-23/2028-01-11 2028-04-03/2028-04-14 2028-07-03/2028-08-11
+    2028-10-09/2028-10-20 2028-12-27/2029-01-12 2029-03-29/2029-04-13 2029-07-16/2029-08-24
+    2029-10-15/2029-10-26 2029-12-24/2030-01-11 2030-04-08/2030-04-22 2030-07-22/2030-08-30`,
+  NW: `2026-12-23/2027-01-06 2027-03-22/2027-04-03 2027-05-18 2027-07-19/2027-08-31
+    2027-10-23/2027-11-06 2027-12-24/2028-01-08 2028-04-10/2028-04-22 2028-07-10/2028-08-22
+    2028-10-23/2028-11-04 2028-12-21/2029-01-05 2029-03-26/2029-04-07 2029-05-22 2029-07-02/2029-08-14
+    2029-10-15/2029-10-27 2029-12-20/2030-01-04 2030-04-15/2030-04-27 2030-06-24/2030-08-06`,
+};
+const FEIERTAGE = '01-01 05-01 10-03 12-25 12-26'; // bundesweit
+const LANDESFEIERTAGE = { BE: '03-08', BW: '01-06 11-01', HE: '', NW: '11-01' };
+const BEWEGLICH = [-2, 1, 39, 50]; // Karfreitag, Ostermontag, Himmelfahrt, Pfingstmontag in Tagen nach Ostersonntag
+const FRONLEICHNAM = 60; // nicht in Berlin
+
+// Ist an diesem Tag keine Schule, weil Wochenende, Ferien oder Feiertag ist? Gerechnet wird mit dem Datum in Deutschland.
+export function schulfrei(land, zeit = Date.now()) {
+  const [monat, tag, jahr] = new Date(zeit)
+    .toLocaleDateString('en-US', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: 'Europe/Berlin' }).match(/\d+/g);
+  const heute = `${jahr}-${monat}-${tag}`, mitternacht = Date.UTC(jahr, monat - 1, tag);
+  if ([0, 6].includes(new Date(mitternacht).getUTCDay())) return true;
+  if (`${FEIERTAGE} ${LANDESFEIERTAGE[land]}`.includes(`${monat}-${tag}`)) return true;
+  // Ostersonntag nach Gauß, ohne dessen Ausnahmen gültig bis 2048
+  const d = (19 * (jahr % 19) + 24) % 30;
+  const ostern = Date.UTC(jahr, 2, 22 + d + ((2 * (jahr % 4) + 4 * (jahr % 7) + 6 * d + 5) % 7));
+  const nachOstern = Math.round((mitternacht - ostern) / 86400000);
+  if (BEWEGLICH.includes(nachOstern) || (nachOstern === FRONLEICHNAM && land !== 'BE')) return true;
+  return FERIEN[land].split(/\s+/).some(abschnitt => {
+    const [von, bis = von] = abschnitt.split('/');
+    return von <= heute && heute <= bis;
+  });
+}
+
+// Wie viel Luft bleibt bis zum Schulbeginn? Nur an Schultagen und nur, wenn er bald ansteht. beginn: '8:00'
 const minuten = zeit => zeit.split(':').reduce((h, m) => h * 60 + Number(m), 0);
 export const BEGINNZEITEN = Array.from({ length: 37 }, (_, i) => `${7 + Math.floor(i / 12)}:${String((i % 12) * 5).padStart(2, '0')}`);
-export function schulzeit(ankunft, beginn, jetzt = Date.now()) {
+export function schulzeit(ankunft, beginn, land, jetzt = Date.now()) {
   const bis = minuten(beginn) - minuten(uhr(jetzt));
-  const tag = new Date(jetzt).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Europe/Berlin' });
-  if (/^S/.test(tag) || bis > 180 || bis < -30) return null;
+  if (bis > 180 || bis < -30 || schulfrei(land, jetzt)) return null;
   const luft = minuten(beginn) - minuten(uhr(ankunft));
-  if (luft < 0) return { art: 'spaet', text: `Du kommst ${-luft} min nach Schulbeginn an (${beginn} Uhr).` };
+  if (luft < 0) return { art: 'spaet', titel: 'Du kommst zu spät zur Schule', text: `${-luft} min nach Schulbeginn (${beginn} Uhr).` };
   if (luft < 5) return { art: 'knapp', text: `Das wird knapp: Du bist ${luft ? `${luft} min vor` : 'genau zum'} Schulbeginn da (${beginn} Uhr).` };
   return { art: 'gut', text: `Du bist ${luft} min vor Schulbeginn da (${beginn} Uhr).` };
 }
@@ -317,19 +398,19 @@ async function besteFahrt(von, jetzt, ziel) {
 function verpasst({ fahrten: [erste], naechste }) {
   if (!naechste) return null;
   const [dann] = naechste.fahrten;
-  const ort = dann.from.name === erste.from.name ? '' : ` ab ${ohneStadt(dann.from.name)}`;
+  const ort = dann.from.name === erste.from.name ? '' : ` ab ${haltestelle(dann.from.name)}`;
   const was = !ort && linie(dann) === linie(erste) ? `${dann.mode === 'BUS' ? 'Der' : 'Die'} nächste fährt` : `Danach fährt ${linie(dann)}`;
   return `Verpasst? ${was}${ort} um ${uhr(naechste.ab)}.`;
 }
 
 function fahrtZeilen({ hin, ab, warten, eta, fahrten }) {
   const zeilen = [
-    [`Zur Haltestelle ${ohneStadt(fahrten[0].from.name)}`, min(hin)],
+    [`Zur Haltestelle ${haltestelle(fahrten[0].from.name)}`, min(hin)],
     [`Warten, Abfahrt ${uhr(ab)}`, min(warten)],
   ];
   fahrten.forEach((f, i) => {
     if (i) zeilen.push([`Umsteigen, Abfahrt ${uhr(f.startTime)}`, min(sekunden(fahrten[i - 1].endTime, f.startTime))]);
-    zeilen.push([`${linie(f)} bis ${ohneStadt(f.to.name)}`, min(sekunden(f.startTime, f.endTime))]);
+    zeilen.push([`${linie(f)} bis ${haltestelle(f.to.name)}`, min(sekunden(f.startTime, f.endTime))]);
   });
   zeilen.push(['Zu Fuß zum Ziel', min((eta - ms(fahrten[fahrten.length - 1].endTime)) / 1000)]);
   return zeilen;
@@ -395,6 +476,7 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad
     empfohlen: !da && !fehler && welche === art,
     sortierung: welche === art ? 0 : etas[welche] ?? Number.MAX_VALUE,
     eta: etas[welche] ? uhr(etas[welche]) : '–',
+    ankunft: etas[welche] ?? null,
     info: etas[welche] ? `Ankunft in ${min((etas[welche] - jetzt) / 1000)}`
       : welche === 'fahrt' ? 'In nächster Zeit keine passende Verbindung'
         : (welche === 'fuss' ? fussFehler : radFehler) ? 'Ließ sich gerade nicht berechnen' : 'Keinen Weg gefunden',
@@ -402,7 +484,7 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad
     ...rest,
   });
   const karten = [karte('fuss', '🚶', 'Zu Fuß', {
-    wetter: lage,
+    wetter: wetterUnterwegs(lage, jetzt, etas.fuss),
     ...(fuss && {
       zeilen: [['Direkt zum Ziel', fuss.m < 1000 ? `${Math.round(fuss.m / 10) * 10} m` : km(fuss.m)]],
       maps: { text: 'Route in Google Maps', url: route(ziel.pos) },
@@ -430,7 +512,7 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad
       ...(linien.length === 1 && { kurz: linien[0] }),
       naechste: verpasst(fahrt),
       fahrtId: fahrtId(fahrt.fahrten[0]),
-      haltestelle: ohneStadt(fahrt.fahrten[0].from.name),
+      haltestelle: haltestelle(fahrt.fahrten[0].from.name),
       zeilen: fahrtZeilen(fahrt),
       zeiten: {
         losgehen: fahrt.ab - (fahrt.hin + WARTEZEIT_S) * 1000,
@@ -441,7 +523,7 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad
     }));
     if (mitRad) {
       karten.push(karte('rad', '🚲', 'Fahrrad', {
-        wetter: lage,
+        wetter: wetterUnterwegs(lage, jetzt, etas.rad),
         ...(rad && {
           zeilen: [[`Direkt zum Ziel, ${km(rad.m)}`, min(rad.s)], ['Auf- und abschließen', min(RAD_ZUSCHLAG_S)]],
           maps: { text: 'Fahrradroute in Google Maps', url: route(ziel.pos, 'bicycling') },
