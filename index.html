@@ -41,20 +41,22 @@
   input { width:100%; min-height:50px; padding:10px 14px; border:1px solid #7d878c; border-radius:0; background:#fff; color:#222; font:16px Helvetica,Arial,sans-serif; -webkit-appearance:none; appearance:none; }
   input::placeholder { color:#666; opacity:1; }
   input:focus-visible { outline:3px solid var(--gold); outline-offset:0; }
-  #ziele { display:grid; grid-template-columns:1fr 1fr; gap:0 10px; margin-top:-12px; }
-  #ziele > div { display:flex; flex-direction:column; }
-  #ziele .link { align-self:flex-start; width:auto; min-height:34px; padding:0; border:0; background:none; color:var(--navy); font:13px Helvetica,Arial,sans-serif; text-transform:none; letter-spacing:0; text-decoration:underline; }
-  #zuhause, #schule { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; min-height:62px; padding:8px 10px; border:1px solid #7d878c; background:#fff; color:var(--navy);
+  #feldkopf { display:flex; justify-content:space-between; align-items:center; }
+  #ziele { display:flex; gap:10px; }
+  #ziellinks { display:flex; flex-wrap:wrap; column-gap:18px; margin-bottom:-10px; }
+  .link { width:auto; min-height:44px; padding:0; border:0; background:none; color:var(--navy); font:13px Helvetica,Arial,sans-serif; text-transform:none; letter-spacing:0; text-decoration:underline; }
+  #feldkopf .link { min-height:30px; font-size:15px; }
+  #zuhause, #schule { flex:1; min-width:0; display:flex; align-items:center; justify-content:center; gap:8px; min-height:62px; padding:8px 10px; border:1px solid #7d878c; background:#fff; color:var(--navy);
                       font:700 15px/1.3 Helvetica,Arial,sans-serif; text-transform:none; letter-spacing:0; overflow-wrap:anywhere; hyphens:auto; }
   #zuhause[aria-current], #schule[aria-current] { border-color:var(--gold); background:var(--goldhell); }
   #schule img { display:block; width:68px; height:46px; object-fit:contain; }
   #ziele b { font-size:21px; line-height:1.1; }
-  #beginnzeile { display:flex; justify-content:space-between; align-items:center; min-height:44px; margin:0 0 -8px; font:16px Helvetica,Arial,sans-serif; color:var(--text); }
+  #beginnzeile { display:flex; justify-content:space-between; align-items:center; min-height:44px; margin:-6px 0; font:16px Helvetica,Arial,sans-serif; color:var(--text); }
   #beginn { min-height:44px; padding:0 4px; border:0; background:none; color:var(--navy); font:16px Helvetica,Arial,sans-serif; text-decoration:underline; }
   #puffer { display:inline-block; margin:8px 0 0; }
   #stoerung { padding:12px 14px; border-left:5px solid #9c1c10; background:#fbe5e2; color:#6d140b; font-size:15px; }
   #stoerung a { display:flex; align-items:center; min-height:44px; margin-bottom:-8px; color:inherit; }
-  #radzeile { display:flex; justify-content:space-between; align-items:center; min-height:44px; margin:-4px 0 -8px; font:16px Helvetica,Arial,sans-serif; cursor:pointer; }
+  #radzeile { display:flex; justify-content:space-between; align-items:center; min-height:44px; margin:-6px 0; font:16px Helvetica,Arial,sans-serif; color:var(--text); cursor:pointer; }
   #radtext { display:block; color:var(--text); font-size:13px; line-height:1.3; }
   #rad { flex:none; position:relative; width:50px; min-height:30px; height:30px; padding:0; border:0; border-radius:15px; background:#8a949a; cursor:pointer; }
   #rad::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:left .15s; }
@@ -78,7 +80,6 @@
   #hier { margin-top:10px; }
   .bescheid { display:flex; gap:10px; margin-top:12px; }
   .bescheid a { flex:1; } .bescheid button { width:auto; }
-  .naechste { margin-top:8px; }
   .akopf { display:flex; align-items:center; gap:4px; padding:6px 4px 6px 14px; color:var(--navy); font-family:var(--schmal); }
   .akopf h2 { flex:1; }
   .fenster .akopf button { width:44px; font-size:28px; line-height:1; }
@@ -95,7 +96,7 @@
   .atext b { display:block; color:var(--navy); }
   .atext ul { margin:4px 0 0; padding-left:18px; font-size:14px; } .atext li { display:list-item; }
   .fenster .aktion { display:block; width:100%; padding:10px 14px; border-bottom:1px solid var(--linie); text-align:left; text-decoration:underline; }
-  .card.alt .eta, .card.alt ol { opacity:.5; }
+  #vergleich.alt .eta, .card.alt ol { opacity:.5; }
   #einfuehrung { max-width:none; width:min(460px, 100vw); height:min(720px, 100dvh); }
   #einfuehrung .akopf { min-height:56px; padding-left:20px; }
   #einfuehrung .azeile .wahl { padding-left:20px; }
@@ -125,25 +126,34 @@
   #abbrechen { min-height:44px; border:0; background:none; color:var(--navy); font:15px Helvetica,Arial,sans-serif; text-decoration:underline; text-transform:none; letter-spacing:0; }
   #hinweis { margin:6px 0 0; font-size:14px; }
   #aendern { min-height:44px; margin:-8px 0; border:0; background:none; color:var(--navy); font:15px Helvetica,Arial,sans-serif; text-decoration:underline; text-transform:none; letter-spacing:0; }
-  #nach { margin:0 0 2px; font-size:15px; }
+  #nach { margin:0; font-size:15px; }
   #status { margin:0; text-align:center; }
   #status:empty { display:none; }
-  #result, #cards { display:grid; gap:14px; }
+  #cards { display:grid; gap:10px; }
   h1 { margin:0; color:var(--navy); font:500 36px/1.2 var(--schmal); }
-  #why { margin:-8px 0 4px; }
+  #why { margin:0; }
+  #vergleich { display:flex; gap:8px; margin-top:12px; }
+  #vergleich > div { flex:1; min-width:0; display:flex; flex-direction:column; justify-content:space-between; padding:8px 10px; border:1px solid var(--linie); background:#fff; font-size:15px; line-height:1.35; }
+  #vergleich > .best { border-color:var(--gold); background:var(--goldhell); }
   .wetter { font-size:15px; line-height:1.4; margin-top:4px; }
   .wetter.nass, .wetter.bald { display:flex; align-items:center; gap:10px; margin-top:10px; padding:8px 12px; font-weight:700; }
   .wetter.nass { background:#cfe3f8; color:#0b3a66; }
   .wetter.bald { background:#fff0bd; color:#5c4300; }
   .wetter .symbol { font-size:24px; line-height:1; }
-  .card { background:#fff; padding:16px 18px; border-left:5px solid transparent; }
+  .card { background:#fff; border-left:5px solid transparent; }
   .card.best { border-left-color:var(--gold); }
-  .card.best::before { content:"Empfehlung"; display:inline-block; margin-bottom:6px; padding:1px 8px; background:var(--goldhell); color:var(--navy);
-                       font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
-  .top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; color:var(--navy); font-family:var(--schmal); }
+  .card summary, div.card { display:flex; align-items:center; gap:12px; padding:12px 16px; }
+  .card summary { list-style:none; cursor:pointer; }
+  .card summary::-webkit-details-marker { display:none; }
+  .card summary:focus-visible { outline:3px solid var(--gold); outline-offset:-3px; }
+  .card summary::after { content:"▾"; flex:none; width:24px; color:var(--navy); font-size:22px; line-height:1; text-align:center; }
+  .card[open] summary::after { content:"▴"; }
+  .card h2 { color:var(--navy); font:500 21px/1.45 var(--schmal); }
+  .kern { flex:1; min-width:0; }
+  .mehr { margin:0 16px; padding:12px 0; border-top:1px solid var(--linie); }
   h2 { margin:0; font-size:24px; font-weight:500; }
   h2 .symbol { margin-right:8px; font-size:22px; }
-  .eta { font-size:34px; line-height:1.2; font-weight:500; font-variant-numeric:tabular-nums; }
+  .eta { color:var(--navy); font:500 30px/1.4 var(--schmal); font-variant-numeric:tabular-nums; }
   .sub { font-size:15px; }
   .live { display:inline-block; margin-top:8px; padding:3px 9px; font-size:14px; font-weight:700; }
   .live.gut { background:#e0f0e5; color:#1d5c34; }
@@ -152,9 +162,10 @@
   .live.offen { background:var(--grau); color:var(--text); font-weight:400; }
   .zeit { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-top:12px; padding:6px 12px; background:var(--navy); color:#fff; font:500 20px/1.5 var(--schmal); }
   .zeit b { font-size:28px; font-weight:500; font-variant-numeric:tabular-nums; }
-  .maps { display:flex; align-items:center; min-height:44px; margin:8px 0 -10px; color:var(--navy); font-size:15px; }
-  #stand { margin:-10px 0 0; text-align:center; font-size:13px; }
-  ol { list-style:none; margin:12px 0 0; padding:12px 0 0; border-top:1px solid var(--linie); display:grid; gap:6px; font-size:15px; }
+  .mehr .zeit { margin:0 0 12px; }
+  .maps { display:flex; align-items:center; min-height:44px; margin:4px 0 -12px; color:var(--navy); font-size:15px; }
+  #stand { margin:-8px 0 0; text-align:center; font-size:13px; }
+  ol { list-style:none; margin:0 0 6px; padding:0; display:grid; gap:6px; font-size:15px; }
   li { display:flex; justify-content:space-between; gap:16px; }
   li span:last-child { white-space:nowrap; color:var(--navy); font-weight:700; font-variant-numeric:tabular-nums; }
   footer { padding:14px 20px calc(14px + env(safe-area-inset-bottom)); background:#fff; text-align:center; font-size:12px; }
@@ -171,19 +182,13 @@
 </div></header>
 <main>
   <form id="form">
-    <div>
-      <label for="adresse" id="label"></label>
+    <div id="feld">
+      <div id="feldkopf"><label for="adresse" id="label"></label><button type="button" class="link" id="feldzu">Abbrechen</button></div>
       <input id="adresse" type="search" placeholder="Straße, Hausnummer, Ort" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
       <div id="liste" class="liste" hidden></div>
       <button type="button" id="hier" class="neben">📍 Ich bin gerade zu Hause</button>
       <p id="hinweis">Die Adresse wird nur auf diesem Gerät gespeichert. Zum Berechnen geht sie an den Fahrplandienst Transitous.</p>
     </div>
-    <div id="ziele">
-      <div id="zuhausespalte"><button type="button" class="link" id="zaendern">Adresse ändern</button><button type="button" id="zuhause"></button></div>
-      <div><button type="button" class="link" id="saendern" aria-haspopup="dialog">Schule ändern</button><button type="button" id="schule"></button></div>
-    </div>
-    <label id="radzeile" hidden><span>🚲 Fahrrad dabei<small id="radtext">Vergleicht auch den Weg mit dem Rad</small></span><input id="rad" type="checkbox" role="switch" aria-label="Fahrrad dabei" aria-describedby="radtext"></label>
-    <label id="beginnzeile" hidden><span>⏰ Schulbeginn</span><select id="beginn"></select></label>
     <button id="go" type="submit">Verbindung prüfen</button>
   </form>
   <div id="stoerung" role="status" hidden><span></span><a target="_blank" rel="noopener noreferrer">Route in Google Maps öffnen</a></div>
@@ -192,9 +197,20 @@
     <div aria-live="polite"><p id="nach"></p><h1 id="head"></h1></div>
     <p id="why"></p>
     <p id="puffer" hidden></p>
-    <div id="cards"></div>
+    <div id="antwort"></div>
   </section>
+  <div id="wohin">
+    <div id="ziele"><button type="button" id="zuhause"></button><button type="button" id="schule"></button></div>
+    <div id="ziellinks">
+      <button type="button" class="link" id="zaendern">Adresse ändern</button>
+      <button type="button" class="link" id="saendern" aria-haspopup="dialog">Schule ändern</button>
+      <button type="button" class="link" id="anderes">Anderes Ziel</button>
+    </div>
+  </div>
+  <div id="cards"></div>
   <p id="stand" hidden></p>
+  <label id="radzeile" hidden><span>🚲 Fahrrad dabei<small id="radtext">Vergleicht auch den Weg mit dem Rad</small></span><input id="rad" type="checkbox" role="switch" aria-label="Fahrrad dabei" aria-describedby="radtext"></label>
+  <label id="beginnzeile" hidden><span>⏰ Schulbeginn</span><select id="beginn"></select></label>
   <button id="aendern" type="button">Abbrechen</button>
 </main>
 <dialog id="laden" aria-label="Berechnung läuft">
@@ -623,7 +639,7 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt
   const da = Boolean(fuss && fuss.m < SCHON_DA_M && !(accuracy > 200));
 
   const karte = (welche, symbol, titel, rest) => ({
-    symbol, titel,
+    art: welche, symbol, titel, kurz: titel,
     empfohlen: !da && !fehler && welche === art,
     sortierung: welche === art ? 0 : etas[welche] ?? Number.MAX_VALUE,
     eta: etas[welche] ? uhr(etas[welche]) : '–',
@@ -659,6 +675,7 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt
       live: puenktlichkeit(fahrt.fahrten[0]),
       linie: linie(fahrt.fahrten[0]),
       linien: linien.join(' + '),
+      ...(linien.length === 1 && { kurz: linien[0] }),
       naechste: verpasst(fahrt),
       fahrtId: fahrtId(fahrt.fahrten[0]),
       haltestelle: ohneStadt(fahrt.fahrten[0].from.name),
@@ -683,7 +700,7 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt
   if (accuracy > 200) grund += ` Achtung: Dein Standort ist nur auf etwa ${Math.round(accuracy)} m genau.`;
 
   const stoerung = da ? null : fehler ? fehler.art : fahrt?.ohneLive ? 'echtzeit' : null;
-  return { ziel: ziel.name, ort, stoerung, stand: uhr(jetzt), titel, grund, ankunft: da || fehler ? null : etas[art], karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
+  return { ziel: ziel.name, ort, da, stoerung, stand: uhr(jetzt), titel, grund, ankunft: da || fehler ? null : etas[art], karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
 }
 
 // ---- Speicher (nur im Browser dieses Geräts) ----
@@ -730,6 +747,7 @@ let stoerung = null; // { art, ziel } oder null
 let fehlschlaege = 0, schulen = null;
 let gewaehlt = null, suchNr = 0, suchTimer, zuTimer;
 let ergebnis = null, letzterVersuch = 0, runden = 0;
+let anders = false; // Feld für „Anderes Ziel“ geöffnet
 let laufNr = 0, aktiv = false, laedt = false; // aktiv: irgendeine Abfrage, laedt: mit Softbox
 
 function standort() {
@@ -743,12 +761,14 @@ function standort() {
 }
 
 // ---- Zustand der Seite ----
-const geaendert = () => !einrichten && $('adresse').value.trim() !== ziel.name;
+const geaendert = () => !einrichten && $('adresse').value.trim() !== '' && $('adresse').value.trim() !== ziel.name;
 const istZiel = z => !einrichten && Boolean(z) && ziel.name === z.name;
 const markiere = (id, an) => (an ? $(id).setAttribute('aria-current', 'true') : $(id).removeAttribute('aria-current'));
 
 function stelle() {
-  $('label').textContent = einrichten ? `Deine Adresse zu Hause in ${stadt.name}` : 'Ziel';
+  $('label').textContent = einrichten ? `Deine Adresse zu Hause in ${stadt.name}` : 'Anderes Ziel';
+  $('feld').hidden = !(einrichten || anders || (!ergebnis && !istZiel(zuhause) && !istZiel(schule)));
+  $('feldzu').hidden = !anders;
   $('hier').hidden = $('hinweis').hidden = !einrichten;
   $('radzeile').hidden = $('neu').hidden = einrichten;
   $('stadt').textContent = `${stadt.name} ▾`;
@@ -762,12 +782,13 @@ function stelle() {
   }
   $('go').textContent = einrichten ? 'Adresse speichern' : 'Verbindung prüfen';
   $('go').hidden = !einrichten && !geaendert() && Boolean(ergebnis);
+  $('form').hidden = $('feld').hidden && $('go').hidden;
   $('aendern').hidden = !einrichten || !ziel;
-  $('zuhausespalte').hidden = einrichten;
-  $('zaendern').style.visibility = zuhause ? '' : 'hidden';
+  $('zuhause').hidden = $('anderes').hidden = einrichten;
+  $('zaendern').hidden = einrichten || !zuhause;
   $('zuhause').replaceChildren(symbol('🏠', 'b'), zuhause ? 'Nach Hause' : 'Zuhause eingeben');
   markiere('zuhause', istZiel(zuhause));
-  $('saendern').style.visibility = schule ? '' : 'hidden';
+  $('saendern').hidden = !schule;
   const logo = schule && schulen?.[stadt.id].find(s => s.l && alsZiel(s).name === schule.name);
   $('schule').replaceChildren(...(logo ? [schulBild(logo)] : schule ? [schulname(schule)] : [symbol('🏫', 'b'), 'Schule auswählen']));
   $('schule').setAttribute('aria-label', schule ? schulname(schule) : 'Schule auswählen');
@@ -779,8 +800,9 @@ function stelle() {
   $('puffer').hidden = !puffer;
   if (puffer) { $('puffer').textContent = puffer.text; $('puffer').className = `live ${puffer.art}`; }
   $('result').hidden = $('stand').hidden = !ergebnis;
+  $('cards').hidden = !ergebnis || ergebnis.da;
   if (!ergebnis) $('ort').textContent = '';
-  $('nach').hidden = !geaendert(); // sonst steht das Ziel schon im Feld
+  if (ergebnis) $('nach').textContent = istZiel(zuhause) ? 'Nach Hause' : `Ziel: ${ziel.schule ? schulname(ziel) : ziel.name}`;
 }
 
 function feldAuf(z) {
@@ -789,7 +811,7 @@ function feldAuf(z) {
 }
 
 function modus(neu) {
-  einrichten = neu; ergebnis = null; stoerung = null; fehlschlaege = 0;
+  einrichten = neu; anders = false; ergebnis = null; stoerung = null; fehlschlaege = 0;
   listeZu();
   feldAuf(einrichten ? null : ziel);
   $('status').textContent = '';
@@ -840,12 +862,11 @@ $('adresse').onblur = () => {
   // Kurz warten, damit ein Tipp daneben nicht ins Leere geht, weil die Seite springt.
   zuTimer = setTimeout(() => {
     listeZu();
-    if (!einrichten && !$('adresse').value.trim()) feldAuf(ziel);
     stelle();
   }, 200);
 };
 // Ein Tipp auf Liste oder Knopf soll das Feld nicht vorher verlassen.
-$('form').onmousedown = e => { if (e.target.closest('button')) e.preventDefault(); };
+$('form').onmousedown = $('wohin').onmousedown = e => { if (e.target.closest('button')) e.preventDefault(); };
 
 $('adresse').oninput = () => {
   gewaehlt = null; stelle();
@@ -867,36 +888,69 @@ function symbol(zeichen, tag = 'span') {
   return e;
 }
 
+function countdownFeld() {
+  const zeit = el('div', null, 'zeit');
+  zeit.append(el('span'), el('b'));
+  return zeit;
+}
+// Das Wichtigste zuerst: Countdown und alle Ankunftszeiten nebeneinander
+function antwort(e) {
+  const teile = [];
+  if (e.karten.some(k => k.empfohlen && k.zeiten)) teile.push(countdownFeld());
+  if (!e.da) {
+    const v = el('div', null, e.veraltet ? 'alt' : '');
+    v.id = 'vergleich';
+    for (const art of ['fuss', 'fahrt', 'rad']) {
+      const k = e.karten.find(x => x.art === art);
+      if (!k) continue;
+      const f = el('div', null, k.empfohlen ? 'best' : ''), name = el('span');
+      f.setAttribute('role', 'group');
+      f.setAttribute('aria-label', `${k.kurz}: ${k.eta === '–' ? k.info : `Ankunft ${k.eta}`}${k.empfohlen ? ', Empfehlung' : ''}`);
+      name.append(symbol(k.symbol), ` ${k.kurz}`);
+      f.append(name, el('span', k.eta, 'eta'));
+      v.append(f);
+    }
+    teile.push(v);
+  }
+  const text = nachricht(e, ziel, zuhause);
+  if (text) teile.push(bescheid(text));
+  return teile;
+}
+
+// Eingeklappt bleibt alles Wichtige sichtbar: Verspätung und Regen. Ein Tipp zeigt den genauen Weg.
+const aufgeklappt = new Set();
 function karteZeigen(k) {
-  const c = el('div', null, `card${k.empfohlen ? ' best' : ''}${ergebnis.veraltet ? ' alt' : ''}`);
-  const top = el('div', null, 'top'), h2 = el('h2');
-  h2.append(symbol(k.symbol), k.titel);
-  top.append(h2, el('span', k.eta, 'eta'));
-  c.append(top, el('div', k.info, 'sub'));
+  const mehr = k.zeilen.length > 0 || Boolean(k.maps);
+  const c = el(mehr ? 'details' : 'div', null, `card${k.empfohlen ? ' best' : ''}${ergebnis.veraltet ? ' alt' : ''}`);
+  const kopf = mehr ? el('summary') : c, kern = el('div', null, 'kern'), h2 = el('h2');
+  h2.append(symbol(k.symbol), k.linien ?? k.titel);
+  kern.append(h2, el('div', k.zeiten ? `Abfahrt ${uhr(k.zeiten.abfahrt)}, ${k.info}` : k.info, 'sub'));
   if (k.wetter) {
     const w = el('div', null, `wetter ${k.wetter.art}`);
     if (k.wetter.symbol) w.append(symbol(k.wetter.symbol));
     w.append(el('span', k.wetter.text));
-    c.append(w);
+    kern.append(w);
   }
-  if (k.live) c.append(el('div', k.live.text, `live ${k.live.art}`));
-  if (k.zeiten) {
-    const zeit = el('div', null, 'zeit');
-    zeit.append(el('span'), el('b'));
-    c.append(zeit);
-  }
-  if (k.naechste) c.append(el('div', k.naechste, 'sub naechste'));
-  if (k.empfohlen) c.append(bescheid(nachricht(ergebnis, ziel, zuhause)));
+  if (k.live) kern.append(el('div', k.live.text, `live ${k.live.art}`));
+  kopf.append(kern);
+  if (!mehr) return c;
+  const innen = el('div', null, 'mehr');
+  if (k.zeiten && !k.empfohlen) innen.append(countdownFeld());
   if (k.zeilen.length) {
     const ol = el('ol');
     for (const [was, wert] of k.zeilen) { const li = el('li'); li.append(el('span', was), el('span', wert)); ol.append(li); }
-    c.append(ol);
+    innen.append(ol);
   }
+  if (k.naechste) innen.append(el('div', k.naechste, 'sub'));
   if (k.maps) {
     const a = el('a', k.maps.text, 'maps');
     a.href = k.maps.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
-    c.append(a);
+    innen.append(a);
   }
+  c.append(kopf, innen);
+  c.dataset.art = k.art;
+  c.open = aufgeklappt.has(k.art);
+  c.ontoggle = () => (c.open ? aufgeklappt.add(k.art) : aufgeklappt.delete(k.art));
   return c;
 }
 
@@ -919,12 +973,14 @@ function melde(art, betroffen) {
 
 function zeige(e) {
   ergebnis = e;
-  $('nach').textContent = `Ziel: ${e.ziel}`;
   if ($('head').textContent !== e.titel) $('head').textContent = e.titel;
   $('why').textContent = e.grund;
   $('ort').textContent = e.ort ? `📍 ${e.ort}` : '';
   $('neu').setAttribute('aria-label', `Standort aktualisieren${e.ort ? `, zuletzt ${e.ort}` : ''}`);
+  $('antwort').replaceChildren(...antwort(e));
+  const imFokus = document.activeElement?.closest('#cards details')?.dataset.art; // bleibt beim Auffrischen erhalten
   $('cards').replaceChildren(...e.karten.map(karteZeigen));
+  if (imFokus) $('cards').querySelector(`[data-art="${imFokus}"] summary`)?.focus({ preventScroll: true });
   $('stand').textContent = e.veraltet ? `Stand ${e.stand}, nicht aktuell` : `Stand ${e.stand}, aktualisiert sich automatisch`;
   stelle();
   ticken();
@@ -952,13 +1008,13 @@ async function auffrischen() {
   }
   const nr = ++laufNr;
   // Nach langer Pause ist man meist woanders, dann gilt wieder der Vorschlag.
-  const neuVorschlagen = Date.now() - letzterVersuch > PAUSE_MS && (istZiel(zuhause) || istZiel(schule)) && !geaendert();
+  const neuVorschlagen = Date.now() - letzterVersuch > PAUSE_MS && (istZiel(zuhause) || istZiel(schule)) && !geaendert() && !anders;
   aktiv = true; letzterVersuch = Date.now(); runden++;
   if (neuVorschlagen && ergebnis) zeige(alsVeraltet(ergebnis));
   let wohin = ziel;
   const wechsle = () => {
     if (wohin === ziel) return;
-    const unberuehrt = !geaendert();
+    const unberuehrt = !geaendert() && !anders;
     ziel = wohin; ergebnis = null;
     if (unberuehrt) feldAuf(ziel);
   };
@@ -1005,7 +1061,7 @@ function abbrechen() {
   if (!laedt) return;
   laufNr++; // was noch unterwegs ist, wird verworfen
   ladenEnde();
-  if (!einrichten && ergebnis) feldAuf(ziel);
+  if (!einrichten && ergebnis) { anders = false; feldAuf(ziel); }
   stelle();
 }
 $('abbrechen').onclick = abbrechen;
@@ -1041,7 +1097,7 @@ async function absenden({ automatisch = false } = {}) {
     gesucht = neuesZiel;
     const neu = await vergleiche(position, neuesZiel, $('rad').checked, stadt);
     if (nr !== laufNr) return;
-    ziel = neuesZiel; letzterVersuch = Date.now(); runden = 0;
+    anders = false; ziel = neuesZiel; letzterVersuch = Date.now(); runden = 0;
     feldAuf(ziel);
     if (!istZiel(zuhause) && !istZiel(schule)) { letzte = merkeZiel(letzte, ziel); merke(fuerStadt('letzte'), letzte); }
     melde(neu.stoerung, ziel);
@@ -1051,6 +1107,7 @@ async function absenden({ automatisch = false } = {}) {
   } catch (e) {
     if (nr !== laufNr) return;
     ladenEnde();
+    if (gesucht) anders = false;
     if (e.art) {
       letzterVersuch = Date.now(); runden = 0;
       if (gesucht) {
@@ -1102,12 +1159,23 @@ $('hier').onclick = async () => {
   }
   ladenEnde(); stelle();
 };
+$('anderes').onclick = () => {
+  if (laedt) return;
+  anders = true; feldAuf(null); stelle();
+  scrollTo({ top: 0 }); $('adresse').focus();
+};
+function feldZu() {
+  if (!anders && !geaendert()) return;
+  anders = false;
+  listeZu(); feldAuf(ziel); $('status').textContent = ''; stelle();
+}
+$('feldzu').onclick = feldZu;
 // Tipp auf den Schriftzug: angefangene Eingaben verwerfen und zurück zur letzten Empfehlung
 $('marke').onclick = e => {
   e.preventDefault();
   if (laedt) return;
   if (einrichten && ziel) geheZu(ziel);
-  else if (geaendert()) { listeZu(); feldAuf(ziel); $('status').textContent = ''; stelle(); }
+  else feldZu();
   scrollTo({ top: 0 });
 };
 
