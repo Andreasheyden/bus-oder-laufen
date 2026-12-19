@@ -28,6 +28,14 @@ export default function UeberApp({ einfuehrung }) {
         titel="Erinnerung"
         text="„Ans Losgehen erinnern“ schickt dir eine Mitteilung, auch wenn die App geschlossen ist. Neue Verspätungen berücksichtigt sie nur, solange die App offen ist."
       />
+      <Absatz
+        titel="Bescheid geben"
+        text="Öffnet WhatsApp mit einem fertigen Text: womit du unterwegs bist und wann du etwa ankommst. Du wählst aus, wer ihn bekommt, und schickst ihn selbst ab. Mit „Teilen“ geht das auch über iMessage und andere Apps. Deine Adresse steht nie darin. Verspätest du dich danach, schickt die App nichts nach."
+      />
+      <Absatz
+        titel="Siri"
+        text="Sag „Hey Siri, Bus oder laufen?“. Die App öffnet sich und rechnet sofort los."
+      />
       <Text style={u.titel} accessibilityRole="header">Quellen</Text>
       <Absatz titel="Fahrplan, Echtzeit und Adresssuche" text="Transitous mit den Daten der dort genannten Verkehrsbetriebe" />
       <Aktion text="Quellen von Transitous" tun={oeffne('https://transitous.org/sources/')} />

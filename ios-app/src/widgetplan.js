@@ -17,7 +17,7 @@ export function widgetPlan(ergebnis, ziel, jetzt = Date.now()) {
   const { zeiten } = karte;
   const inhalt = {
     symbol: karte.symbol,
-    titel: zeiten ? ergebnis.titel.replace(/^Nimm (den |die )?/, '') : ergebnis.titel,
+    titel: zeiten ? karte.linien : ergebnis.titel,
     stand: `${!zeiten ? '' : karte.live?.art === 'offen' ? 'Fahrplan, ' : 'Live, '}Stand ${ergebnis.stand}`,
     ...(ziel && { ziel }),
   };

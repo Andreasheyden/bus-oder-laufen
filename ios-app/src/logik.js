@@ -60,14 +60,27 @@ export async function sucheAdresse(text, stadt) {
   const gesehen = new Set();
   return treffer
     .filter(t => Number.isFinite(t?.lat) && Number.isFinite(t.lon))
-    .map(t => {
-      const ort = (t.areas || []).find(a => a.default)?.name;
-      const strasse = t.type === 'PLACE' && t.street ? [t.street, t.houseNumber].filter(Boolean).join(' ') : '';
-      const name = [t.name, strasse, [t.zip, ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-      return { name, pos: `${t.lat},${t.lon}` };
-    })
+    .map(alsAdresse)
     .filter(t => t.name && !gesehen.has(t.name) && gesehen.add(t.name))
     .slice(0, 5);
+}
+function alsAdresse(t) {
+  const ort = (t.areas || []).find(a => a.default)?.name;
+  const strasse = t.type === 'PLACE' && t.street ? [t.street, t.houseNumber].filter(Boolean).join(' ') : '';
+  const name = [t.name, strasse, [t.zip, ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  return { name, pos: `${t.lat},${t.lon}` };
+}
+
+// „Ich bin gerade zu Hause“: Adresse zum Standort, geschrieben wie bei der Suche. Gespeichert wird sie erst nach Bestätigung.
+export const PRUEFE_ADRESSE = 'Stimmt die Adresse? Der Standort kann ein paar Hausnummern danebenliegen.';
+export async function adresseHier({ latitude, longitude, accuracy }, stadt) {
+  if (abstand(latitude, longitude, ...stadt.mitte) > UMKREIS_M) {
+    throw new Error(`Du bist gerade nicht in der Nähe von ${stadt.name}. Wähle zuerst die passende Stadt.`);
+  }
+  if (accuracy > 200) throw new Error('Dein Standort ist dafür gerade zu ungenau. Bitte gib die Adresse ein.');
+  const hier = await naechsteAdresse(latitude, longitude);
+  if (!hier?.name) throw new Error('Hier habe ich keine Adresse gefunden. Bitte gib sie ein.');
+  return alsAdresse(hier);
 }
 
 export async function bestimmeZiel(eingabe, gewaehlt, stadt) {
@@ -84,6 +97,17 @@ export const merkeZiel = (liste, ziel) => [ziel, ...liste.filter(z => z.name !==
 
 export const alsZiel = schule => ({ name: `${schule.n}, ${schule.a}`, pos: schule.p, schule: true });
 export const schulname = ziel => ziel.name.split(', ')[0];
+
+// „Bescheid geben“: fertiger Text zum Verschicken. Nennt nie eine Adresse, nur „nach Hause“ oder den Namen der Schule.
+export function nachricht({ karten }, ziel, zuhause) {
+  const karte = karten.find(k => k.empfohlen);
+  if (!karte) return null;
+  const wohin = ziel.name === zuhause?.name ? ' nach Hause' : ziel.schule ? ` zur Schule (${schulname(ziel)})` : '';
+  const womit = karte.zeiten ? `${karte.linien} ab ${karte.haltestelle} um ${uhr(karte.zeiten.abfahrt)}`
+    : karte.titel === 'Fahrrad' ? 'Ich nehme das Rad' : 'Ich laufe';
+  return `Ich mache mich auf den Weg${wohin}. ${womit}, Ankunft etwa ${karte.eta}.`;
+}
+export const whatsapp = text => `https://wa.me/?text=${encodeURIComponent(text)}`; // ohne Nummer fragt WhatsApp, an wen
 
 // Früher gab es nur ein gespeichertes Ziel, auch für Schulen, und in Köln einen festen Knopf fürs APG.
 // schule: null heißt nie gewählt, false heißt bewusst keine. Wer das APG schon kennt, behält es.
@@ -133,7 +157,9 @@ export const alsVeraltet = e => (e.veraltet ? e : {
   titel: `Stand von ${e.stand} Uhr`,
   grund: 'Diese Zeiten sind nicht mehr aktuell.',
   ankunft: null,
-  karten: e.karten.map(k => ({ ...k, empfohlen: false, zeiten: null, live: k.live && { art: 'offen', text: `Nicht aktuell, Stand ${e.stand} Uhr` } })),
+  karten: e.karten.map(k => ({
+    ...k, empfohlen: false, zeiten: null, naechste: null, live: k.live && { art: 'offen', text: `Nicht aktuell, Stand ${e.stand} Uhr` },
+  })),
 });
 
 // WMO-Wettercodes, jeweils bis einschließlich
@@ -200,18 +226,24 @@ export function schulzeit(ankunft, beginn, jetzt = Date.now()) {
   return { art: 'gut', text: `Du bist ${luft} min vor Schulbeginn da (${beginn} Uhr).` };
 }
 
+// Null, wenn im Umkreis von 500 m keine Adresse liegt.
+async function naechsteAdresse(latitude, longitude) {
+  const treffer = await api('v1/reverse-geocode', {
+    place: `${latitude.toFixed(5)},${longitude.toFixed(5)}`, type: 'ADDRESS', language: 'de',
+  });
+  if (!Array.isArray(treffer)) throw unlesbar();
+  const m = abstand(latitude, longitude, treffer[0]?.lat, treffer[0]?.lon);
+  return m <= 500 ? { ...treffer[0], m } : null;
+}
+
 // Adresse zum Standort, kurz geschrieben. Auch nur Beiwerk: Klappt es nicht oder dauert es zu lange, bleibt sie weg.
 async function ortsname(latitude, longitude, accuracy) {
   let timer;
   const zuLange = new Promise(fertig => { timer = setTimeout(fertig, 4000, null); });
   const suche = async () => {
-    const [naechste] = await api('v1/reverse-geocode', {
-      place: `${latitude.toFixed(5)},${longitude.toFixed(5)}`, type: 'ADDRESS', language: 'de',
-    });
+    const naechste = await naechsteAdresse(latitude, longitude);
     if (!naechste) return null;
-    const m = abstand(latitude, longitude, naechste.lat, naechste.lon);
-    if (m > 500) return null;
-    const name = m <= 60 && !(accuracy > 100) ? naechste.name : `Nähe ${naechste.street || naechste.name}`;
+    const name = naechste.m <= 60 && !(accuracy > 100) ? naechste.name : `Nähe ${naechste.street || naechste.name}`;
     return name.replace(/straße\b/g, 'str.').replace(/Straße\b/g, 'Str.').replace(/ (?=\d)/, '\u00a0');
   };
   try {
@@ -240,6 +272,7 @@ const linie = f => {
   return /^(U|S|RE|RB) ?\d/.test(name) ? name : `${f.mode === 'BUS' ? 'Bus' : 'Bahn'} ${name}`.trim();
 };
 const sekunden = (von, bis) => (ms(bis) - ms(von)) / 1000;
+const fahrtId = f => f.tripId ?? `${linie(f)} ${f.scheduledStartTime}`;
 export const route = (pos, art = 'walking') => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(pos)}&travelmode=${art}`;
 
 // Was der Countdown gerade anzeigen soll. null: Abfahrt vorbei, neu berechnen.
@@ -259,7 +292,7 @@ export function countdown({ losgehen, spaetestens, abfahrt }, jetzt) {
 async function besteFahrt(von, jetzt, ziel) {
   const plan = await fahrplan(von, jetzt, ziel);
   if (!Array.isArray(plan?.itineraries)) throw unlesbar();
-  const [beste] = plan.itineraries
+  const auswahl = plan.itineraries
     .map(it => {
       const i = it.legs.findIndex(l => l.mode !== 'WALK');
       if (i < 0 || it.legs.some(l => l.cancelled)) return null;
@@ -270,10 +303,23 @@ async function besteFahrt(von, jetzt, ziel) {
     })
     .filter(o => o && Number.isFinite(o.warten + o.eta) && o.warten >= (o.hin <= AN_HALTESTELLE_S ? 0 : WARTEZEIT_S))
     .sort((a, b) => a.eta - b.eta || a.fahrten.length - b.fahrten.length || b.ab - a.ab);
+  const [beste] = auswahl;
   if (!beste) return null;
+  // Wer sie verpasst, steht an der Haltestelle. Eine andere zählt nur, wenn man sie von hier aus danach noch erreicht.
+  const spaeter = auswahl.filter(o => o.ab > beste.ab && fahrtId(o.fahrten[0]) !== fahrtId(beste.fahrten[0]));
+  const naechste = spaeter.find(o => o.fahrten[0].from.name === beste.fahrten[0].from.name)
+    ?? spaeter.find(o => o.ab - o.hin * 1000 >= beste.ab);
   // Fehlen die Live-Daten bei allen nahen Abfahrten, ist wohl die Schnittstelle des Betriebs ausgefallen.
   const nahe = plan.itineraries.map(it => it.legs.find(l => l.mode !== 'WALK')).filter(l => l && ms(l.startTime) - jetzt < 2700000);
-  return { ...beste, ohneLive: nahe.length >= 3 && nahe.every(l => !l.realTime) };
+  return { ...beste, naechste, ohneLive: nahe.length >= 3 && nahe.every(l => !l.realTime) };
+}
+
+function verpasst({ fahrten: [erste], naechste }) {
+  if (!naechste) return null;
+  const [dann] = naechste.fahrten;
+  const ort = dann.from.name === erste.from.name ? '' : ` ab ${ohneStadt(dann.from.name)}`;
+  const was = !ort && linie(dann) === linie(erste) ? `${dann.mode === 'BUS' ? 'Der' : 'Die'} nächste fährt` : `Danach fährt ${linie(dann)}`;
+  return `Verpasst? ${was}${ort} um ${uhr(naechste.ab)}.`;
 }
 
 function fahrtZeilen({ hin, ab, warten, eta, fahrten }) {
@@ -380,7 +426,9 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad
     } else karten.push(karte('fahrt', nurBus ? '🚌' : nurBahn ? '🚋' : '🚌🚋', nurBus ? 'Bus' : nurBahn ? 'Bahn' : 'Bus und Bahn', fahrt && {
       live: puenktlichkeit(fahrt.fahrten[0]),
       linie: linie(fahrt.fahrten[0]),
-      fahrtId: fahrt.fahrten[0].tripId ?? `${linie(fahrt.fahrten[0])} ${fahrt.fahrten[0].scheduledStartTime}`,
+      linien: linien.join(' + '),
+      naechste: verpasst(fahrt),
+      fahrtId: fahrtId(fahrt.fahrten[0]),
       haltestelle: ohneStadt(fahrt.fahrten[0].from.name),
       zeilen: fahrtZeilen(fahrt),
       zeiten: {

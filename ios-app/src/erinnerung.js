@@ -7,10 +7,13 @@ Mitteilungen.setNotificationHandler({
   handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
 });
 
+// Fragt iOS noch nach der Erlaubnis? Nach der ersten Antwort lässt sie sich nur in den Einstellungen ändern.
+export const erlaubnisOffen = () => Mitteilungen.getPermissionsAsync().then(a => !a.granted && a.canAskAgain, () => false);
+export const erlaube = () => Mitteilungen.requestPermissionsAsync().then(a => a.granted, () => false);
+
 // um: Zeitpunkt in ms, id: Kennung der Fahrt, fahrt: z. B. "Bahn 1 ab Neumarkt". Eine frühere Erinnerung wird dabei ersetzt.
 export async function stelleErinnerung({ um, id, fahrt, text }) {
-  const { granted } = await Mitteilungen.requestPermissionsAsync();
-  if (!granted) throw new Error('Mitteilungen sind ausgeschaltet. Du kannst sie in den iPhone-Einstellungen unter „Bus oder laufen?“ erlauben.');
+  if (!await erlaube()) throw new Error('Mitteilungen sind ausgeschaltet. Du kannst sie in den iPhone-Einstellungen unter „Bus oder laufen?“ erlauben.');
   if (um <= Date.now()) throw new Error('Für eine Erinnerung ist es zu spät: Geh jetzt los.');
   await Mitteilungen.scheduleNotificationAsync({
     identifier: NAME,
