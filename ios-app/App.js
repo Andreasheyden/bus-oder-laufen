@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, AppState, Image, Keyboard, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View,
+  ActivityIndicator, AppState, Image, Keyboard, Linking, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View,
 } from 'react-native';
 import { Oswald_500Medium, useFonts } from '@expo-google-fonts/oswald';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Auswahl, { schulenIn } from './src/Auswahl';
+import { Adressfeld, Eintrag, Nebenknopf, useVorschlaege } from './src/Bausteine';
 import Einfuehrung from './src/Einfuehrung';
 import { loescheErinnerung, offeneErinnerung, stelleErinnerung } from './src/erinnerung';
 import {
-  alsVeraltet, alsZiel, bestimmeZiel, countdown, hinweis, merkeZiel, naechsterVersuch, protokolliere, route, schulname, schulzeit, stadtMit,
-  sucheAdresse, uhr, vergleiche, vorschlag,
+  adresseHier, alsVeraltet, alsZiel, bestimmeZiel, countdown, hinweis, merkeZiel, nachricht, naechsterVersuch, protokolliere, PRUEFE_ADRESSE,
+  route, schulname, schulzeit, stadtMit, uhr, vergleiche, vorschlag, whatsapp,
 } from './src/logik';
 import { LOGOS } from './src/logos';
 import {
@@ -29,7 +30,7 @@ export default function App() {
   const [daten, setDaten] = useState(null);
   const [einfuehrung, setEinfuehrung] = useState(null); // null, 'erste' oder 'erneut'
   const [bereit, setBereit] = useState(false);
-  const verweis = useRef(null); // womit das Widget die App geöffnet hat: 'zuhause', 'schule' oder null
+  const verweis = useRef(null); // womit Widget oder Siri die App geöffnet haben: 'zuhause', 'schule', 'start' oder null
   const oeffne = async stadt => {
     const [{ zuhause, schule }, letzte, rad, oben, protokoll, beginn] = await Promise.all([
       ladeZiele(stadt), ladeLetzte(stadt.id), ladeRad(), ladeOben(), ladeProtokoll(), ladeBeginn(),
@@ -45,8 +46,9 @@ export default function App() {
       setBereit(true);
     });
   }, []);
-  const schliesse = async (stadt, schule) => {
-    if (schule) await speichereSchule(alsZiel(schule), stadt.id);
+  const schliesse = async (stadt, zuhause, schule) => {
+    await (zuhause ? speichereZiel(zuhause, stadt.id) : loescheZiel(stadt.id));
+    await speichereSchule(schule, stadt.id);
     speichereStadt(stadt.id);
     speichereGesehen();
     await oeffne(stadt);
@@ -75,7 +77,7 @@ export default function App() {
   );
 }
 
-const ausVerweis = url => url?.match(/:\/\/(zuhause|schule)\b/)?.[1] ?? null;
+const ausVerweis = url => url?.match(/:\/\/(zuhause|schule|start)\b/)?.[1] ?? null;
 
 function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
   const { stadt } = anfang;
@@ -93,8 +95,8 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
   const [einrichten, setEinrichten] = useState(!anfangsZiel); // Adresse von zu Hause eingeben
   const [adresse, setAdresse] = useState(anfangsZiel?.name ?? '');
   const [gewaehlt, setGewaehlt] = useState(anfangsZiel);
-  const [vorschlaege, setVorschlaege] = useState([]);
   const [offen, setOffen] = useState(false); // Liste unter dem Adressfeld
+  const vorschlaege = useVorschlaege(adresse, gewaehlt, offen, stadt);
   const [status, setStatus] = useState('');
   const [schritt, setSchritt] = useState(''); // Text der Softbox, leer: keine Softbox
   const [ergebnis, setErgebnis] = useState(null);
@@ -194,23 +196,6 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lauf]);
-
-  useEffect(() => {
-    setVorschlaege([]);
-    const text = adresse.trim();
-    if (!offen || text.length < 4 || gewaehlt?.name === text) return;
-    let gueltig = true;
-    const timer = setTimeout(() => {
-      sucheAdresse(text, stadt).then(
-        liste => gueltig && setVorschlaege(liste),
-        () => {}, // beim Absenden wird erneut gesucht
-      );
-    }, 350);
-    return () => {
-      gueltig = false;
-      clearTimeout(timer);
-    };
-  }, [adresse, gewaehlt, offen, stadt]);
 
   const merke = liste => {
     setLetzte(liste);
@@ -358,6 +343,47 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
     setEinrichten(false);
     absenden({ eingabe: ziel, einzurichten: false });
   };
+  // „Ich bin gerade zu Hause“ füllt nur das Feld. Gespeichert wird erst mit „Adresse speichern“.
+  const hierZuhause = async () => {
+    if (lauf.laedt) return;
+    lauf.nr += 1;
+    const { nr } = lauf;
+    lauf.aktiv = lauf.laedt = true;
+    Keyboard.dismiss();
+    setOffen(false);
+    setStatus('');
+    setSchritt('Standort wird bestimmt …');
+    try {
+      const position = await standort();
+      if (nr !== lauf.nr) return;
+      setSchritt('Adresse wird gesucht …');
+      const hier = await adresseHier(position, stadt);
+      if (nr !== lauf.nr) return;
+      fuelle(hier);
+      setStoerung(null);
+      setStatus(PRUEFE_ADRESSE);
+    } catch (fehler) {
+      if (nr !== lauf.nr) return;
+      if (fehler.art) {
+        melde(fehler.art, null);
+        lauf.fehlschlaege = 0; // hier gibt es nichts zu wiederholen
+      } else setStatus(fehler.message);
+    }
+    lauf.aktiv = lauf.laedt = false;
+    setSchritt('');
+  };
+  // Tipp auf den Schriftzug: angefangene Eingaben verwerfen und zurück zur letzten Empfehlung
+  const zurStartseite = () => {
+    Keyboard.dismiss();
+    setOffen(false);
+    setAnsicht(null);
+    if (einrichten && ziel) aendernAbbrechen();
+    else if (geaendert) {
+      fuelle(ziel);
+      setStatus('');
+    }
+    scroll.current?.scrollTo({ y: 0, animated: true });
+  };
   // Tipp auf „Nach Hause“ oder die Schule, hier oder im Widget
   const gehe = wohin => {
     const eigenes = wohin === 'schule' ? schule : zuhause;
@@ -372,14 +398,19 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
   const vonAussen = useRef(null);
   vonAussen.current = wohin => {
     if (!wohin) return;
+    // „Hey Siri, Bus oder laufen?“: wie beim Öffnen. Rechnet die App schon, etwa gleich nach dem Start, ist nichts zu tun.
+    if (wohin === 'start' && (lauf.laedt || !(zuhause ?? schule))) return;
     setAnsicht(null);
     abbrechen();
-    gehe(wohin);
+    if (wohin === 'start') {
+      setEinrichten(false);
+      absenden({ automatisch: true, einzurichten: false });
+    } else gehe(wohin);
   };
   useEffect(() => {
     const wohin = verweis.current;
     verweis.current = null;
-    if (wohin) gehe(wohin);
+    if (wohin && wohin !== 'start') gehe(wohin);
     else if (anfangsZiel) absenden({ automatisch: true }); // Sofortstart
     const verweise = Linking.addEventListener('url', ({ url }) => vonAussen.current(ausVerweis(url)));
     return () => verweise.remove();
@@ -434,23 +465,18 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
 
   const weitere = letzte.filter(z => z.name !== zuhause?.name && z.name !== schule?.name);
   const zieleZeigen = offen && weitere.length > 0 && !einrichten && (!geaendert || !adresse.trim());
-  const eintrag = z => (
-    <Pressable
-      key={z.name}
-      accessibilityRole="button"
-      accessibilityLabel={z.name}
-      onPress={() => absenden({ eingabe: z })}
-      style={({ pressed }) => [s.eintrag, pressed && s.eintragAktiv]}
-    >
-      <Text style={s.eintragText}>{z.name}</Text>
-    </Pressable>
-  );
+  const eintrag = z => <Eintrag key={z.name} name={z.name} tun={() => absenden({ eingabe: z })} />;
 
   return (
     <View style={s.seite}>
       <View style={[s.kopf, { paddingTop: rand.top + 2 }]}>
         <View style={s.markenzeile}>
-          <Text style={s.marke}>Bus oder laufen?</Text>
+          <Pressable
+            accessibilityRole="button" accessibilityLabel="Bus oder laufen? Zur Startseite" hitSlop={4} onPress={zurStartseite}
+            style={({ pressed }) => pressed && s.knopfAktiv}
+          >
+            <Text style={s.marke}>Bus oder laufen?</Text>
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Stadt wechseln, gewählt: ${stadt.name}`}
@@ -483,9 +509,8 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
         <View style={s.inhalt}>
           <View>
             <Text style={s.label}>{einrichten ? `Deine Adresse zu Hause in ${stadt.name}` : 'Ziel'}</Text>
-            <TextInput
+            <Adressfeld
               ref={feld}
-              style={s.feld}
               value={adresse}
               onChangeText={text => {
                 setGewaehlt(null);
@@ -494,12 +519,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
               onFocus={betreten}
               onBlur={verlassen}
               onSubmitEditing={() => absenden()}
-              selectTextOnFocus
-              placeholder="Straße, Hausnummer, Ort"
-              placeholderTextColor="#666"
               accessibilityLabel={einrichten ? 'Deine Adresse zu Hause' : 'Ziel'}
-              autoCorrect={false}
-              clearButtonMode="while-editing"
               returnKeyType="go"
             />
             {zieleZeigen && (
@@ -515,9 +535,12 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
             )}
             {offen && !zieleZeigen && vorschlaege.length > 0 && <View style={s.liste}>{vorschlaege.map(eintrag)}</View>}
             {einrichten && (
-              <Text style={s.hinweis}>
-                Die Adresse wird nur auf diesem iPhone gespeichert. Zum Berechnen geht sie an den Fahrplandienst Transitous.
-              </Text>
+              <>
+                <Nebenknopf text="📍 Ich bin gerade zu Hause" tun={hierZuhause} style={s.hier} />
+                <Text style={s.hinweis}>
+                  Die Adresse wird nur auf diesem iPhone gespeichert. Zum Berechnen geht sie an den Fahrplandienst Transitous.
+                </Text>
+              </>
             )}
           </View>
 
@@ -581,7 +604,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
 
           {ergebnis && (
             <Ergebnis
-              {...ergebnis} zielZeigen={geaendert} puffer={puffer}
+              {...ergebnis} zielZeigen={geaendert} puffer={puffer} bescheid={nachricht(ergebnis, ziel, zuhause)}
               erinnere={karte => karte.fahrtId !== erinnerung?.id && (() => erinnere(karte))}
             />
           )}
@@ -678,7 +701,7 @@ function Ziel({ link, aendern, name, symbol, logo, gewaehlt, gehe }) {
   );
 }
 
-function Ergebnis({ ziel, zielZeigen, titel, grund, karten, veraltet, puffer, erinnere }) {
+function Ergebnis({ ziel, zielZeigen, titel, grund, karten, veraltet, puffer, bescheid, erinnere }) {
   return (
     <View style={s.ergebnis}>
       <View>
@@ -687,12 +710,30 @@ function Ergebnis({ ziel, zielZeigen, titel, grund, karten, veraltet, puffer, er
         <Text style={s.text}>{grund}</Text>
         {puffer && <Text style={[s.live, s[puffer.art]]}>{puffer.text}</Text>}
       </View>
-      {karten.map(k => <Karte key={k.titel} {...k} veraltet={veraltet} erinnere={k.zeiten && erinnere(k)} />)}
+      {karten.map(k => (
+        <Karte key={k.titel} {...k} veraltet={veraltet} bescheid={k.empfohlen && bescheid} erinnere={k.zeiten && erinnere(k)} />
+      ))}
     </View>
   );
 }
 
-function Countdown({ zeiten, erinnere }) {
+// Verschickt wird der Text erst in der App, die sich dann öffnet. Dort wählt man auch, wer ihn bekommt.
+function Bescheid({ text }) {
+  return (
+    <View style={s.bescheid}>
+      <Nebenknopf
+        text="💬 Bescheid geben" accessibilityHint="Öffnet WhatsApp mit einem fertigen Text" style={s.flex}
+        tun={() => Linking.openURL(whatsapp(text))}
+      />
+      <Nebenknopf
+        text="Teilen" accessibilityHint="Verschickt den Text über eine andere App"
+        tun={() => Share.share({ message: text }).catch(() => {})}
+      />
+    </View>
+  );
+}
+
+function Countdown({ zeiten, naechste, erinnere }) {
   const [jetzt, setJetzt] = useState(Date.now);
   useEffect(() => {
     const takt = setInterval(() => setJetzt(Date.now()), 1000);
@@ -705,6 +746,7 @@ function Countdown({ zeiten, erinnere }) {
         <Text style={s.zeitWas}>{stand ? stand.was : 'Abgefahren'}</Text>
         <Text style={s.zeitWert}>{stand?.wert}</Text>
       </View>
+      {naechste && <Text style={[s.klein, s.naechste]}>{naechste}</Text>}
       {erinnere && jetzt < zeiten.losgehen && (
         <Pressable accessibilityRole="button" onPress={erinnere} style={s.maps}>
           <Text style={s.mapsText}>🔔 Ans Losgehen erinnern</Text>
@@ -714,7 +756,7 @@ function Countdown({ zeiten, erinnere }) {
   );
 }
 
-function Karte({ veraltet, symbol, titel, eta, info, empfohlen, zeilen, live, zeiten, maps, wetter, erinnere }) {
+function Karte({ veraltet, symbol, titel, eta, info, empfohlen, zeilen, live, zeiten, naechste, maps, wetter, bescheid, erinnere }) {
   return (
     <View style={[s.karte, empfohlen && s.karteEmpfohlen]}>
       {empfohlen && <Text style={s.tag}>Empfehlung</Text>}
@@ -730,7 +772,8 @@ function Karte({ veraltet, symbol, titel, eta, info, empfohlen, zeilen, live, ze
         </View>
       ) : wetter && <Text style={[s.wetter, s.trocken]}>{wetter.text}</Text>}
       {live && <Text style={[s.live, s[live.art]]}>{live.text}</Text>}
-      {zeiten && <Countdown zeiten={zeiten} erinnere={erinnere} />}
+      {zeiten && <Countdown zeiten={zeiten} naechste={naechste} erinnere={erinnere} />}
+      {bescheid && <Bescheid text={bescheid} />}
       {zeilen.length > 0 && (
         <View style={[s.zeilen, veraltet && s.alt]}>
           {zeilen.map(([was, wert]) => (
@@ -802,9 +845,7 @@ const s = StyleSheet.create({
   },
   listenText: { fontSize: 13, color: TEXT },
   vergessen: { minHeight: 44, paddingLeft: 14, justifyContent: 'center' },
-  eintrag: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: LINIE },
   eintragAktiv: { backgroundColor: GOLD_HELL },
-  eintragText: { fontSize: 15, color: '#222' },
   radzeile: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, marginTop: -6, marginBottom: -8 },
   schleier: {
     position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 2,
@@ -837,12 +878,14 @@ const s = StyleSheet.create({
   zeitWert: { ...schmal, color: '#fff', fontSize: 28, lineHeight: 40, fontVariant: ['tabular-nums'] },
   maps: { minHeight: 44, marginTop: 8, marginBottom: -10, justifyContent: 'center' },
   mapsText: { fontSize: 15, color: NAVY, textDecorationLine: 'underline' },
+  naechste: { marginTop: 8 },
+  bescheid: { flexDirection: 'row', gap: 10, marginTop: 12 },
   stand: { marginTop: -10, fontSize: 13, color: TEXT, textAlign: 'center' },
   zeilen: { marginTop: 12, paddingTop: 12, gap: 6, borderTopWidth: 1, borderTopColor: LINIE },
   zeile: { flexDirection: 'row', gap: 16 },
   wert: { fontSize: 15, lineHeight: 21, fontWeight: '700', color: NAVY, fontVariant: ['tabular-nums'] },
   label: { ...schmal, fontSize: 18, lineHeight: 26, marginBottom: 4 },
-  feld: { minHeight: 50, paddingHorizontal: 14, borderWidth: 1, borderColor: RAHMEN, backgroundColor: '#fff', color: '#222', fontSize: 16 },
+  hier: { marginTop: 10 },
   ziele: { flexDirection: 'row', gap: 10, marginTop: -12 },
   zielspalte: { flex: 1 },
   zielLink: { minHeight: 32, justifyContent: 'center' },

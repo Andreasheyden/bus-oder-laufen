@@ -16,6 +16,7 @@
       "supportsTablet": false,
       "infoPlist": {
         "CFBundleDevelopmentRegion": "de",
+        "INAlternativeAppNames": [{ "INAlternativeAppName": "Bus oder laufen" }],
         "ITSAppUsesNonExemptEncryption": false
       },
       "privacyManifests": {
@@ -32,9 +33,9 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Dein Standort wird gebraucht, um Bus, Bahn, Fahrrad und Fußweg zum Ziel zu vergleichen.",
-          "locationAlwaysAndWhenInUsePermission": "Dein Standort wird gebraucht, um Bus, Bahn, Fahrrad und Fußweg zum Ziel zu vergleichen.",
-          "locationAlwaysPermission": "Dein Standort wird gebraucht, um Bus, Bahn, Fahrrad und Fußweg zum Ziel zu vergleichen.",
+          "locationWhenInUsePermission": "Dein Standort wird gebraucht, um Bus, Bahn, Fahrrad und Fußweg zum Ziel zu vergleichen und auf Wunsch deine Adresse einzutragen.",
+          "locationAlwaysAndWhenInUsePermission": "Dein Standort wird gebraucht, um Bus, Bahn, Fahrrad und Fußweg zum Ziel zu vergleichen und auf Wunsch deine Adresse einzutragen.",
+          "locationAlwaysPermission": "Dein Standort wird gebraucht, um Bus, Bahn, Fahrrad und Fußweg zum Ziel zu vergleichen und auf Wunsch deine Adresse einzutragen.",
           "locationFullAccuracyPermission": false,
           "motionUsagePermission": false
         }
@@ -51,6 +52,7 @@
           "enableRemoteNotifications": false
         }
       ],
+      "./siri/plugin.js",
       [
         "expo-widgets",
         {
