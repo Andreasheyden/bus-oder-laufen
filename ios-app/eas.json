@@ -1,0 +1,10 @@
+{
+  "cli": { "version": ">=28.5.0", "appVersionSource": "remote" },
+  "build": {
+    "iphone": { "distribution": "internal" },
+    "testflight": { "distribution": "store", "autoIncrement": true }
+  },
+  "submit": {
+    "testflight": { "ios": { "language": "de-DE" } }
+  }
+}

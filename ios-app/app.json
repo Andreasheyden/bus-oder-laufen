@@ -1,0 +1,72 @@
+{
+  "expo": {
+    "name": "Bus oder laufen?",
+    "slug": "bus-oder-laufen",
+    "version": "1.0.0",
+    "platforms": [
+      "ios"
+    ],
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#e6ebed",
+    "ios": {
+      "bundleIdentifier": "de.heyden.busoderlaufen",
+      "supportsTablet": false,
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "de",
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "privacyManifests": {
+        "NSPrivacyAccessedAPITypes": [
+          {
+            "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
+            "NSPrivacyAccessedAPITypeReasons": ["CA92.1", "1C8F.1"]
+          }
+        ]
+      }
+    },
+    "plugins": [
+      "expo-font",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Dein Standort wird gebraucht, um Bus und Fußweg zum Ziel zu vergleichen.",
+          "locationAlwaysAndWhenInUsePermission": "Dein Standort wird gebraucht, um Bus und Fußweg zum Ziel zu vergleichen.",
+          "locationAlwaysPermission": "Dein Standort wird gebraucht, um Bus und Fußweg zum Ziel zu vergleichen.",
+          "locationFullAccuracyPermission": false,
+          "motionUsagePermission": false
+        }
+      ],
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "bundleIdentifier": "de.heyden.busoderlaufen.widget",
+          "groupIdentifier": "group.de.heyden.busoderlaufen",
+          "widgets": [
+            {
+              "name": "BusOderLaufen",
+              "displayName": "Bus oder laufen?",
+              "description": "Zeigt deine letzte Empfehlung und wann du losgehen musst.",
+              "ios": {
+                "supportedFamilies": ["systemSmall", "systemMedium", "accessoryRectangular"],
+                "initialLayout": "./src/widget.js"
+              }
+            }
+          ]
+        }
+      ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "86d472cc-95cf-4e38-b673-018abe8befed"
+      }
+    }
+  }
+}
