@@ -4,7 +4,7 @@ Die App vergleicht Bus und Bahn mit dem Fußweg und auf Wunsch mit dem Fahrrad u
 
 Web-App: https://andreasheyden.github.io/bus-oder-laufen/
 
-Der Quellcode der iOS-App (React Native mit Expo, samt Widget) liegt in [`ios-app`](ios-app). Starten: `npm install`, dann `npx expo run:ios`.
+Der Quellcode der iOS-App (React Native mit Expo, samt Widget und Siri-Kurzbefehl) liegt in [`ios-app`](ios-app). Starten: `npm install`, dann `npx expo run:ios`.
 
 ## Lizenz
 
