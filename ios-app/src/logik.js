@@ -391,7 +391,7 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad
   const da = Boolean(fuss && fuss.m < SCHON_DA_M && !(accuracy > 200));
 
   const karte = (welche, symbol, titel, rest) => ({
-    symbol, titel,
+    art: welche, symbol, titel, kurz: titel,
     empfohlen: !da && !fehler && welche === art,
     sortierung: welche === art ? 0 : etas[welche] ?? Number.MAX_VALUE,
     eta: etas[welche] ? uhr(etas[welche]) : '–',
@@ -427,6 +427,7 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad
       live: puenktlichkeit(fahrt.fahrten[0]),
       linie: linie(fahrt.fahrten[0]),
       linien: linien.join(' + '),
+      ...(linien.length === 1 && { kurz: linien[0] }),
       naechste: verpasst(fahrt),
       fahrtId: fahrtId(fahrt.fahrten[0]),
       haltestelle: ohneStadt(fahrt.fahrten[0].from.name),
@@ -451,5 +452,5 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad
   if (accuracy > 200) grund += ` Achtung: Dein Standort ist nur auf etwa ${Math.round(accuracy)} m genau.`;
 
   const stoerung = da ? null : fehler ? fehler.art : fahrt?.ohneLive ? 'echtzeit' : null;
-  return { ziel: ziel.name, ort, stoerung, stand: uhr(jetzt), titel, grund, ankunft: da || fehler ? null : etas[art], karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
+  return { ziel: ziel.name, ort, da, stoerung, stand: uhr(jetzt), titel, grund, ankunft: da || fehler ? null : etas[art], karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
 }
