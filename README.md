@@ -16,3 +16,4 @@ Der Programmcode steht unter der [MIT-Lizenz](LICENSE). Davon ausgenommen sind d
 - Karte und Wege: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL
 - Wetter: [Open-Meteo](https://open-meteo.com/), CC BY 4.0
 - Schulen (`schulen.json`): amtliche Schulverzeichnisse von Berlin, Baden-Württemberg, Hessen und Nordrhein-Westfalen, zusammengeführt von [JedeSchule](https://jedeschule.codefor.de/), Auswahl und Schreibweise angepasst
+- Schulferien: Ferienordnungen derselben vier Länder, im Überblick bei der [Kultusministerkonferenz](https://www.kmk.org/service/ferienregelung/ferienkalender.html)
