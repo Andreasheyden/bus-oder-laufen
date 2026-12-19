@@ -2,6 +2,7 @@
   "expo": {
     "name": "Bus oder laufen?",
     "slug": "bus-oder-laufen",
+    "scheme": "busoderlaufen",
     "version": "1.0.0",
     "platforms": [
       "ios"
@@ -31,9 +32,9 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Dein Standort wird gebraucht, um Bus und Fußweg zum Ziel zu vergleichen.",
-          "locationAlwaysAndWhenInUsePermission": "Dein Standort wird gebraucht, um Bus und Fußweg zum Ziel zu vergleichen.",
-          "locationAlwaysPermission": "Dein Standort wird gebraucht, um Bus und Fußweg zum Ziel zu vergleichen.",
+          "locationWhenInUsePermission": "Dein Standort wird gebraucht, um Bus, Bahn, Fahrrad und Fußweg zum Ziel zu vergleichen.",
+          "locationAlwaysAndWhenInUsePermission": "Dein Standort wird gebraucht, um Bus, Bahn, Fahrrad und Fußweg zum Ziel zu vergleichen.",
+          "locationAlwaysPermission": "Dein Standort wird gebraucht, um Bus, Bahn, Fahrrad und Fußweg zum Ziel zu vergleichen.",
           "locationFullAccuracyPermission": false,
           "motionUsagePermission": false
         }
@@ -42,6 +43,12 @@
         "expo-secure-store",
         {
           "faceIDPermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
         }
       ],
       [

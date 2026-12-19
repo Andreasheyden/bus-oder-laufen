@@ -7,39 +7,46 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Auswahl, { schulenIn } from './src/Auswahl';
 import Einfuehrung from './src/Einfuehrung';
+import { loescheErinnerung, offeneErinnerung, stelleErinnerung } from './src/erinnerung';
 import {
-  alsVeraltet, alsZiel, bestimmeZiel, countdown, hinweis, merkeZiel, naechsterVersuch, protokolliere, route, stadtMit, sucheAdresse, vergleiche,
+  alsVeraltet, alsZiel, bestimmeZiel, countdown, hinweis, merkeZiel, naechsterVersuch, protokolliere, route, schulname, schulzeit, stadtMit,
+  sucheAdresse, uhr, vergleiche, vorschlag,
 } from './src/logik';
 import { LOGOS } from './src/logos';
 import {
-  ladeGesehen, ladeLetzte, ladeOben, ladeProtokoll, ladeRad, ladeStadt, ladeZiel, loescheZiel,
-  speichereGesehen, speichereLetzte, speichereOben, speichereProtokoll, speichereRad, speichereStadt, speichereZiel,
+  ladeBeginn, ladeGesehen, ladeLetzte, ladeOben, ladeProtokoll, ladeRad, ladeStadt, ladeZiele, loescheZiel, speichereBeginn,
+  speichereGesehen, speichereLetzte, speichereOben, speichereProtokoll, speichereRad, speichereSchule, speichereStadt, speichereZiel,
 } from './src/speicher';
 import { standort } from './src/standort';
 import { zeigeImWidget } from './src/widget';
 
 const ALLE_MS = 120000; // Zeiten auffrischen, solange die App offen ist
 const HOECHSTENS = 10; // danach erst wieder nach Knopfdruck oder erneutem Öffnen
+const PAUSE_MS = 1800000; // nach einer halben Stunde neu vorschlagen, wohin es geht
 
 export default function App() {
   const [schriftDa, schriftFehler] = useFonts({ Oswald_500Medium });
   const [daten, setDaten] = useState(null);
   const [einfuehrung, setEinfuehrung] = useState(null); // null, 'erste' oder 'erneut'
   const [bereit, setBereit] = useState(false);
+  const verweis = useRef(null); // womit das Widget die App geöffnet hat: 'zuhause', 'schule' oder null
   const oeffne = async stadt => {
-    const [ziel, letzte, rad, oben, protokoll] = await Promise.all([ladeZiel(stadt.id), ladeLetzte(stadt.id), ladeRad(), ladeOben(), ladeProtokoll()]);
-    setDaten(alt => ({ ziel, letzte, rad, oben, protokoll, stadt, nr: (alt?.nr ?? 0) + 1 }));
-    return ziel;
+    const [{ zuhause, schule }, letzte, rad, oben, protokoll, beginn] = await Promise.all([
+      ladeZiele(stadt), ladeLetzte(stadt.id), ladeRad(), ladeOben(), ladeProtokoll(), ladeBeginn(),
+    ]);
+    setDaten(alt => ({ zuhause, schule, letzte, rad, oben, protokoll, beginn, stadt, nr: (alt?.nr ?? 0) + 1 }));
+    return zuhause ?? schule;
   };
   useEffect(() => {
-    Promise.all([ladeGesehen(), ladeStadt()]).then(async ([gesehen, id]) => {
+    Promise.all([ladeGesehen(), ladeStadt(), Linking.getInitialURL().catch(() => null)]).then(async ([gesehen, id, url]) => {
+      verweis.current = ausVerweis(url);
       const ziel = await oeffne(stadtMit(id));
       if (!gesehen && !ziel) setEinfuehrung('erste'); // wer schon ein Ziel hat, kennt die App
       setBereit(true);
     });
   }, []);
   const schliesse = async (stadt, schule) => {
-    if (schule) await speichereZiel(alsZiel(schule), stadt.id);
+    if (schule) await speichereSchule(alsZiel(schule), stadt.id);
     speichereStadt(stadt.id);
     speichereGesehen();
     await oeffne(stadt);
@@ -57,28 +64,33 @@ export default function App() {
       ) : (
         // Neuer key: Stadtwechsel oder gelöschtes Ziel beginnen mit frischem Zustand
         <Startseite
-          key={daten.nr} stadt={daten.stadt} oeffne={oeffne}
+          key={daten.nr} anfang={daten} oeffne={oeffne} verweis={verweis}
           starteEinfuehrung={() => {
             setEinfuehrung('erneut');
             oeffne(daten.stadt); // danach geht es mit frisch geladenem Stand weiter
           }}
-          anfangsZiel={daten.ziel} anfangsLetzte={daten.letzte} anfangsRad={daten.rad} anfangsOben={daten.oben} anfangsProtokoll={daten.protokoll}
         />
       )}
     </SafeAreaProvider>
   );
 }
 
-function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetzte, anfangsRad, anfangsOben, anfangsProtokoll }) {
+const ausVerweis = url => url?.match(/:\/\/(zuhause|schule)\b/)?.[1] ?? null;
+
+function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
+  const { stadt } = anfang;
+  const anfangsZiel = anfang.zuhause ?? anfang.schule;
   const rand = useSafeAreaInsets();
   const scroll = useRef(null);
   const feld = useRef(null);
   const zuTimer = useRef(null);
-  const [gespeichert, setGespeichert] = useState(anfangsZiel);
+  const [zuhause, setZuhause] = useState(anfang.zuhause);
+  const [schule, setSchule] = useState(anfang.schule);
+  const [beginn, setBeginn] = useState(anfang.beginn); // Schulbeginn wie '8:00' oder null
   const [ziel, setZiel] = useState(anfangsZiel); // womit gerade gerechnet wird
-  const [letzte, setLetzte] = useState(anfangsLetzte);
-  const [rad, setRad] = useState(anfangsRad);
-  const [einrichten, setEinrichten] = useState(!anfangsZiel);
+  const [letzte, setLetzte] = useState(anfang.letzte);
+  const [rad, setRad] = useState(anfang.rad);
+  const [einrichten, setEinrichten] = useState(!anfangsZiel); // Adresse von zu Hause eingeben
   const [adresse, setAdresse] = useState(anfangsZiel?.name ?? '');
   const [gewaehlt, setGewaehlt] = useState(anfangsZiel);
   const [vorschlaege, setVorschlaege] = useState([]);
@@ -88,16 +100,19 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
   const [ergebnis, setErgebnis] = useState(null);
   const [stoerung, setStoerung] = useState(null); // { art, ziel } oder null
   const [ansicht, setAnsicht] = useState(null); // offene Auswahl von Stadt oder Schule
-  const [oben, setOben] = useState(anfangsOben);
-  const [protokoll, setProtokoll] = useState(anfangsProtokoll);
+  const [oben, setOben] = useState(anfang.oben);
+  const [protokoll, setProtokoll] = useState(anfang.protokoll);
+  const [erinnerung, setErinnerung] = useState(null); // { um, id, fahrt } oder null
 
   const laedt = schritt !== '';
   const geaendert = !einrichten && adresse.trim() !== ziel.name;
+  const istSchule = !einrichten && Boolean(schule) && ziel.name === schule.name;
+  const istZuhause = !einrichten && Boolean(zuhause) && ziel.name === zuhause.name;
 
   // Für Timer und App-Wechsel: immer der aktuelle Stand, ohne neu zu zeichnen.
-  const lauf = useRef({ nr: 0, aktiv: false, laedt: false, letzter: 0, runden: 0, fehlschlaege: 0, protokoll: anfangsProtokoll }).current;
+  const lauf = useRef({ nr: 0, aktiv: false, laedt: false, letzter: 0, runden: 0, fehlschlaege: 0, protokoll: anfang.protokoll }).current;
   const aktuell = useRef({});
-  aktuell.current = { ergebnis, ziel, rad, einrichten };
+  aktuell.current = { ergebnis, ziel, rad, einrichten, geaendert, zuhause, schule, erinnerung, eigenes: istSchule || istZuhause };
 
   // Merkt sich eine Störung oder ihr Ende. Ohne Ziel ist die Adresssuche gescheitert.
   const melde = (art, betroffen) => {
@@ -109,6 +124,11 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
     speichereProtokoll(lauf.protokoll);
   };
 
+  const fuelle = z => {
+    setGewaehlt(z);
+    setAdresse(z ? z.name : '');
+  };
+
   useEffect(() => {
     const auffrischen = async () => {
       if (lauf.aktiv || aktuell.current.einrichten || (!aktuell.current.ergebnis && !lauf.fehlschlaege)) return;
@@ -118,25 +138,44 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
       }
       lauf.nr += 1;
       const { nr } = lauf;
+      // Nach langer Pause ist man meist woanders, dann gilt wieder der Vorschlag.
+      const neuVorschlagen = Date.now() - lauf.letzter > PAUSE_MS && aktuell.current.eigenes && !aktuell.current.geaendert;
+      if (neuVorschlagen) setErgebnis(alt => alt && alsVeraltet(alt));
       lauf.aktiv = true;
       lauf.letzter = Date.now();
       lauf.runden += 1;
+      let { ziel: wohin } = aktuell.current;
       try {
-        const neu = await vergleiche(await standort(), aktuell.current.ziel, aktuell.current.rad, stadt);
+        const position = await standort();
         if (nr !== lauf.nr) return;
-        melde(neu.stoerung, aktuell.current.ziel);
+        if (neuVorschlagen) wohin = vorschlag(position, aktuell.current.zuhause, aktuell.current.schule);
+        const neu = await vergleiche(position, wohin, aktuell.current.rad, stadt);
+        if (nr !== lauf.nr) return;
+        if (wohin !== aktuell.current.ziel) {
+          setZiel(wohin);
+          if (!aktuell.current.geaendert) fuelle(wohin);
+        }
+        melde(neu.stoerung, wohin);
         setErgebnis(neu);
         if (!neu.stoerung) setStatus('');
       } catch (fehler) {
         if (nr !== lauf.nr) return;
-        if (fehler.art) melde(fehler.art, aktuell.current.ziel);
-        setErgebnis(alt => alt && alsVeraltet(alt));
+        if (fehler.art) melde(fehler.art, wohin);
+        if (wohin === aktuell.current.ziel) setErgebnis(alt => alt && alsVeraltet(alt));
+        else {
+          setZiel(wohin);
+          fuelle(wohin);
+          setErgebnis(null);
+          if (!fehler.art) setStatus(fehler.message);
+        }
       } finally {
         if (nr === lauf.nr) lauf.aktiv = false;
       }
     };
     const takt = setInterval(() => {
-      if (AppState.currentState !== 'active' || (!aktuell.current.ergebnis && !lauf.fehlschlaege)) return;
+      if (AppState.currentState !== 'active') return;
+      if (aktuell.current.erinnerung?.um <= Date.now()) setErinnerung(null);
+      if (!aktuell.current.ergebnis && !lauf.fehlschlaege) return;
       const zeiten = aktuell.current.ergebnis?.karten.find(k => k.zeiten)?.zeiten;
       const seit = Date.now() - lauf.letzter;
       if ((zeiten && !countdown(zeiten, Date.now()) && seit > 20000)
@@ -173,10 +212,6 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
     };
   }, [adresse, gewaehlt, offen, stadt]);
 
-  const fuelle = z => {
-    setGewaehlt(z);
-    setAdresse(z ? z.name : '');
-  };
   const merke = liste => {
     setLetzte(liste);
     speichereLetzte(liste, stadt.id);
@@ -201,8 +236,9 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
     if (!einrichten && ergebnis) fuelle(ziel);
   };
 
-  // eingabe: angetipptes Ziel, sonst zählt das Adressfeld
-  const absenden = async ({ eingabe, mitRad = rad } = {}) => {
+  // eingabe: angetipptes Ziel, sonst zählt das Adressfeld. automatisch: Vorschlag nach Standort.
+  // einzurichten: Das Ziel wird als Adresse von zu Hause gespeichert.
+  const absenden = async ({ eingabe, automatisch = false, mitRad = rad, einzurichten = einrichten } = {}) => {
     if (lauf.laedt) return;
     lauf.nr += 1; // ein laufendes Auffrischen ist damit überholt
     const { nr } = lauf;
@@ -211,21 +247,19 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
     setOffen(false);
     setStatus('');
     if (eingabe) fuelle(eingabe);
-    let haupt = gespeichert;
     let neuesZiel = eingabe ?? ziel;
     let gesucht = null; // Ziel steht fest, es fehlt nur noch die Verbindung
     try {
       const text = adresse.trim();
-      if (!eingabe && (einrichten || (text && text !== ziel.name))) {
+      if (!eingabe && !automatisch && (einzurichten || (text && text !== ziel.name))) {
         setSchritt('Adresse wird gesucht …');
         neuesZiel = await bestimmeZiel(adresse, gewaehlt, stadt);
         if (nr !== lauf.nr) return;
       }
       setSchritt('Standort wird bestimmt …');
-      if (einrichten) {
+      if (einzurichten) {
         await speichereZiel(neuesZiel, stadt.id);
-        haupt = neuesZiel;
-        setGespeichert(neuesZiel);
+        setZuhause(neuesZiel);
         setZiel(neuesZiel);
         fuelle(neuesZiel);
         setEinrichten(false); // und gleich losrechnen
@@ -233,6 +267,7 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
       }
       const position = await standort();
       if (nr !== lauf.nr) return;
+      if (automatisch) neuesZiel = vorschlag(position, zuhause, schule);
       setSchritt('Verbindungen werden verglichen …');
       gesucht = neuesZiel;
       const neu = await vergleiche(position, neuesZiel, mitRad, stadt);
@@ -243,7 +278,8 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
       fuelle(neuesZiel);
       melde(neu.stoerung, neuesZiel);
       setErgebnis(neu);
-      if (neuesZiel.name !== haupt.name) merke(merkeZiel(letzte, neuesZiel));
+      const eigene = [aktuell.current.zuhause, aktuell.current.schule].map(z => z?.name);
+      if (!eigene.includes(neuesZiel.name)) merke(merkeZiel(letzte, neuesZiel));
       scroll.current?.scrollTo({ y: 0, animated: false });
     } catch (fehler) {
       if (nr !== lauf.nr) return;
@@ -267,16 +303,35 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
     }
   };
 
+  // ---- Erinnerung ans Losgehen ----
+  const erinnere = async karte => {
+    const neu = { um: karte.zeiten.losgehen, id: karte.fahrtId, fahrt: `${karte.linie} ab ${karte.haltestelle}` };
+    try {
+      await stelleErinnerung({ ...neu, text: `${karte.linie} fährt um ${uhr(karte.zeiten.abfahrt)} ab ${karte.haltestelle}. Stand ${uhr(Date.now())} Uhr.` });
+      setErinnerung(neu);
+    } catch (fehler) {
+      setStatus(fehler.message);
+    }
+  };
+  const vergissErinnerung = () => {
+    loescheErinnerung();
+    setErinnerung(null);
+  };
   useEffect(() => {
-    if (anfangsZiel) absenden(); // Sofortstart
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    offeneErinnerung().then(setErinnerung);
   }, []);
+  // Verspätet sich die Fahrt, wandert die Erinnerung mit, solange die App offen ist.
+  useEffect(() => {
+    const karte = erinnerung && ergebnis?.karten.find(k => k.zeiten && k.fahrtId === erinnerung.id);
+    if (karte && karte.zeiten.losgehen > Date.now() && Math.abs(karte.zeiten.losgehen - erinnerung.um) >= 1000) erinnere(karte);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ergebnis]);
 
   // Das Widget zeigt die jeweils letzte Empfehlung. Ist sie veraltet, bleibt es dabei: Nach der Abfahrt verschwindet sie dort von selbst.
   const imWidget = useRef(false);
   useEffect(() => {
     if (ergebnis?.veraltet || (!ergebnis && !imWidget.current)) return;
-    zeigeImWidget(ergebnis, ziel);
+    zeigeImWidget(ergebnis, istZuhause ? 'Nach Hause' : ziel?.schule ? schulname(ziel) : '');
     imWidget.current = Boolean(ergebnis);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ergebnis]);
@@ -287,7 +342,7 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
     speichereRad(an);
     if (!geaendert) absenden({ mitRad: an });
   };
-  const zielAendern = () => {
+  const zuhauseAendern = () => {
     lauf.nr += 1; // ein laufendes Auffrischen soll hier nichts mehr einblenden
     lauf.aktiv = false;
     setEinrichten(true);
@@ -301,9 +356,35 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
   };
   const aendernAbbrechen = () => {
     setEinrichten(false);
-    setZiel(gespeichert);
-    absenden({ eingabe: gespeichert });
+    absenden({ eingabe: ziel, einzurichten: false });
   };
+  // Tipp auf „Nach Hause“ oder die Schule, hier oder im Widget
+  const gehe = wohin => {
+    const eigenes = wohin === 'schule' ? schule : zuhause;
+    if (eigenes) {
+      setEinrichten(false);
+      if (einrichten) setZiel(eigenes);
+      absenden({ eingabe: eigenes, einzurichten: false });
+    } else if (wohin === 'schule') setAnsicht({ art: 'schulen' });
+    else if (!einrichten) zuhauseAendern();
+  };
+
+  const vonAussen = useRef(null);
+  vonAussen.current = wohin => {
+    if (!wohin) return;
+    setAnsicht(null);
+    abbrechen();
+    gehe(wohin);
+  };
+  useEffect(() => {
+    const wohin = verweis.current;
+    verweis.current = null;
+    if (wohin) gehe(wohin);
+    else if (anfangsZiel) absenden({ automatisch: true }); // Sofortstart
+    const verweise = Linking.addEventListener('url', ({ url }) => vonAussen.current(ausVerweis(url)));
+    return () => verweise.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const aktionen = {
     einfuehrung: () => {
@@ -316,16 +397,30 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
       speichereStadt(neu.id);
       oeffne(neu);
     },
-    leere: (welche, was) => {
-      if (was === 'ziel') loescheZiel(welche.id).then(() => { if (welche.id === stadt.id) oeffne(stadt); });
-      else {
+    leere: async (welche, was) => {
+      if (was === 'letzte') {
         speichereLetzte([], welche.id);
         if (welche.id === stadt.id) setLetzte([]);
+        return;
       }
+      await (was === 'ziel' ? loescheZiel(welche.id) : speichereSchule(null, welche.id));
+      if (welche.id === stadt.id) oeffne(stadt);
     },
-    waehleSchule: schule => {
+    waehleSchule: eintrag => {
+      const neu = alsZiel(eintrag);
       setAnsicht(null);
-      absenden({ eingabe: alsZiel(schule) });
+      // Die bisherige Schule bleibt unter den letzten Zielen erreichbar, etwa für Geschwister.
+      merke((schule && schule.name !== neu.name ? merkeZiel(letzte, schule) : letzte).filter(z => z.name !== neu.name));
+      setSchule(neu);
+      speichereSchule(neu, stadt.id);
+      setEinrichten(false);
+      if (einrichten) setZiel(neu);
+      absenden({ eingabe: neu, einzurichten: false });
+    },
+    waehleBeginn: zeit => {
+      setAnsicht(null);
+      setBeginn(zeit);
+      speichereBeginn(zeit);
     },
     hefte: ({ n }) => {
       const liste = oben[stadt.id] ?? [];
@@ -333,25 +428,21 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
       setOben(neu);
       speichereOben(neu);
     },
-    alsGespeichert: schule => {
-      setAnsicht(null);
-      speichereZiel(alsZiel(schule), stadt.id).then(() => oeffne(stadt), fehler => setStatus(fehler.message));
-    },
   };
-  const angeheftet = oben[stadt.id] ?? [];
-  const schulLogo = LOGOS[schulenIn(stadt).find(x => x.l && angeheftet.includes(x.n))?.l];
+  const eigeneSchule = schule && schulenIn(stadt).find(x => alsZiel(x).name === schule.name);
+  const puffer = istSchule && beginn && ergebnis?.ankunft ? schulzeit(ergebnis.ankunft, beginn) : null;
 
-  const weitere = einrichten ? [] : letzte.filter(z => z.name !== gespeichert.name);
-  const zieleZeigen = offen && !einrichten && (!geaendert || !adresse.trim());
-  const eintrag = (z, symbol = '') => (
+  const weitere = letzte.filter(z => z.name !== zuhause?.name && z.name !== schule?.name);
+  const zieleZeigen = offen && weitere.length > 0 && !einrichten && (!geaendert || !adresse.trim());
+  const eintrag = z => (
     <Pressable
-      key={symbol + z.name}
+      key={z.name}
       accessibilityRole="button"
       accessibilityLabel={z.name}
       onPress={() => absenden({ eingabe: z })}
       style={({ pressed }) => [s.eintrag, pressed && s.eintragAktiv]}
     >
-      <Text style={s.eintragText}>{symbol}{z.name}</Text>
+      <Text style={s.eintragText}>{z.name}</Text>
     </Pressable>
   );
 
@@ -373,7 +464,7 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Standort aktualisieren${ergebnis?.ort ? `, zuletzt ${ergebnis.ort}` : ''}`}
-            onPress={() => absenden({ eingabe: ziel })}
+            onPress={() => absenden({ eingabe: ziel, einzurichten: false })}
             style={({ pressed }) => [s.neu, pressed && s.knopfAktiv]}
           >
             {ergebnis?.ort && <Text style={s.standort} numberOfLines={2}>📍 {ergebnis.ort}</Text>}
@@ -391,57 +482,38 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
       >
         <View style={s.inhalt}>
           <View>
-            <Text style={s.label}>{einrichten ? `Deine Zieladresse in ${stadt.name}` : 'Ziel'}</Text>
-            <View style={s.zielzeile}>
-              <TextInput
-                ref={feld}
-                style={[s.feld, s.flex]}
-                value={adresse}
-                onChangeText={text => {
-                  setGewaehlt(null);
-                  setAdresse(text);
-                }}
-                onFocus={betreten}
-                onBlur={verlassen}
-                onSubmitEditing={() => absenden()}
-                selectTextOnFocus
-                placeholder="Straße, Hausnummer, Ort"
-                placeholderTextColor="#666"
-                accessibilityLabel={einrichten ? 'Deine Zieladresse' : 'Ziel'}
-                autoCorrect={false}
-                clearButtonMode="while-editing"
-                returnKeyType="go"
-              />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Schule in ${stadt.name} auswählen`}
-                onPress={() => setAnsicht({ art: 'schulen' })}
-                style={({ pressed }) => [s.schule, pressed && s.eintragAktiv]}
-              >
-                {schulLogo ? <Image source={schulLogo} style={s.schulLogo} resizeMode="contain" /> : (
-                  <>
-                    <Text style={s.schulSymbol}>🏫</Text>
-                    <Text style={s.schulText}>Schulen</Text>
-                  </>
-                )}
-              </Pressable>
-            </View>
+            <Text style={s.label}>{einrichten ? `Deine Adresse zu Hause in ${stadt.name}` : 'Ziel'}</Text>
+            <TextInput
+              ref={feld}
+              style={s.feld}
+              value={adresse}
+              onChangeText={text => {
+                setGewaehlt(null);
+                setAdresse(text);
+              }}
+              onFocus={betreten}
+              onBlur={verlassen}
+              onSubmitEditing={() => absenden()}
+              selectTextOnFocus
+              placeholder="Straße, Hausnummer, Ort"
+              placeholderTextColor="#666"
+              accessibilityLabel={einrichten ? 'Deine Adresse zu Hause' : 'Ziel'}
+              autoCorrect={false}
+              clearButtonMode="while-editing"
+              returnKeyType="go"
+            />
             {zieleZeigen && (
               <View style={s.liste}>
-                <View style={s.listenKopf}><Text style={s.listenText}>Gespeichertes Ziel</Text></View>
-                {eintrag(gespeichert, '🏠 ')}
-                {weitere.length > 0 && (
-                  <View style={s.listenKopf}>
-                    <Text style={s.listenText}>Letzte Ziele</Text>
-                    <Pressable accessibilityRole="button" accessibilityLabel="Letzte Ziele löschen" onPress={() => merke([])} style={s.vergessen}>
-                      <Text style={[s.listenText, s.link]}>Löschen</Text>
-                    </Pressable>
-                  </View>
-                )}
-                {weitere.map(z => eintrag(z))}
+                <View style={s.listenKopf}>
+                  <Text style={s.listenText}>Letzte Ziele</Text>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Letzte Ziele löschen" onPress={() => merke([])} style={s.vergessen}>
+                    <Text style={[s.listenText, s.link]}>Löschen</Text>
+                  </Pressable>
+                </View>
+                {weitere.map(eintrag)}
               </View>
             )}
-            {offen && !zieleZeigen && vorschlaege.length > 0 && <View style={s.liste}>{vorschlaege.map(z => eintrag(z))}</View>}
+            {offen && !zieleZeigen && vorschlaege.length > 0 && <View style={s.liste}>{vorschlaege.map(eintrag)}</View>}
             {einrichten && (
               <Text style={s.hinweis}>
                 Die Adresse wird nur auf diesem iPhone gespeichert. Zum Berechnen geht sie an den Fahrplandienst Transitous.
@@ -449,16 +521,39 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
             )}
           </View>
 
+          <View style={s.ziele}>
+            {!einrichten && (
+              <Ziel
+                link={zuhause && 'Adresse ändern'} aendern={zuhauseAendern} name={zuhause ? 'Nach Hause' : 'Zuhause eingeben'} symbol="🏠"
+                gewaehlt={istZuhause} gehe={() => gehe('zuhause')}
+              />
+            )}
+            <Ziel
+              link={schule && 'Schule ändern'} aendern={() => setAnsicht({ art: 'schulen' })}
+              name={schule ? schulname(schule) : 'Schule auswählen'} symbol={schule ? null : '🏫'} logo={LOGOS[eigeneSchule?.l]}
+              gewaehlt={istSchule} gehe={() => gehe('schule')}
+            />
+          </View>
+
           {!einrichten && (
             <View style={s.radzeile}>
-              <Text style={s.text}>🚲 Fahrrad dabei</Text>
-              <Switch value={rad} onValueChange={schalteRad} trackColor={{ true: NAVY }} accessibilityLabel="Fahrrad dabei" />
+              <View style={s.flex}>
+                <Text style={s.text}>🚲 Fahrrad dabei</Text>
+                <Text style={s.listenText}>Vergleicht auch den Weg mit dem Rad</Text>
+              </View>
+              <Switch value={rad} onValueChange={schalteRad} trackColor={{ true: NAVY }} accessibilityLabel="Fahrrad dabei" accessibilityHint="Vergleicht auch den Weg mit dem Rad" />
             </View>
+          )}
+          {istSchule && (
+            <Pressable accessibilityRole="button" onPress={() => setAnsicht({ art: 'beginn' })} style={s.radzeile}>
+              <Text style={s.text}>⏰ Schulbeginn</Text>
+              <Text style={[s.text, s.link]}>{beginn ? `${beginn} Uhr` : 'Eintragen'}</Text>
+            </Pressable>
           )}
 
           {(einrichten || geaendert || !ergebnis) && (
             <Pressable accessibilityRole="button" onPress={() => absenden()} style={({ pressed }) => [s.knopf, pressed && s.knopfAktiv]}>
-              <Text style={s.knopfText}>{einrichten ? 'Ziel speichern' : 'Verbindung prüfen'}</Text>
+              <Text style={s.knopfText}>{einrichten ? 'Adresse speichern' : 'Verbindung prüfen'}</Text>
             </Pressable>
           )}
 
@@ -475,16 +570,30 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
 
           {status !== '' && <Text style={s.status} accessibilityLiveRegion="polite">{status}</Text>}
 
-          {ergebnis && <Ergebnis {...ergebnis} zielZeigen={geaendert} />}
+          {erinnerung && (
+            <View style={s.erinnerung}>
+              <Text style={[s.text, s.flex]}>🔔 Erinnerung um {uhr(erinnerung.um)} Uhr: {erinnerung.fahrt}</Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Erinnerung ausschalten" onPress={vergissErinnerung} style={s.vergessen}>
+                <Text style={[s.text, s.link]}>Aus</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {ergebnis && (
+            <Ergebnis
+              {...ergebnis} zielZeigen={geaendert} puffer={puffer}
+              erinnere={karte => karte.fahrtId !== erinnerung?.id && (() => erinnere(karte))}
+            />
+          )}
           {ergebnis && (
             <Text style={s.stand}>
               Stand {ergebnis.stand}, {ergebnis.veraltet ? 'nicht aktuell' : 'aktualisiert sich automatisch'}
             </Text>
           )}
 
-          {gespeichert && (
-            <Pressable accessibilityRole="button" onPress={einrichten ? aendernAbbrechen : zielAendern} style={s.aendern}>
-              <Text style={s.aendernText}>{einrichten ? 'Abbrechen' : 'Gespeichertes Ziel ändern'}</Text>
+          {einrichten && ziel && (
+            <Pressable accessibilityRole="button" onPress={aendernAbbrechen} style={s.aendern}>
+              <Text style={s.aendernText}>Abbrechen</Text>
             </Pressable>
           )}
         </View>
@@ -492,7 +601,7 @@ function Startseite({ stadt, oeffne, starteEinfuehrung, anfangsZiel, anfangsLetz
       </ScrollView>
 
       <Auswahl
-        ansicht={ansicht} setAnsicht={setAnsicht} stadt={stadt} oben={angeheftet}
+        ansicht={ansicht} setAnsicht={setAnsicht} stadt={stadt} oben={oben[stadt.id] ?? []} eigene={eigeneSchule} beginn={beginn}
         protokoll={protokoll} rand={rand} aktionen={aktionen}
       />
 
@@ -545,20 +654,45 @@ function Link({ url, children }) {
   return <Text style={s.link} accessibilityRole="link" onPress={() => Linking.openURL(url)}>{children}</Text>;
 }
 
-function Ergebnis({ ziel, zielZeigen, titel, grund, karten, veraltet }) {
+// Kasten für Zuhause oder Schule: Tipp darauf rechnet sofort, der Link darüber ändert ihn.
+function Ziel({ link, aendern, name, symbol, logo, gewaehlt, gehe }) {
+  return (
+    <View style={s.zielspalte}>
+      {link ? (
+        <Pressable accessibilityRole="button" hitSlop={{ top: 6 }} onPress={aendern} style={s.zielLink}>
+          <Text style={[s.listenText, s.unterstrichen]}>{link}</Text>
+        </Pressable>
+      ) : <View style={s.zielLink} />}
+      <Pressable
+        accessibilityRole="button" accessibilityLabel={name} accessibilityState={{ selected: gewaehlt }} onPress={gehe}
+        style={({ pressed }) => [s.zielkasten, gewaehlt && s.zielGewaehlt, pressed && s.eintragAktiv]}
+      >
+        {logo ? <Image source={logo} style={s.schulLogo} resizeMode="contain" /> : (
+          <>
+            {symbol && <Text style={s.schulSymbol}>{symbol}</Text>}
+            <Text style={s.zielname} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
+          </>
+        )}
+      </Pressable>
+    </View>
+  );
+}
+
+function Ergebnis({ ziel, zielZeigen, titel, grund, karten, veraltet, puffer, erinnere }) {
   return (
     <View style={s.ergebnis}>
       <View>
         {zielZeigen && <Text style={s.ziel}>Ziel: {ziel}</Text>}
         <Text style={s.titel} accessibilityRole="header">{titel}</Text>
         <Text style={s.text}>{grund}</Text>
+        {puffer && <Text style={[s.live, s[puffer.art]]}>{puffer.text}</Text>}
       </View>
-      {karten.map(k => <Karte key={k.titel} {...k} veraltet={veraltet} />)}
+      {karten.map(k => <Karte key={k.titel} {...k} veraltet={veraltet} erinnere={k.zeiten && erinnere(k)} />)}
     </View>
   );
 }
 
-function Countdown({ zeiten }) {
+function Countdown({ zeiten, erinnere }) {
   const [jetzt, setJetzt] = useState(Date.now);
   useEffect(() => {
     const takt = setInterval(() => setJetzt(Date.now()), 1000);
@@ -566,14 +700,21 @@ function Countdown({ zeiten }) {
   }, []);
   const stand = countdown(zeiten, Math.max(jetzt, 0));
   return (
-    <View style={s.zeit}>
-      <Text style={s.zeitWas}>{stand ? stand.was : 'Abgefahren'}</Text>
-      <Text style={s.zeitWert}>{stand?.wert}</Text>
-    </View>
+    <>
+      <View style={s.zeit}>
+        <Text style={s.zeitWas}>{stand ? stand.was : 'Abgefahren'}</Text>
+        <Text style={s.zeitWert}>{stand?.wert}</Text>
+      </View>
+      {erinnere && jetzt < zeiten.losgehen && (
+        <Pressable accessibilityRole="button" onPress={erinnere} style={s.maps}>
+          <Text style={s.mapsText}>🔔 Ans Losgehen erinnern</Text>
+        </Pressable>
+      )}
+    </>
   );
 }
 
-function Karte({ veraltet, symbol, titel, eta, info, empfohlen, zeilen, live, zeiten, maps, wetter }) {
+function Karte({ veraltet, symbol, titel, eta, info, empfohlen, zeilen, live, zeiten, maps, wetter, erinnere }) {
   return (
     <View style={[s.karte, empfohlen && s.karteEmpfohlen]}>
       {empfohlen && <Text style={s.tag}>Empfehlung</Text>}
@@ -589,7 +730,7 @@ function Karte({ veraltet, symbol, titel, eta, info, empfohlen, zeilen, live, ze
         </View>
       ) : wetter && <Text style={[s.wetter, s.trocken]}>{wetter.text}</Text>}
       {live && <Text style={[s.live, s[live.art]]}>{live.text}</Text>}
-      {zeiten && <Countdown zeiten={zeiten} />}
+      {zeiten && <Countdown zeiten={zeiten} erinnere={erinnere} />}
       {zeilen.length > 0 && (
         <View style={[s.zeilen, veraltet && s.alt]}>
           {zeilen.map(([was, wert]) => (
@@ -686,6 +827,7 @@ const s = StyleSheet.create({
   live: { alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 9, paddingVertical: 3, fontSize: 14, fontWeight: '700' },
   gut: { backgroundColor: '#e0f0e5', color: '#1d5c34' },
   spaet: { backgroundColor: '#fbe5e2', color: '#9c1c10' },
+  knapp: { backgroundColor: '#fff0bd', color: '#5c4300' },
   offen: { backgroundColor: GRAU, color: TEXT, fontWeight: '400' },
   zeit: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12,
@@ -701,11 +843,18 @@ const s = StyleSheet.create({
   wert: { fontSize: 15, lineHeight: 21, fontWeight: '700', color: NAVY, fontVariant: ['tabular-nums'] },
   label: { ...schmal, fontSize: 18, lineHeight: 26, marginBottom: 4 },
   feld: { minHeight: 50, paddingHorizontal: 14, borderWidth: 1, borderColor: RAHMEN, backgroundColor: '#fff', color: '#222', fontSize: 16 },
-  zielzeile: { flexDirection: 'row', gap: 10 },
-  schule: { width: 68, minHeight: 50, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: RAHMEN, backgroundColor: '#fff' },
+  ziele: { flexDirection: 'row', gap: 10, marginTop: -12 },
+  zielspalte: { flex: 1 },
+  zielLink: { minHeight: 32, justifyContent: 'center' },
+  zielkasten: {
+    flexGrow: 1, flexDirection: 'row', gap: 8, minHeight: 62, paddingHorizontal: 10, paddingVertical: 8, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: RAHMEN, backgroundColor: '#fff',
+  },
+  zielGewaehlt: { backgroundColor: GOLD_HELL, borderColor: GOLD },
+  zielname: { flexShrink: 1, fontSize: 15, lineHeight: 19, fontWeight: '700', color: NAVY, textAlign: 'center' },
   schulSymbol: { fontSize: 21, lineHeight: 26 },
-  schulText: { fontSize: 11, lineHeight: 14, color: NAVY },
-  schulLogo: { width: 56, height: 38 },
+  erinnerung: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 14, paddingRight: 14, backgroundColor: GOLD_HELL },
+  schulLogo: { width: 68, height: 46 },
   hinweis: { marginTop: 6, fontSize: 14, lineHeight: 20, color: TEXT },
   aendern: { minHeight: 44, marginVertical: -8, alignItems: 'center', justifyContent: 'center' },
   aendernText: { fontSize: 15, color: NAVY, textDecorationLine: 'underline' },
