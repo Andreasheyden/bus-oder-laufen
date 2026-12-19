@@ -2,15 +2,16 @@ import { useState } from 'react';
 import { Keyboard, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Schulen, Zeile } from './Auswahl';
-import { STAEDTE } from './logik';
-import { ladeZiel } from './speicher';
+import { schulname, STAEDTE } from './logik';
+import { ladeZiele } from './speicher';
 import { freigabe } from './standort';
 
 const PUNKTE = [
   ['🚋', 'Bus und Bahn live', 'Echte Abfahrten mit Verspätungen für Berlin, Frankfurt, Köln und Stuttgart.'],
-  ['🚶', 'Lohnt sich das Warten?', 'Die App vergleicht mit dem Fußweg und auf Wunsch mit dem Fahrrad.'],
+  ['🚶', 'Lohnt sich das Warten?', 'Die App vergleicht mit dem Fußweg. Hast du dein Fahrrad dabei, schalte es einfach dazu.'],
+  ['🏠', 'Nach Hause und zur Schule', 'Beides liegt einen Tipp entfernt. Beim Öffnen schlägt die App das passende Ziel vor.'],
   ['⏱️', 'Rechtzeitig los', 'Ein Countdown zeigt, wann du losgehen musst. Bei Regen warnt dich die App.'],
-  ['🔒', 'Kostenlos und ohne Konto', 'Keine Werbung. Dein Ziel wird nur auf diesem iPhone gespeichert.'],
+  ['🔒', 'Kostenlos und ohne Konto', 'Keine Werbung. Deine Ziele werden nur auf diesem iPhone gespeichert.'],
 ];
 
 // Drei Schritte: Nutzen, Stadt und Standort, Schule. fertig(stadt, schule) speichert; schule ist null, wenn keine gewählt wurde.
@@ -19,7 +20,7 @@ export default function Einfuehrung({ anfangsStadt, oben, fertig, abbrechen }) {
   const [nr, setNr] = useState(1);
   const [stadt, setStadt] = useState(anfangsStadt);
   const [schule, setSchule] = useState(null);
-  const [bisher, setBisher] = useState(null); // gespeichertes Ziel in der gewählten Stadt
+  const [bisher, setBisher] = useState({}); // was in der gewählten Stadt schon gespeichert ist
   const [abgelehnt, setAbgelehnt] = useState(false);
   const [beschaeftigt, setBeschaeftigt] = useState(false);
   const [fehler, setFehler] = useState('');
@@ -45,7 +46,7 @@ export default function Einfuehrung({ anfangsStadt, oben, fertig, abbrechen }) {
     setBeschaeftigt(true);
     const erlaubt = abgelehnt || await freigabe(); // hier fragt iOS nach dem Standort
     if (erlaubt) {
-      setBisher(await ladeZiel(stadt.id));
+      setBisher(await ladeZiele(stadt));
       gehe(3);
     } else setAbgelehnt(true);
     setBeschaeftigt(false);
@@ -66,9 +67,9 @@ export default function Einfuehrung({ anfangsStadt, oben, fertig, abbrechen }) {
         <Text style={e.text}>
           {nr === 1 && 'Du tippst einmal und weißt, wie du am schnellsten ans Ziel kommst.'}
           {nr === 2 && 'In welcher Stadt bist du unterwegs?'}
-          {nr === 3 && (bisher
-            ? `Sie ersetzt dein gespeichertes Ziel in ${stadt.name}: ${bisher.name}`
-            : `Wähle deine Schule in ${stadt.name}. Sie wird dein gespeichertes Ziel.`)}
+          {nr === 3 && (bisher.schule
+            ? `Bisher: ${schulname(bisher.schule)}. Wähle eine andere oder behalte sie.`
+            : `Wähle deine Schule in ${stadt.name}. Danach rechnet ein Tipp sofort den Weg dorthin.`)}
         </Text>
       </View>
 
@@ -118,7 +119,7 @@ export default function Einfuehrung({ anfangsStadt, oben, fertig, abbrechen }) {
           <Text style={e.knopfText}>{nr === 3 ? 'Fertig' : abgelehnt ? 'Trotzdem weiter' : 'Weiter'}</Text>
         </Pressable>
         {nr === 3 && (
-          <Verweis text={bisher ? 'Bisheriges Ziel behalten' : 'Ohne Schule weiter, Adresse eingeben'} tun={() => !beschaeftigt && speichere(null)} />
+          <Verweis text={bisher.schule ? 'Bisherige Schule behalten' : bisher.zuhause ? 'Ohne Schule weiter' : 'Ohne Schule weiter, Adresse eingeben'} tun={() => !beschaeftigt && speichere(null)} />
         )}
       </View>
     </View>

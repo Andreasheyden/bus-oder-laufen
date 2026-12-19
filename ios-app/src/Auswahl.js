@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Image, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { protokollZeile, STAEDTE } from './logik';
+import { BEGINNZEITEN, protokollZeile, schulname, STAEDTE } from './logik';
 import { LOGOS } from './logos';
 import SCHULEN from './schulen.json';
-import { ladeLetzte, ladeZiel } from './speicher';
+import { ladeLetzte, ladeZiele } from './speicher';
 import UeberApp from './UeberApp';
 
 export const schulenIn = stadt => SCHULEN[stadt.id];
 
-// Auswahl von Stadt und Schule samt Einstellungen. ansicht: { art: 'staedte' | 'stadt' | 'schulen' | 'schule' | 'ueber', eintrag }
-export default function Auswahl({ ansicht, setAnsicht, stadt, oben, protokoll, rand, aktionen }) {
+// Auswahl von Stadt und Schule samt Einstellungen. ansicht: { art: 'staedte' | 'stadt' | 'schulen' | 'schule' | 'beginn' | 'ueber', eintrag }
+export default function Auswahl({ ansicht, setAnsicht, stadt, oben, eigene, beginn, protokoll, rand, aktionen }) {
   const zuletzt = useRef(null); // hält den Inhalt, während das Blatt nach unten gleitet
   if (ansicht) zuletzt.current = ansicht;
   const { art, eintrag } = ansicht ?? zuletzt.current ?? {};
   const zu = () => setAnsicht(null);
-  const titel = { staedte: 'Stadt wählen', schulen: 'Schulen:', stadt: eintrag?.name, schule: eintrag?.n, ueber: 'Über die App' }[art];
+  const titel = { staedte: 'Stadt wählen', schulen: 'Deine Schule', beginn: 'Schulbeginn', stadt: eintrag?.name, schule: eintrag?.n, ueber: 'Über die App' }[art];
   const zurueck = { stadt: 'staedte', schule: 'schulen' }[art];
   return (
     <Modal visible={Boolean(ansicht)} animationType="slide" presentationStyle="pageSheet" onRequestClose={zu}>
@@ -41,7 +41,14 @@ export default function Auswahl({ ansicht, setAnsicht, stadt, oben, protokoll, r
           </ScrollView>
         )}
         {art === 'stadt' && <StadtEinstellungen key={eintrag.id} stadt={eintrag} protokoll={protokoll} leere={aktionen.leere} />}
-        {art === 'schulen' && <Schulen stadt={stadt} oben={oben} waehlen={aktionen.waehleSchule} einstellen={s => setAnsicht({ art: 'schule', eintrag: s })} />}
+        {art === 'schulen' && <Schulen stadt={stadt} oben={oben} gewaehlt={eigene} waehlen={aktionen.waehleSchule} einstellen={s => setAnsicht({ art: 'schule', eintrag: s })} />}
+        {art === 'beginn' && (
+          <ScrollView>
+            <Absatz titel="Wann beginnt die Schule?" text="Montags bis freitags siehst du dann, wie viel Zeit dir bis dahin bleibt." />
+            {beginn && <Aktion text="Schulbeginn löschen" tun={() => aktionen.waehleBeginn(null)} />}
+            {BEGINNZEITEN.map(z => <Zeile key={z} name={`${z} Uhr`} gewaehlt={z === beginn} waehlen={() => aktionen.waehleBeginn(z)} />)}
+          </ScrollView>
+        )}
         {art === 'ueber' && <UeberApp einfuehrung={aktionen.einfuehrung} />}
         {art === 'schule' && (
           <ScrollView>
@@ -50,7 +57,6 @@ export default function Auswahl({ ansicht, setAnsicht, stadt, oben, protokoll, r
               text={oben.includes(eintrag.n) ? '★ Nicht mehr oben in der Liste zeigen' : '☆ Oben in der Liste zeigen'}
               tun={() => aktionen.hefte(eintrag)}
             />
-            <Aktion text={`Als gespeichertes Ziel für ${stadt.name} übernehmen`} tun={() => aktionen.alsGespeichert(eintrag)} />
           </ScrollView>
         )}
       </View>
@@ -97,7 +103,7 @@ function StadtEinstellungen({ stadt, protokoll, leere }) {
   const [daten, setDaten] = useState(null);
   useEffect(() => {
     let da = true;
-    Promise.all([ladeZiel(stadt.id), ladeLetzte(stadt.id)]).then(([ziel, letzte]) => da && setDaten({ ziel, letzte }));
+    Promise.all([ladeZiele(stadt), ladeLetzte(stadt.id)]).then(([ziele, letzte]) => da && setDaten({ ...ziele, letzte }));
     return () => { da = false; };
   }, [stadt]);
   const eigene = protokoll.filter(e => e.stadt === stadt.id).slice(0, 5);
@@ -108,8 +114,10 @@ function StadtEinstellungen({ stadt, protokoll, leere }) {
   return (
     <ScrollView>
       <Absatz titel="Verkehrsbetrieb" text={`${stadt.betrieb}, Echtzeitdaten über Transitous`} />
-      {daten && <Absatz titel="Gespeichertes Ziel" text={daten.ziel?.name ?? 'Noch keins'} />}
-      {daten?.ziel && <Aktion text="Gespeichertes Ziel löschen" tun={() => loesche('ziel', null)} />}
+      {daten && <Absatz titel="Zuhause" text={daten.zuhause?.name ?? 'Noch keine Adresse'} />}
+      {daten?.zuhause && <Aktion text="Adresse löschen" tun={() => loesche('ziel', null)} />}
+      {daten && <Absatz titel="Schule" text={daten.schule ? schulname(daten.schule) : 'Noch keine'} />}
+      {daten?.schule && <Aktion text="Schule löschen" tun={() => loesche('schule', null)} />}
       {daten?.letzte.length > 0 && <Aktion text="Letzte Ziele löschen" tun={() => loesche('letzte', [])} />}
       <Absatz
         titel="Letzte Störungen"

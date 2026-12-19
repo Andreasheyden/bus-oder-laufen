@@ -83,6 +83,17 @@ export async function bestimmeZiel(eingabe, gewaehlt, stadt) {
 export const merkeZiel = (liste, ziel) => [ziel, ...liste.filter(z => z.name !== ziel.name)].slice(0, 3);
 
 export const alsZiel = schule => ({ name: `${schule.n}, ${schule.a}`, pos: schule.p, schule: true });
+export const schulname = ziel => ziel.name.split(', ')[0];
+
+// Früher gab es nur ein gespeichertes Ziel, auch für Schulen, und in Köln einen festen Knopf fürs APG.
+// schule: null heißt nie gewählt, false heißt bewusst keine. Wer das APG schon kennt, behält es.
+const APG = { name: 'Apostel-Gymnasium, Biggestr. 2, 50931 Köln', pos: '50.93292,6.91514', schule: true };
+export function trenne(ziel, schule, stadt, angeheftet) {
+  if (schule !== null) return { zuhause: ziel, schule: schule || null };
+  if (ziel?.schule) return { zuhause: null, schule: ziel };
+  const kenntApg = ziel && stadt.id === 'koeln' && angeheftet?.includes('Apostel-Gymnasium');
+  return { zuhause: ziel, schule: kenntApg ? APG : null };
+}
 
 // Hinweis bei einer Störung. Nennt immer Verkehrsbetrieb und Stadt. Ohne ziel ist die Adresssuche gescheitert, die wiederholt sich nicht von selbst.
 export function hinweis(stadt, art, ziel) {
@@ -121,6 +132,7 @@ export const alsVeraltet = e => (e.veraltet ? e : {
   veraltet: true,
   titel: `Stand von ${e.stand} Uhr`,
   grund: 'Diese Zeiten sind nicht mehr aktuell.',
+  ankunft: null,
   karten: e.karten.map(k => ({ ...k, empfohlen: false, zeiten: null, live: k.live && { art: 'offen', text: `Nicht aktuell, Stand ${e.stand} Uhr` } })),
 });
 
@@ -165,6 +177,27 @@ async function wetter(latitude, longitude) {
 function abstand(lat1, lon1, lat2, lon2) {
   const grad = Math.PI / 180;
   return 6371000 * grad * Math.hypot(lat2 - lat1, (lon2 - lon1) * Math.cos(lat1 * grad));
+}
+
+// Wohin beim Öffnen? Von zu Hause zur Schule, sonst nach Hause.
+const ZU_HAUSE_M = 300;
+export function vorschlag({ latitude, longitude }, zuhause, schule) {
+  if (!zuhause || !schule) return zuhause ?? schule;
+  const [h, s] = [zuhause, schule].map(z => abstand(latitude, longitude, ...z.pos.split(',').map(Number)));
+  return h <= ZU_HAUSE_M && h <= s ? schule : zuhause;
+}
+
+// Wie viel Luft bleibt bis zum Schulbeginn? Nur werktags und nur, wenn er bald ansteht. beginn: '8:00'
+const minuten = zeit => zeit.split(':').reduce((h, m) => h * 60 + Number(m), 0);
+export const BEGINNZEITEN = Array.from({ length: 37 }, (_, i) => `${7 + Math.floor(i / 12)}:${String((i % 12) * 5).padStart(2, '0')}`);
+export function schulzeit(ankunft, beginn, jetzt = Date.now()) {
+  const bis = minuten(beginn) - minuten(uhr(jetzt));
+  const tag = new Date(jetzt).toLocaleDateString('en-US', { weekday: 'short', timeZone: 'Europe/Berlin' });
+  if (/^S/.test(tag) || bis > 180 || bis < -30) return null;
+  const luft = minuten(beginn) - minuten(uhr(ankunft));
+  if (luft < 0) return { art: 'spaet', text: `Du kommst ${-luft} min nach Schulbeginn an (${beginn} Uhr).` };
+  if (luft < 5) return { art: 'knapp', text: `Das wird knapp: Du bist ${luft ? `${luft} min vor` : 'genau zum'} Schulbeginn da (${beginn} Uhr).` };
+  return { art: 'gut', text: `Du bist ${luft} min vor Schulbeginn da (${beginn} Uhr).` };
 }
 
 // Adresse zum Standort, kurz geschrieben. Auch nur Beiwerk: Klappt es nicht oder dauert es zu lange, bleibt sie weg.
@@ -346,6 +379,8 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad
       grund = 'Die Verbindungen fehlen gerade, deshalb gibt es keine Empfehlung.';
     } else karten.push(karte('fahrt', nurBus ? '🚌' : nurBahn ? '🚋' : '🚌🚋', nurBus ? 'Bus' : nurBahn ? 'Bahn' : 'Bus und Bahn', fahrt && {
       live: puenktlichkeit(fahrt.fahrten[0]),
+      linie: linie(fahrt.fahrten[0]),
+      fahrtId: fahrt.fahrten[0].tripId ?? `${linie(fahrt.fahrten[0])} ${fahrt.fahrten[0].scheduledStartTime}`,
       haltestelle: ohneStadt(fahrt.fahrten[0].from.name),
       zeilen: fahrtZeilen(fahrt),
       zeiten: {
@@ -368,5 +403,5 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad
   if (accuracy > 200) grund += ` Achtung: Dein Standort ist nur auf etwa ${Math.round(accuracy)} m genau.`;
 
   const stoerung = da ? null : fehler ? fehler.art : fahrt?.ohneLive ? 'echtzeit' : null;
-  return { ziel: ziel.name, ort, stoerung, stand: uhr(jetzt), titel, grund, karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
+  return { ziel: ziel.name, ort, stoerung, stand: uhr(jetzt), titel, grund, ankunft: da || fehler ? null : etas[art], karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
 }

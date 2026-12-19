@@ -7,7 +7,7 @@ const WEG_GILT_MS = 300000; // "Lauf los" stimmt nur, solange man wirklich noch 
 export const LEER = { symbol: '🚋', titel: 'Bus oder laufen?', zeile: 'Antippen, um zu rechnen' };
 
 // Aus einem Ergebnis von vergleiche() werden Einträge mit Startzeit. Nach der Abfahrt steht von selbst wieder LEER da.
-// Das Ziel erscheint nur, wenn es eine Schule ist: Das Widget ist auch auf dem Sperrbildschirm zu sehen.
+// ziel: Name der Schule, „Nach Hause“ oder leer, nie eine Adresse: Das Widget ist auch auf dem Sperrbildschirm zu sehen.
 export function widgetPlan(ergebnis, ziel, jetzt = Date.now()) {
   // Den ersten Eintrag zeigt iOS auch in der Widget-Galerie, dort sollen keine alten Zeiten stehen.
   const plan = [{ ab: jetzt - 1000, inhalt: LEER }];
@@ -19,7 +19,7 @@ export function widgetPlan(ergebnis, ziel, jetzt = Date.now()) {
     symbol: karte.symbol,
     titel: zeiten ? ergebnis.titel.replace(/^Nimm (den |die )?/, '') : ergebnis.titel,
     stand: `${!zeiten ? '' : karte.live?.art === 'offen' ? 'Fahrplan, ' : 'Live, '}Stand ${ergebnis.stand}`,
-    ...(ziel?.schule && { ziel: ziel.name.split(', ')[0] }),
+    ...(ziel && { ziel }),
   };
   if (!zeiten) {
     plan.push({ ab: jetzt, inhalt: { ...inhalt, was: 'Ankunft', uhrzeit: karte.eta, zeile: 'Der schnellste Weg' } });

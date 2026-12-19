@@ -1,4 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
+import { trenne } from './logik';
 
 // Ziele liegen nur im Schlüsselbund dieses iPhones, nicht im Code und nicht in iCloud.
 const OPTIONEN = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
@@ -18,6 +19,24 @@ export async function speichereZiel(ziel, stadt) {
   }
 }
 export const loescheZiel = stadt => nebenbei(fuer('ziel', stadt), null);
+
+// Eigene Schule je Stadt: null nie gewählt, false bewusst keine
+export const ladeSchule = stadt => lade(fuer('schule', stadt)).then(z => (z === false ? false : gueltig(z) ? z : null));
+export const speichereSchule = (schule, stadt) => nebenbei(fuer('schule', stadt), schule ?? false);
+
+// Zuhause und Schule einer Stadt. Trennt beim ersten Mal das frühere gemeinsame Ziel.
+export async function ladeZiele(stadt) {
+  const [ziel, wahl, oben] = await Promise.all([ladeZiel(stadt.id), ladeSchule(stadt.id), ladeOben()]);
+  const ziele = trenne(ziel, wahl, stadt, oben[stadt.id]);
+  if (wahl === null) {
+    await speichereSchule(ziele.schule, stadt.id);
+    if (ziel && !ziele.zuhause) await loescheZiel(stadt.id);
+  }
+  return ziele;
+}
+
+export const ladeBeginn = () => lade('beginn').then(b => (/^\d\d?:\d\d$/.test(b) ? b : null));
+export const speichereBeginn = beginn => nebenbei('beginn', beginn);
 
 export const ladeLetzte = stadt => lade(fuer('letzte', stadt)).then(l => (Array.isArray(l) ? l.filter(gueltig).slice(0, 3) : []));
 export const speichereLetzte = (liste, stadt) => nebenbei(fuer('letzte', stadt), liste);

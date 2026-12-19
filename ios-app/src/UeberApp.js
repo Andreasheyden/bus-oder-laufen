@@ -18,7 +18,15 @@ export default function UeberApp({ einfuehrung }) {
       <Aktion text="Einführung neu starten" tun={einfuehrung} />
       <Absatz
         titel="Widget"
-        text="Zeigt deine letzte Empfehlung auf dem Home-Bildschirm, im Smart-Stapel oder auf dem Sperrbildschirm. Halte dort eine freie Stelle gedrückt, tippe auf „Bearbeiten“ oder „Anpassen“ und suche nach „Bus oder laufen?“. Neu gerechnet wird, wenn du die App öffnest."
+        text="Zeigt deine letzte Empfehlung auf dem Home-Bildschirm, im Smart-Stapel oder auf dem Sperrbildschirm. Halte dort eine freie Stelle gedrückt, tippe auf „Bearbeiten“ oder „Anpassen“ und suche nach „Bus oder laufen?“. Neu gerechnet wird, wenn du die App öffnest. Das breite Widget startet mit „Nach Hause“ oder „Zur Schule“ sofort die passende Berechnung."
+      />
+      <Absatz
+        titel="Nach Hause und zur Schule"
+        text="Beim Öffnen schlägt die App das passende Ziel vor: Bist du zu Hause, geht es zur Schule, sonst nach Hause. Trägst du den Schulbeginn ein, siehst du montags bis freitags, ob du pünktlich bist. Ferien und Feiertage kennt die App nicht."
+      />
+      <Absatz
+        titel="Erinnerung"
+        text="„Ans Losgehen erinnern“ schickt dir eine Mitteilung, auch wenn die App geschlossen ist. Neue Verspätungen berücksichtigt sie nur, solange die App offen ist."
       />
       <Text style={u.titel} accessibilityRole="header">Quellen</Text>
       <Absatz titel="Fahrplan, Echtzeit und Adresssuche" text="Transitous mit den Daten der dort genannten Verkehrsbetriebe" />

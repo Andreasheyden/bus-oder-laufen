@@ -1,7 +1,7 @@
 import { createWidget } from 'expo-widgets';
-import { HStack, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import { HStack, Link, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
-  background, containerBackground, font, foregroundStyle, frame, lineLimit, minimumScaleFactor, monospacedDigit, multilineTextAlignment, padding,
+  background, containerBackground, cornerRadius, font, foregroundStyle, frame, lineLimit, minimumScaleFactor, monospacedDigit, multilineTextAlignment, padding,
 } from '@expo/ui/swift-ui/modifiers';
 import { LEER, widgetPlan } from './widgetplan';
 
@@ -50,13 +50,34 @@ const Ansicht = (props, umgebung) => {
     ? [frame(voll), containerBackground('#000040', 'widget')]
     : [padding({ all: 16 }), frame(voll), background('#000040')];
 
+  // Nur das breite Widget kennt mehrere Tippflächen. Das kleine öffnet die App, die dann selbst das passende Ziel vorschlägt.
+  const flaeche = (name, wohin) => (
+    <Link destination={`busoderlaufen://${wohin}`}>
+      <Text
+        modifiers={[
+          font({ size: 14, weight: 'semibold' }), foregroundStyle(weiss), lineLimit(1), padding({ vertical: 6 }),
+          frame({ maxWidth: Infinity }), background('#2E2E6B'), cornerRadius(9),
+        ]}
+      >
+        {name}
+      </Text>
+    </Link>
+  );
+  const tippflaechen = (
+    <HStack spacing={10}>
+      {flaeche('🏠 Nach Hause', 'zuhause')}
+      {flaeche('🏫 Zur Schule', 'schule')}
+    </HStack>
+  );
+
   if (!was) {
     return (
       <VStack alignment="leading" spacing={4} modifiers={rahmen}>
         {text(symbol, 26, weiss)}
         <Spacer />
         {text(titel, 18, weiss, 'bold', 2)}
-        {text(zeile, 12, matt)}
+        {text(breit ? 'Wohin soll es gehen?' : zeile, 12, matt)}
+        {breit ? tippflaechen : null}
       </VStack>
     );
   }
@@ -65,23 +86,26 @@ const Ansicht = (props, umgebung) => {
       {text(`${symbol} ${titel}`, 16, weiss, 'semibold')}
       <Spacer />
       {text(was, 13, gold, 'semibold')}
-      {uhr(breit ? 34 : 30)}
+      {uhr(breit ? 26 : 30)}
       {breit ? null : text(zeile, 12, weiss)}
       {breit ? null : text(stand, 11, matt)}
     </VStack>
   );
   if (!breit) return <VStack alignment="leading" spacing={0} modifiers={rahmen}>{links}</VStack>;
   return (
-    <HStack spacing={14} modifiers={rahmen}>
-      {links}
-      <VStack alignment="leading" spacing={4} modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}>
-        {text(ziel, 13, gold, 'semibold')}
-        <Spacer />
-        {text(zeile, 14, weiss, 'regular', 2)}
-        {text(ankunft, 14, weiss)}
-        {text(stand, 12, matt)}
-      </VStack>
-    </HStack>
+    <VStack alignment="leading" spacing={8} modifiers={rahmen}>
+      <HStack spacing={14}>
+        {links}
+        <VStack alignment="leading" spacing={2} modifiers={[frame({ maxWidth: Infinity, alignment: 'leading' })]}>
+          {text(ziel, 13, gold, 'semibold')}
+          <Spacer />
+          {text(zeile, 14, weiss, 'regular', 2)}
+          {text(ankunft, 14, weiss)}
+          {text(stand, 12, matt)}
+        </VStack>
+      </HStack>
+      {tippflaechen}
+    </VStack>
   );
 };
 
