@@ -17,11 +17,12 @@
   [hidden] { display:none !important; }
   html { background:var(--grau); }
   body { margin:0; min-height:100dvh; background:var(--grau); color:var(--text); font:16px/1.5 Helvetica,Arial,sans-serif; display:flex; flex-direction:column; }
-  header { background:#fff; color:var(--navy); box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(16px + env(safe-area-inset-top)) 20px 14px; }
-  header div { width:100%; max-width:460px; margin:auto; }
-  header p { width:max-content; margin:0; font:500 32px/1.15 var(--schmal); }
-  header span { display:block; margin-left:72px; font-size:20px; }
-  main { width:100%; max-width:500px; margin:auto; padding:28px 20px; display:grid; gap:20px; }
+  header { background:#fff; color:var(--navy); box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(6px + env(safe-area-inset-top)) 20px 6px; }
+  header div { display:flex; align-items:center; justify-content:space-between; min-height:44px; max-width:460px; margin:auto; }
+  header p { margin:0; font:500 26px/1.2 var(--schmal); white-space:nowrap; }
+  header span { font-size:18px; }
+  header button { flex:none; width:44px; min-height:44px; margin-right:-10px; border:0; background:none; color:var(--navy); font:28px/1 Helvetica,Arial,sans-serif; }
+  main { flex:1; width:100%; max-width:500px; margin:0 auto; padding:20px; display:grid; align-content:start; gap:18px; }
   button { width:100%; min-height:72px; border:0; border-bottom:5px solid var(--gold); border-radius:0; background:var(--navy); color:#fff;
            font:500 22px var(--schmal); text-transform:uppercase; letter-spacing:.04em; cursor:pointer; }
   button:disabled { opacity:.7; cursor:progress; }
@@ -31,13 +32,27 @@
   input { width:100%; min-height:50px; padding:10px 14px; border:1px solid #7d878c; border-radius:0; background:#fff; color:#222; font:16px Helvetica,Arial,sans-serif; -webkit-appearance:none; appearance:none; }
   input::placeholder { color:#666; opacity:1; }
   input:focus-visible { outline:3px solid var(--gold); outline-offset:0; }
-  #treffer { background:#fff; border:1px solid #7d878c; border-top:0; }
-  #treffer button { display:block; min-height:46px; padding:10px 14px; border:0; border-top:1px solid var(--linie); background:#fff; color:#222;
-                    font:15px/1.35 Helvetica,Arial,sans-serif; text-align:left; text-transform:none; letter-spacing:0; }
-  #treffer button:hover { background:var(--goldhell); }
-  #treffer button:focus-visible { outline-offset:-3px; }
+  #liste { background:#fff; border:1px solid #7d878c; border-top:0; }
+  #liste p { display:flex; justify-content:space-between; align-items:center; min-height:36px; margin:0; padding:0 14px; background:#f4f6f7; border-top:1px solid var(--linie); font-size:13px; }
+  #liste button { display:block; min-height:46px; padding:10px 14px; border:0; border-top:1px solid var(--linie); background:#fff; color:#222;
+                  font:15px/1.35 Helvetica,Arial,sans-serif; text-align:left; text-transform:none; letter-spacing:0; }
+  #liste button:hover { background:var(--goldhell); }
+  #liste button:focus-visible { outline-offset:-3px; }
+  #liste .weg { width:auto; min-height:44px; padding:0 0 0 14px; border:0; background:none; color:var(--navy); font-size:13px; text-decoration:underline; }
+  #radzeile { display:flex; justify-content:space-between; align-items:center; min-height:44px; margin:-4px 0 -8px; font:16px Helvetica,Arial,sans-serif; cursor:pointer; }
+  #rad { flex:none; position:relative; width:50px; min-height:30px; height:30px; padding:0; border:0; border-radius:15px; background:#8a949a; cursor:pointer; }
+  #rad::after { content:""; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:left .15s; }
+  #rad:checked { background:var(--navy); }
+  #rad:checked::after { left:23px; }
+  dialog { width:min(300px, calc(100vw - 40px)); padding:26px 22px 12px; border:0; border-bottom:5px solid var(--gold); background:#fff; color:var(--text); text-align:center; box-shadow:0 8px 40px rgba(0,0,64,.3); }
+  dialog::backdrop { background:rgba(0,0,64,.35); }
+  .dreh { width:44px; height:44px; margin:auto; border:5px solid var(--grau); border-top-color:var(--navy); border-radius:50%; animation:dreh .9s linear infinite; }
+  @keyframes dreh { to { transform:rotate(1turn); } }
+  @media (prefers-reduced-motion:reduce) { .dreh { animation-duration:3s; } }
+  #schritt { min-height:24px; margin:16px 0 6px; }
+  #abbrechen { min-height:44px; border:0; background:none; color:var(--navy); font:15px Helvetica,Arial,sans-serif; text-decoration:underline; text-transform:none; letter-spacing:0; }
   #hinweis { margin:6px 0 0; font-size:14px; }
-  #aendern { min-height:44px; margin:-6px 0 -10px; border:0; background:none; color:var(--navy); font:15px Helvetica,Arial,sans-serif; text-decoration:underline; text-transform:none; letter-spacing:0; }
+  #aendern { min-height:44px; margin:-8px 0; border:0; background:none; color:var(--navy); font:15px Helvetica,Arial,sans-serif; text-decoration:underline; text-transform:none; letter-spacing:0; }
   #nach { margin:0 0 2px; font-size:15px; }
   #status { margin:0; text-align:center; }
   #status:empty { display:none; }
@@ -45,18 +60,17 @@
   h1 { margin:0; color:var(--navy); font:500 36px/1.2 var(--schmal); }
   #why { margin:-8px 0 4px; }
   .wetter { font-size:15px; line-height:1.4; margin-top:4px; }
-  .wetter.nass { color:var(--navy); font-weight:700; }
-  #letzte p { display:flex; justify-content:space-between; align-items:center; margin:10px 0 0; font-size:14px; }
-  #letzte button { width:100%; min-height:46px; padding:10px 14px; border:1px solid var(--linie); background:#fff; color:#222; font:15px/1.35 Helvetica,Arial,sans-serif; text-align:left; text-transform:none; letter-spacing:0; }
-  #letzte button + button { border-top:0; }
-  #letzte button:hover { background:var(--goldhell); }
-  #letzte #vergessen { width:auto; min-height:44px; padding:0 0 0 14px; border:0; background:none; color:var(--navy); font-size:14px; text-decoration:underline; }
+  .wetter.nass, .wetter.bald { display:flex; align-items:center; gap:10px; margin-top:10px; padding:8px 12px; font-weight:700; }
+  .wetter.nass { background:#cfe3f8; color:#0b3a66; }
+  .wetter.bald { background:#fff0bd; color:#5c4300; }
+  .wetter .symbol { font-size:24px; line-height:1; }
   .card { background:#fff; padding:16px 18px; border-left:5px solid transparent; }
   .card.best { border-left-color:var(--gold); }
   .card.best::before { content:"Empfehlung"; display:inline-block; margin-bottom:6px; padding:1px 8px; background:var(--goldhell); color:var(--navy);
                        font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
   .top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; color:var(--navy); font-family:var(--schmal); }
   h2 { margin:0; font-size:24px; font-weight:500; }
+  h2 .symbol { margin-right:8px; font-size:22px; }
   .eta { font-size:34px; line-height:1.2; font-weight:500; font-variant-numeric:tabular-nums; }
   .sub { font-size:15px; }
   .live { display:inline-block; margin-top:8px; padding:3px 9px; font-size:14px; font-weight:700; }
@@ -78,30 +92,35 @@
 </style>
 </head>
 <body>
-<header><div><p>Bus oder laufen?<span>Köln</span></p></div></header>
+<header><div>
+  <p>Bus oder laufen? <span>Köln</span></p>
+  <button id="neu" type="button" aria-label="Standort aktualisieren" title="Standort aktualisieren" hidden>↻</button>
+</div></header>
 <main>
+  <form id="form">
+    <div>
+      <label for="adresse" id="label"></label>
+      <input id="adresse" type="search" placeholder="Straße, Hausnummer, Ort" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+      <div id="liste" hidden></div>
+      <p id="hinweis">Die Adresse wird nur auf diesem Gerät gespeichert. Zum Berechnen geht sie an den Fahrplandienst Transitous.</p>
+    </div>
+    <label id="radzeile" hidden><span>🚲 Fahrrad dabei</span><input id="rad" type="checkbox" role="switch"></label>
+    <button id="go" type="submit">Verbindung prüfen</button>
+  </form>
+  <p id="status" role="status"></p>
   <section id="result" hidden>
     <div aria-live="polite"><p id="nach"></p><h1 id="head"></h1></div>
     <p id="why"></p>
     <div id="cards"></div>
   </section>
   <p id="stand" hidden></p>
-  <p id="status" role="status"></p>
-  <form id="form">
-    <div>
-      <label for="adresse" id="label"></label>
-      <input id="adresse" type="search" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
-      <div id="treffer" hidden></div>
-      <div id="letzte" hidden>
-        <p>Letzte Ziele <button id="vergessen" type="button">Löschen</button></p>
-        <div id="liste"></div>
-      </div>
-      <p id="hinweis">Die Adresse wird nur auf diesem Gerät gespeichert. Zum Berechnen geht sie an den Fahrplandienst Transitous.</p>
-    </div>
-    <button id="go" type="submit">Verbindung prüfen</button>
-    <button id="aendern" type="button"></button>
-  </form>
+  <button id="aendern" type="button"></button>
 </main>
+<dialog id="laden" aria-label="Berechnung läuft">
+  <div class="dreh"></div>
+  <p id="schritt" role="status"></p>
+  <button id="abbrechen" type="button">Abbrechen</button>
+</dialog>
 <footer>Fahrplan: <a href="https://transitous.org/sources/">Transitous</a> · Karte: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · Wetter: <a href="https://open-meteo.com/">Open-Meteo</a>
   <div>Nicht kommerzielles Angebot: kostenlos, ohne Werbung und ohne Abo.</div>
   <p><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a></p></footer>
@@ -111,7 +130,9 @@
 
 const WARTEZEIT_S = 60; // Mindestpuffer an der Haltestelle
 const AN_HALTESTELLE_S = 120; // wer so nah dran ist, braucht keinen Puffer
-const GLEICHSTAND_S = 120; // bis zu diesem Unterschied gilt: laufen
+const GLEICHSTAND_S = 120; // bis zu diesem Unterschied gewinnt das Einfachere: erst laufen, dann Rad
+const RAD_ZUSCHLAG_S = 120; // auf- und abschließen
+const SCHON_DA_M = 100;
 const VERKEHRSMITTEL = 'BUS,TRAM,SUBWAY,SUBURBAN,REGIONAL_RAIL,REGIONAL_FAST_RAIL'; // ohne Fernzüge
 const API = 'https://api.transitous.org/api';
 
@@ -194,7 +215,12 @@ async function wetter(latitude, longitude) {
     const nass = code >= 51 || current.precipitation > 0;
     const regenBald = !nass && bald.precipitation.reduce((a, b) => a + b, 0) >= 0.2;
     const hinweis = nass ? ' Denk an Schirm oder Jacke.' : regenBald ? ' In der nächsten Stunde kann es nass werden.' : '';
-    return { text: `Wetter: ${Math.round(current.temperature_2m) || 0} °C, ${lage}.${hinweis}`, nass: nass || regenBald };
+    const schnee = (code >= 71 && code <= 77) || code === 85 || code === 86;
+    return {
+      text: `Wetter: ${Math.round(current.temperature_2m) || 0} °C, ${lage}.${hinweis}`,
+      art: nass ? 'nass' : regenBald ? 'bald' : 'trocken',
+      symbol: !nass ? (regenBald ? '🌦️' : '') : code >= 95 ? '⛈️' : schnee ? '🌨️' : '🌧️',
+    };
   } catch {
     return null;
   } finally {
@@ -202,9 +228,10 @@ async function wetter(latitude, longitude) {
   }
 }
 
-async function fussweg(von, nach) {
+// modus: WALK oder BIKE
+async function direktweg(von, nach, modus) {
   const plan = await api('v5/plan', {
-    fromPlace: von, toPlace: nach, directModes: 'WALK', transitModes: '', maxDirectTime: 21600,
+    fromPlace: von, toPlace: nach, directModes: modus, transitModes: '', maxDirectTime: 21600,
   });
   const weg = plan.direct?.[0];
   return weg ? { s: weg.duration, m: weg.legs.reduce((a, l) => a + (l.distance || 0), 0) } : null;
@@ -217,7 +244,7 @@ const fahrplan = (von, jetzt, ziel) => api('v5/plan', {
 
 const linie = f => `${f.mode === 'BUS' ? 'Bus' : 'Bahn'} ${f.routeShortName || f.displayName}`;
 const sekunden = (von, bis) => (ms(bis) - ms(von)) / 1000;
-const route = pos => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(pos)}&travelmode=walking`;
+const route = (pos, art = 'walking') => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(pos)}&travelmode=${art}`;
 
 // Was der Countdown gerade anzeigen soll. null: Abfahrt vorbei, neu berechnen.
 function countdown({ losgehen, spaetestens, abfahrt }, jetzt) {
@@ -273,102 +300,116 @@ function puenktlichkeit(fahrt) {
     : { art: 'spaet', text: `${-diff} min zu früh: ${zeiten}` };
 }
 
+// Auf gleicher Höhe gewinnt, was hier weiter vorn steht.
+const WEGE = { fuss: 'zu Fuß', rad: 'mit dem Rad', fahrt: 'mit Bus oder Bahn' };
+
+function begruende(art, etas) {
+  const andere = Object.keys(etas).filter(a => a !== art).sort((a, b) => etas[a] - etas[b]);
+  if (!andere.length) return etas.fahrt ? 'Einen Fußweg habe ich nicht gefunden.' : 'Gerade passt weder Bus noch Bahn.';
+  const vorsprung = (etas[andere[0]] - etas[art]) / 1000;
+  if (vorsprung > GLEICHSTAND_S) return `Du bist ${min(vorsprung)} früher da als ${WEGE[andere[0]]}.`;
+  const satz = `${art === 'fuss' ? 'Zu Fuß' : 'Mit dem Rad'} bist du etwa so schnell wie ${WEGE[andere[0]]}`;
+  return andere[0] === 'fahrt' ? `${satz} und musst auf nichts warten.` : `${satz}.`;
+}
+
 // Liefert alles, was die Oberfläche anzeigt, fertig formuliert.
-async function vergleiche({ latitude, longitude, accuracy }, ziel) {
+async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad = false) {
   const jetzt = Date.now();
   const von = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
-  const [fahrt, fuss, lage] = await Promise.all([
-    besteFahrt(von, jetzt, ziel), fussweg(von, ziel.pos), wetter(latitude, longitude),
+  const [fahrt, fuss, rad, lage] = await Promise.all([
+    besteFahrt(von, jetzt, ziel),
+    direktweg(von, ziel.pos, 'WALK'),
+    mitRad ? direktweg(von, ziel.pos, 'BIKE') : null,
+    wetter(latitude, longitude),
   ]);
-  if (!fahrt && !fuss) throw new Error('Von hier habe ich weder Verbindung noch Fußweg gefunden.');
+  if (!fahrt && !fuss && !rad) throw new Error('Von hier habe ich keinen Weg zum Ziel gefunden.');
 
-  const fussEta = fuss && jetzt + fuss.s * 1000;
-  const vorteil = fahrt && fuss ? (fussEta - fahrt.eta) / 1000 : null; // > 0: mit Bus oder Bahn früher da
-  const fahren = Boolean(fahrt && (!fuss || vorteil > GLEICHSTAND_S));
-  const linien = fahrt?.fahrten.map(linie);
-  const nurBus = fahrt?.fahrten.every(f => f.mode === 'BUS');
-  const nurBahn = fahrt?.fahrten.every(f => f.mode !== 'BUS');
-  const artikel = linien?.length === 1 ? (nurBus ? 'den ' : 'die ') : '';
+  const etas = {};
+  if (fuss) etas.fuss = jetzt + fuss.s * 1000;
+  if (rad) etas.rad = jetzt + (rad.s + RAD_ZUSCHLAG_S) * 1000;
+  if (fahrt) etas.fahrt = fahrt.eta;
+  const frueheste = Math.min(...Object.values(etas));
+  const art = Object.keys(WEGE).find(a => etas[a] <= frueheste + GLEICHSTAND_S * 1000);
+  const da = Boolean(fuss && fuss.m < SCHON_DA_M && !(accuracy > 200));
 
-  let grund;
-  if (!fahrt) grund = 'Gerade passt weder Bus noch Bahn.';
-  else if (!fuss) grund = 'Einen Fußweg habe ich nicht gefunden.';
-  else if (fahren) grund = `Du bist ${min(vorteil)} früher da als zu Fuß.`;
-  else if (vorteil < -GLEICHSTAND_S) grund = `Du bist ${min(-vorteil)} früher da als mit Bus oder Bahn.`;
-  else grund = 'Beides dauert fast gleich lang, und zu Fuß musst du auf nichts warten.';
-  if (accuracy > 200) grund += ` Achtung: Dein Standort ist nur auf etwa ${Math.round(accuracy)} m genau.`;
-
-  const karte = (titel, eta, empfohlen, rest) => ({
-    titel, empfohlen,
-    eta: eta ? uhr(eta) : '–',
-    info: eta ? `Ankunft in ${min((eta - jetzt) / 1000)}` : 'In nächster Zeit keine passende Verbindung',
+  const karte = (welche, symbol, titel, rest) => ({
+    symbol, titel,
+    empfohlen: !da && welche === art,
+    sortierung: welche === art ? 0 : etas[welche] ?? Number.MAX_VALUE,
+    eta: etas[welche] ? uhr(etas[welche]) : '–',
+    info: etas[welche] ? `Ankunft in ${min((etas[welche] - jetzt) / 1000)}`
+      : welche === 'fahrt' ? 'In nächster Zeit keine passende Verbindung' : 'Keinen Weg gefunden',
     zeilen: [],
     ...rest,
   });
-  const fahrtKarte = karte(!fahrt ? 'Bus und Bahn' : nurBus ? 'Bus' : nurBahn ? 'Bahn' : 'Bus und Bahn', fahrt?.eta, fahren, fahrt && {
-    live: puenktlichkeit(fahrt.fahrten[0]),
-    zeilen: fahrtZeilen(fahrt),
-    zeiten: {
-      losgehen: fahrt.ab - (fahrt.hin + WARTEZEIT_S) * 1000,
-      spaetestens: fahrt.ab - fahrt.hin * 1000,
-      abfahrt: fahrt.ab,
-    },
-    maps: { text: 'Weg zur Haltestelle in Google Maps', url: route(`${fahrt.fahrten[0].from.lat},${fahrt.fahrten[0].from.lon}`) },
-  });
-  const fussKarte = karte('Zu Fuß', fussEta, !fahren, fuss && {
-    zeilen: [['Direkt zum Ziel', km(fuss.m)]],
-    maps: { text: 'Route in Google Maps', url: route(ziel.pos) },
-  });
-  const fussMitWetter = { ...fussKarte, wetter: lage };
+  const karten = [karte('fuss', '🚶', 'Zu Fuß', {
+    wetter: lage,
+    ...(fuss && {
+      zeilen: [['Direkt zum Ziel', fuss.m < 1000 ? `${Math.round(fuss.m / 10) * 10} m` : km(fuss.m)]],
+      maps: { text: 'Route in Google Maps', url: route(ziel.pos) },
+    }),
+  })];
 
-  return {
-    ziel: ziel.name,
-    stand: uhr(jetzt),
-    titel: fahren ? `Nimm ${artikel}${linien.join(' + ')}` : 'Lauf los',
-    grund,
-    karten: fahren ? [fahrtKarte, fussMitWetter] : [fussMitWetter, fahrtKarte],
-  };
+  let titel = 'Lauf los';
+  let grund = begruende(art, etas);
+  if (da) {
+    titel = 'Du bist schon da';
+    grund = 'Dein Ziel ist weniger als 100 m entfernt.';
+  } else {
+    const linien = fahrt?.fahrten.map(linie);
+    const nurBus = fahrt?.fahrten.every(f => f.mode === 'BUS');
+    const nurBahn = fahrt?.fahrten.every(f => f.mode !== 'BUS');
+    if (art === 'rad') titel = 'Nimm das Rad';
+    if (art === 'fahrt') titel = `Nimm ${linien.length > 1 ? '' : nurBus ? 'den ' : 'die '}${linien.join(' + ')}`;
+    karten.push(karte('fahrt', nurBus ? '🚌' : nurBahn ? '🚋' : '🚌🚋', nurBus ? 'Bus' : nurBahn ? 'Bahn' : 'Bus und Bahn', fahrt && {
+      live: puenktlichkeit(fahrt.fahrten[0]),
+      zeilen: fahrtZeilen(fahrt),
+      zeiten: {
+        losgehen: fahrt.ab - (fahrt.hin + WARTEZEIT_S) * 1000,
+        spaetestens: fahrt.ab - fahrt.hin * 1000,
+        abfahrt: fahrt.ab,
+      },
+      maps: { text: 'Weg zur Haltestelle in Google Maps', url: route(`${fahrt.fahrten[0].from.lat},${fahrt.fahrten[0].from.lon}`) },
+    }));
+    if (mitRad) {
+      karten.push(karte('rad', '🚲', 'Fahrrad', {
+        wetter: lage,
+        ...(rad && {
+          zeilen: [[`Direkt zum Ziel, ${km(rad.m)}`, min(rad.s)], ['Auf- und abschließen', min(RAD_ZUSCHLAG_S)]],
+          maps: { text: 'Fahrradroute in Google Maps', url: route(ziel.pos, 'bicycling') },
+        }),
+      }));
+    }
+  }
+  if (accuracy > 200) grund += ` Achtung: Dein Standort ist nur auf etwa ${Math.round(accuracy)} m genau.`;
+
+  return { ziel: ziel.name, stand: uhr(jetzt), titel, grund, karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
 }
 
-// ---- Gespeichertes Ziel (nur im Browser dieses Geräts) ----
+// ---- Speicher (nur im Browser dieses Geräts) ----
 const $ = id => document.getElementById(id);
-const SPEICHER = 'ziel';
 const ALLE_MS = 120000; // Zeiten auffrischen, solange die App offen ist
 const HOECHSTENS = 10; // danach erst wieder nach Knopfdruck oder erneutem Öffnen
 
-function ladeZiel() {
-  try {
-    const z = JSON.parse(localStorage.getItem(SPEICHER));
-    return z?.name && z?.pos ? z : null;
-  } catch {
-    return null;
-  }
+function lade(schluessel) {
+  try { return JSON.parse(localStorage.getItem(schluessel)); } catch { return null; }
 }
-function speichereZiel(ziel) {
-  try {
-    localStorage.setItem(SPEICHER, JSON.stringify(ziel));
-  } catch {
-    throw new Error('Dein Browser erlaubt das Speichern nicht. Im privaten Modus merkt sich die App kein Ziel.');
-  }
+function merke(schluessel, wert) {
+  try { localStorage.setItem(schluessel, JSON.stringify(wert)); return true; } catch { return false; } // dann nur bis zum Schließen
 }
+const gueltig = z => Boolean(z?.name && z?.pos);
 
-function ladeLetzte() {
-  try {
-    const liste = JSON.parse(localStorage.getItem('letzte'));
-    return Array.isArray(liste) ? liste.filter(z => z?.name && z?.pos).slice(0, 3) : [];
-  } catch {
-    return [];
-  }
-}
-function setzeLetzte(liste) {
-  letzte = liste;
-  try { localStorage.setItem('letzte', JSON.stringify(liste)); } catch { /* dann nur bis zum Schließen */ }
-  zeigeLetzte();
-}
+let gespeichert = lade('ziel');
+if (!gueltig(gespeichert)) gespeichert = null;
+let letzte = lade('letzte');
+letzte = Array.isArray(letzte) ? letzte.filter(gueltig).slice(0, 3) : [];
+$('rad').checked = lade('rad') === true;
 
-let letzte = ladeLetzte();
-let gespeichert = ladeZiel(), einrichten = !gespeichert, gewaehlt = null, suchNr = 0, timer;
-let ergebnis = null, letztesZiel = null, laedt = false, letzterVersuch = 0, runden = 0;
+let einrichten = !gespeichert;
+let ziel = gespeichert; // womit gerade gerechnet wird
+let gewaehlt = null, suchNr = 0, suchTimer, zuTimer;
+let ergebnis = null, letzterVersuch = 0, runden = 0;
+let laufNr = 0, aktiv = false, laedt = false; // aktiv: irgendeine Abfrage, laedt: mit Softbox
 
 function standort() {
   return new Promise((ok, fehler) => {
@@ -376,56 +417,90 @@ function standort() {
     navigator.geolocation.getCurrentPosition(p => ok(p.coords), e => fehler(new Error(
       e.code === 1 ? 'Ohne Standort geht es nicht. Bitte erlaube den Zugriff in den Browser-Einstellungen.'
                    : 'Dein Standort ließ sich nicht bestimmen. Bitte versuch es noch einmal.')),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 15000 });
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 5000 });
   });
 }
 
-function leeren() {
-  ergebnis = null;
-  $('result').hidden = $('stand').hidden = true;
+// ---- Zustand der Seite ----
+const geaendert = () => !einrichten && $('adresse').value.trim() !== ziel.name;
+
+function stelle() {
+  $('label').textContent = einrichten ? 'Deine Zieladresse' : 'Ziel';
+  $('hinweis').hidden = !einrichten;
+  $('radzeile').hidden = $('neu').hidden = einrichten;
+  $('go').textContent = einrichten ? 'Ziel speichern' : 'Verbindung prüfen';
+  $('go').hidden = !einrichten && !geaendert() && Boolean(ergebnis);
+  $('aendern').textContent = einrichten ? 'Abbrechen' : 'Gespeichertes Ziel ändern';
+  $('aendern').hidden = !gespeichert;
+  $('result').hidden = $('stand').hidden = !ergebnis;
+  $('nach').hidden = !geaendert(); // sonst steht das Ziel schon im Feld
+}
+
+function feldAuf(z) {
+  gewaehlt = z;
+  $('adresse').value = z ? z.name : '';
 }
 
 function modus(neu) {
-  einrichten = neu; gewaehlt = null; listeZu(); leeren();
-  $('adresse').value = '';
-  $('adresse').placeholder = einrichten ? 'Straße, Hausnummer, Ort' : `Sonst: ${gespeichert.name}`;
-  $('label').textContent = einrichten ? 'Deine Zieladresse' : 'Anderes Ziel (optional)';
-  $('hinweis').hidden = !einrichten;
-  $('go').textContent = einrichten ? 'Ziel speichern' : 'Verbindung prüfen';
-  $('aendern').textContent = einrichten ? 'Abbrechen' : 'Gespeichertes Ziel ändern';
-  $('aendern').hidden = !gespeichert;
+  einrichten = neu; ergebnis = null; ziel = gespeichert;
+  listeZu();
+  feldAuf(einrichten ? null : ziel);
   $('status').textContent = '';
-  zeigeLetzte();
+  stelle();
 }
 
-function zeigeLetzte() {
-  const liste = letzte.filter(z => z.name !== gespeichert?.name);
-  $('letzte').hidden = einrichten || !liste.length;
-  $('liste').replaceChildren(...liste.map(z => {
-    const b = el('button', z.name); b.type = 'button';
-    b.onclick = () => { if (laedt) return; $('adresse').value = z.name; gewaehlt = z; absenden(); };
-    return b;
-  }));
-}
-$('vergessen').onclick = () => setzeLetzte([]);
+// ---- Auswahlliste unter dem Adressfeld ----
+function listeZu() { clearTimeout(suchTimer); suchNr++; $('liste').hidden = true; }
 
-// ---- Vorschläge ----
-function listeZu() { clearTimeout(timer); suchNr++; $('treffer').hidden = true; }
+function eintrag(z, symbol) {
+  const b = el('button', symbol ? `${symbol} ${z.name}` : z.name);
+  b.type = 'button';
+  b.onclick = () => { if (laedt) return; feldAuf(z); absenden(); };
+  return b;
+}
+
+function zeigeZiele() {
+  if (einrichten) return;
+  const andere = letzte.filter(z => z.name !== gespeichert.name);
+  const teile = [el('p', 'Gespeichertes Ziel'), eintrag(gespeichert, '🏠')];
+  if (andere.length) {
+    const kopf = el('p', 'Letzte Ziele'), weg = el('button', 'Löschen', 'weg');
+    weg.type = 'button';
+    weg.onclick = () => { letzte = []; merke('letzte', letzte); zeigeZiele(); };
+    kopf.append(weg);
+    teile.push(kopf, ...andere.map(z => eintrag(z)));
+  }
+  $('liste').replaceChildren(...teile);
+  $('liste').hidden = false;
+}
+
+$('adresse').onfocus = () => {
+  clearTimeout(zuTimer);
+  $('adresse').select();
+  if (!geaendert()) zeigeZiele();
+};
+$('adresse').onblur = () => {
+  // Kurz warten, damit ein Tipp daneben nicht ins Leere geht, weil die Seite springt.
+  zuTimer = setTimeout(() => {
+    listeZu();
+    if (!einrichten && !$('adresse').value.trim()) feldAuf(ziel);
+    stelle();
+  }, 200);
+};
+// Ein Tipp auf Liste oder Knopf soll das Feld nicht vorher verlassen.
+$('form').onmousedown = e => { if (e.target.closest('button')) e.preventDefault(); };
 
 $('adresse').oninput = () => {
-  listeZu(); gewaehlt = null;
+  listeZu(); gewaehlt = null; stelle();
   const text = $('adresse').value.trim(), nr = suchNr;
+  if (!text) return zeigeZiele();
   if (text.length < 4) return;
-  timer = setTimeout(async () => {
-    let liste;
-    try { liste = await sucheAdresse(text); } catch { return; } // beim Absenden wird erneut gesucht
-    if (nr !== suchNr || !liste.length) return;
-    $('treffer').replaceChildren(...liste.map(z => {
-      const b = el('button', z.name); b.type = 'button';
-      b.onclick = () => { gewaehlt = z; $('adresse').value = z.name; listeZu(); $('go').focus(); };
-      return b;
-    }));
-    $('treffer').hidden = false;
+  suchTimer = setTimeout(async () => {
+    let treffer;
+    try { treffer = await sucheAdresse(text); } catch { return; } // beim Absenden wird erneut gesucht
+    if (nr !== suchNr || !treffer.length) return;
+    $('liste').replaceChildren(...treffer.map(z => eintrag(z)));
+    $('liste').hidden = false;
   }, 350);
 };
 
@@ -436,13 +511,24 @@ function el(tag, text, cls) {
   if (cls) e.className = cls;
   return e;
 }
+function symbol(zeichen) {
+  const e = el('span', zeichen, 'symbol');
+  e.setAttribute('aria-hidden', 'true');
+  return e;
+}
 
 function karteZeigen(k) {
   const c = el('div', null, `card${k.empfohlen ? ' best' : ''}`);
-  const top = el('div', null, 'top');
-  top.append(el('h2', k.titel), el('span', k.eta, 'eta'));
+  const top = el('div', null, 'top'), h2 = el('h2');
+  h2.append(symbol(k.symbol), k.titel);
+  top.append(h2, el('span', k.eta, 'eta'));
   c.append(top, el('div', k.info, 'sub'));
-  if (k.wetter) c.append(el('div', k.wetter.text, `wetter${k.wetter.nass ? ' nass' : ''}`));
+  if (k.wetter) {
+    const w = el('div', null, `wetter ${k.wetter.art}`);
+    if (k.wetter.symbol) w.append(symbol(k.wetter.symbol));
+    w.append(el('span', k.wetter.text));
+    c.append(w);
+  }
   if (k.live) c.append(el('div', k.live.text, `live ${k.live.art}`));
   if (k.zeiten) {
     const zeit = el('div', null, 'zeit');
@@ -469,7 +555,7 @@ function zeige(e) {
   $('why').textContent = e.grund;
   $('cards').replaceChildren(...e.karten.map(karteZeigen));
   $('stand').textContent = `Stand ${e.stand}, aktualisiert sich automatisch`;
-  $('result').hidden = $('stand').hidden = false;
+  stelle();
   ticken();
 }
 
@@ -488,16 +574,16 @@ function ticken() {
 }
 
 async function auffrischen() {
-  if (laedt || !ergebnis || runden >= HOECHSTENS) return;
-  laedt = true; letzterVersuch = Date.now(); runden++;
-  const vorher = ergebnis;
+  if (aktiv || !ergebnis || runden >= HOECHSTENS) return;
+  const nr = ++laufNr;
+  aktiv = true; letzterVersuch = Date.now(); runden++;
   try {
-    const neu = await vergleiche(await standort(), letztesZiel);
-    if (ergebnis === vorher) zeige(neu);
+    const neu = await vergleiche(await standort(), ziel, $('rad').checked);
+    if (nr === laufNr) zeige(neu);
   } catch {
-    if (ergebnis === vorher) $('stand').textContent = `Stand ${vorher.stand}, Aktualisieren hat nicht geklappt`;
+    if (nr === laufNr) $('stand').textContent = `Stand ${ergebnis.stand}, Aktualisieren hat nicht geklappt`;
   } finally {
-    laedt = false;
+    if (nr === laufNr) aktiv = false;
   }
 }
 setInterval(ticken, 1000);
@@ -508,40 +594,72 @@ document.addEventListener('visibilitychange', () => {
   ticken();
 });
 
-// ---- Knopf ----
+// ---- Softbox ----
+function schritt(text) {
+  $('schritt').textContent = text;
+  if (!$('laden').open) $('laden').showModal();
+}
+function ladenEnde() {
+  aktiv = laedt = false;
+  $('laden').close();
+}
+function abbrechen() {
+  if (!laedt) return;
+  laufNr++; // was noch unterwegs ist, wird verworfen
+  ladenEnde();
+  if (!einrichten && ergebnis) feldAuf(ziel);
+  stelle();
+}
+$('abbrechen').onclick = abbrechen;
+$('laden').oncancel = e => { e.preventDefault(); abbrechen(); };
+
+// ---- Berechnen ----
 async function absenden() {
   if (laedt) return;
-  listeZu(); $('adresse').blur(); leeren();
-  const knopf = $('go'), status = $('status');
-  laedt = knopf.disabled = $('aendern').disabled = true;
+  const nr = ++laufNr; // ein laufendes Auffrischen ist damit überholt
+  const eingabe = $('adresse').value, wahl = gewaehlt;
+  aktiv = laedt = true;
+  listeZu(); $('adresse').blur(); clearTimeout(zuTimer);
+  $('status').textContent = '';
   try {
+    let neuesZiel = ziel;
+    if (einrichten || (eingabe.trim() && eingabe.trim() !== ziel.name)) {
+      schritt('Adresse wird gesucht …');
+      neuesZiel = await bestimmeZiel(eingabe, wahl);
+      if (nr !== laufNr) return;
+    }
     if (einrichten) {
-      status.textContent = 'Adresse wird gesucht …';
-      const neu = await bestimmeZiel($('adresse').value, gewaehlt);
-      speichereZiel(neu);
-      gespeichert = neu;
+      if (!merke('ziel', neuesZiel)) throw new Error('Dein Browser erlaubt das Speichern nicht. Im privaten Modus merkt sich die App kein Ziel.');
+      gespeichert = neuesZiel;
       modus(false); // und gleich losrechnen
     }
-    status.textContent = 'Standort wird bestimmt …';
-    const eingabe = $('adresse').value;
-    const [position, ziel] = await Promise.all([standort(), eingabe.trim() ? bestimmeZiel(eingabe, gewaehlt) : gespeichert]);
-    status.textContent = 'Verbindung und Fußweg werden verglichen …';
-    const neu = await vergleiche(position, ziel);
-    letztesZiel = ziel; letzterVersuch = Date.now(); runden = 0;
+    schritt('Standort wird bestimmt …');
+    const position = await standort();
+    if (nr !== laufNr) return;
+    schritt('Verbindungen werden verglichen …');
+    const neu = await vergleiche(position, neuesZiel, $('rad').checked);
+    if (nr !== laufNr) return;
+    ziel = neuesZiel; letzterVersuch = Date.now(); runden = 0;
+    feldAuf(ziel);
+    if (ziel.name !== gespeichert.name) { letzte = merkeZiel(letzte, ziel); merke('letzte', letzte); }
     zeige(neu);
-    if (ziel.name !== gespeichert.name) setzeLetzte(merkeZiel(letzte, ziel));
+    ladenEnde();
     scrollTo({ top: 0 });
-    status.textContent = '';
-    knopf.textContent = 'Neu berechnen';
   } catch (e) {
-    status.textContent = e.message;
-  } finally {
-    laedt = knopf.disabled = $('aendern').disabled = false;
+    if (nr !== laufNr) return;
+    ladenEnde();
+    $('status').textContent = e.message;
+    stelle();
   }
 }
 $('form').onsubmit = ev => { ev.preventDefault(); absenden(); };
+$('neu').onclick = () => { feldAuf(ziel); absenden(); };
+$('rad').onchange = () => {
+  merke('rad', $('rad').checked);
+  if (!geaendert()) absenden();
+};
+$('aendern').onclick = () => { modus(!einrichten); if (einrichten) $('adresse').focus(); else absenden(); };
 
-$('aendern').onclick = () => { modus(!einrichten); if (einrichten) $('adresse').focus(); };
 modus(einrichten);
 if (gespeichert) absenden(); // Sofortstart
 </script>
