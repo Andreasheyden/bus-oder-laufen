@@ -7,7 +7,7 @@ const RAD_ZUSCHLAG_S = 120; // auf- und abschließen
 const SCHON_DA_M = 100;
 const VERKEHRSMITTEL = 'BUS,TRAM,SUBWAY,SUBURBAN,REGIONAL_RAIL,REGIONAL_FAST_RAIL'; // ohne Fernzüge
 const API = 'https://api.transitous.org/api';
-const KENNUNG = 'bus-oder-laufen/1.0.0'; // Transitous verlangt Name und Version der App
+const KENNUNG = 'bus-oder-laufen/1.0.0 (+https://andreasheyden.github.io/bus-oder-laufen/impressum.html)'; // Transitous verlangt Name, Version und Kontakt
 
 const ms = t => new Date(t).getTime();
 export const uhr = t =>

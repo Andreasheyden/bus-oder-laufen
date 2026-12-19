@@ -44,7 +44,7 @@ export default function Auswahl({ ansicht, setAnsicht, stadt, oben, eigene, begi
         {art === 'schulen' && <Schulen stadt={stadt} oben={oben} gewaehlt={eigene} waehlen={aktionen.waehleSchule} einstellen={s => setAnsicht({ art: 'schule', eintrag: s })} />}
         {art === 'beginn' && (
           <ScrollView>
-            <Absatz titel="Wann beginnt die Schule?" text="Montags bis freitags siehst du dann, wie viel Zeit dir bis dahin bleibt." />
+            <Absatz titel="Wann beginnt die Schule?" text="An Schultagen siehst du dann, wie viel Zeit dir bis dahin bleibt." />
             {beginn && <Aktion text="Schulbeginn löschen" tun={() => aktionen.waehleBeginn(null)} />}
             {BEGINNZEITEN.map(z => <Zeile key={z} name={`${z} Uhr`} gewaehlt={z === beginn} waehlen={() => aktionen.waehleBeginn(z)} />)}
           </ScrollView>
