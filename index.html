@@ -34,6 +34,10 @@
   input { width:100%; min-height:50px; padding:10px 14px; border:1px solid #7d878c; border-radius:0; background:#fff; color:#222; font:16px Helvetica,Arial,sans-serif; -webkit-appearance:none; appearance:none; }
   input::placeholder { color:#666; opacity:1; }
   input:focus-visible { outline:3px solid var(--gold); outline-offset:0; }
+  .zielzeile { display:flex; gap:10px; }
+  .zielzeile input { flex:1; min-width:0; }
+  #apg { flex:none; width:68px; min-height:50px; padding:5px; border:1px solid #7d878c; background:#fff; }
+  #apg img { display:block; width:100%; height:38px; object-fit:contain; }
   #liste { background:#fff; border:1px solid #7d878c; border-top:0; }
   #liste p { display:flex; justify-content:space-between; align-items:center; min-height:36px; margin:0; padding:0 14px; background:#f4f6f7; border-top:1px solid var(--linie); font-size:13px; }
   #liste button { display:block; min-height:46px; padding:10px 14px; border:0; border-top:1px solid var(--linie); background:#fff; color:#222;
@@ -102,7 +106,10 @@
   <form id="form">
     <div>
       <label for="adresse" id="label"></label>
-      <input id="adresse" type="search" placeholder="Straße, Hausnummer, Ort" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+      <div class="zielzeile">
+        <input id="adresse" type="search" placeholder="Straße, Hausnummer, Ort" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+        <button type="button" id="apg" aria-label="Zum APG, Biggestraße 2" title="Zum APG, Biggestraße 2"><img src="apg.png" alt=""></button>
+      </div>
       <div id="liste" hidden></div>
       <p id="hinweis">Die Adresse wird nur auf diesem Gerät gespeichert. Zum Berechnen geht sie an den Fahrplandienst Transitous.</p>
     </div>
@@ -427,6 +434,8 @@ function lade(schluessel) {
 function merke(schluessel, wert) {
   try { localStorage.setItem(schluessel, JSON.stringify(wert)); return true; } catch { return false; } // dann nur bis zum Schließen
 }
+// Festes Schnellziel neben dem Adressfeld
+const APG = { name: 'Biggestraße 2, 50931 Köln', pos: '50.9329221,6.9151414' };
 const gueltig = z => Boolean(z?.name && z?.pos);
 
 let gespeichert = lade('ziel');
@@ -457,7 +466,7 @@ const geaendert = () => !einrichten && $('adresse').value.trim() !== ziel.name;
 function stelle() {
   $('label').textContent = einrichten ? 'Deine Zieladresse' : 'Ziel';
   $('hinweis').hidden = !einrichten;
-  $('radzeile').hidden = $('neu').hidden = einrichten;
+  $('radzeile').hidden = $('neu').hidden = $('apg').hidden = einrichten;
   $('go').textContent = einrichten ? 'Ziel speichern' : 'Verbindung prüfen';
   $('go').hidden = !einrichten && !geaendert() && Boolean(ergebnis);
   $('aendern').textContent = einrichten ? 'Abbrechen' : 'Gespeichertes Ziel ändern';
@@ -673,7 +682,7 @@ async function absenden() {
     if (nr !== laufNr) return;
     ziel = neuesZiel; letzterVersuch = Date.now(); runden = 0;
     feldAuf(ziel);
-    if (ziel.name !== gespeichert.name) { letzte = merkeZiel(letzte, ziel); merke('letzte', letzte); }
+    if (ziel.name !== gespeichert.name && ziel.name !== APG.name) { letzte = merkeZiel(letzte, ziel); merke('letzte', letzte); }
     zeige(neu);
     ladenEnde();
     scrollTo({ top: 0 });
@@ -686,6 +695,7 @@ async function absenden() {
 }
 $('form').onsubmit = ev => { ev.preventDefault(); absenden(); };
 $('neu').onclick = () => { feldAuf(ziel); absenden(); };
+$('apg').onclick = () => { if (laedt) return; feldAuf(APG); absenden(); };
 $('rad').onchange = () => {
   merke('rad', $('rad').checked);
   if (!geaendert()) absenden();
