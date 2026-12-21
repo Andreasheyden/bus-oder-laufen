@@ -1,0 +1,49 @@
+# Einstellungen für den Webspace bei STRATO
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+
+# Immer dieselbe Adresse mit www: Der Browser merkt sich Zuhause und Schule je Adresse.
+RewriteCond %{HTTP_HOST} ^busoderlaufen\.de$ [NC]
+RewriteRule ^(.*)$ https://www.busoderlaufen.de/$1 [R=301,L]
+
+# Die gespeicherten Tagessummen zeigt nur zahlen.php.
+RewriteRule ^zahlen-daten(/|$) - [F]
+RewriteRule ^zahlen$ zahlen.php [L]
+
+# Website und iPhone-App verlinken den Quellcode über diese Adresse. Zieht er um, genügt eine Änderung hier.
+RewriteRule ^quellcode$ https://github.com/andreasheyden/bus-oder-laufen [R=302,L]
+
+RewriteRule ^favicon\.ico$ icon.png [L]
+
+# Kurze Adressen ohne ".html", zum Beispiel /impressum
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME}.html -f
+RewriteRule ^([a-z]+)$ $1.html [L]
+</IfModule>
+
+# Die Schulliste gepackt übertragen, das spart fast drei Viertel. HTML packt STRATO selbst.
+<IfModule mod_filter.c>
+<IfModule mod_deflate.c>
+AddOutputFilterByType DEFLATE application/json
+</IfModule>
+</IfModule>
+
+<IfModule mod_headers.c>
+# Nach zehn Minuten fragt der Browser nach einer neuen Fassung. Bilder ändern sich selten, die Zahlen ständig.
+Header set Cache-Control "max-age=600"
+<FilesMatch "\.png$">
+Header set Cache-Control "max-age=2592000"
+</FilesMatch>
+<FilesMatch "\.php$">
+Header set Cache-Control "no-store"
+</FilesMatch>
+
+# Nur verschlüsselt, nicht in fremde Seiten eingebettet, Standort nur für diese Seite
+Header always set Strict-Transport-Security "max-age=2592000"
+Header always set X-Content-Type-Options "nosniff"
+Header always set Content-Security-Policy "frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
+Header always set Permissions-Policy "geolocation=(self)"
+# Transitous erkennt an der Herkunft, welche App fragt. Deshalb nicht auf "no-referrer" stellen.
+Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

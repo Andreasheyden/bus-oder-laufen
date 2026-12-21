@@ -2,20 +2,21 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<script>if (location.hostname === 'andreasheyden.github.io') location.replace('https://www.busoderlaufen.de/' + location.pathname.split('/').pop() + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bus/Laufen">
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#ffffff">
 <title>Bus oder laufen?</title>
-<meta name="description" content="Bus, Bahn, Rad oder zu Fuß: Womit bist du am schnellsten da?">
+<meta name="description" content="Bus, Bahn, Rad oder zu Fuß: Womit bist du am schnellsten in der Schule? Mit Live-Daten für Köln, Berlin, Frankfurt und Stuttgart, kostenlos und ohne Werbung.">
+<link rel="canonical" href="https://www.busoderlaufen.de/">
 <meta property="og:title" content="Bus oder laufen?">
-<meta property="og:description" content="Bus, Bahn, Rad oder zu Fuß: Womit bist du am schnellsten da?">
+<meta property="og:description" content="Bus, Bahn, Rad oder zu Fuß: Womit bist du am schnellsten in der Schule?">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://andreasheyden.github.io/bus-oder-laufen/">
-<meta property="og:image" content="https://andreasheyden.github.io/bus-oder-laufen/icon.png">
+<meta property="og:url" content="https://www.busoderlaufen.de/">
+<meta property="og:image" content="https://www.busoderlaufen.de/icon.png">
 <style>
   :root { --navy:#000040; --gold:#c49922; --goldhell:#f3ebd3; --grau:#e6ebed; --text:#505050; --linie:#d3dadd;
           --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; color-scheme:light; }
@@ -25,13 +26,13 @@
   body { margin:0; min-height:100dvh; background:var(--grau); color:var(--text); font:16px/1.5 Helvetica,Arial,sans-serif; display:flex; flex-direction:column; }
   header { background:#fff; color:var(--navy); box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(6px + env(safe-area-inset-top)) 20px 6px; }
   header div { display:flex; align-items:center; justify-content:space-between; min-height:44px; max-width:460px; margin:auto; }
-  header p { margin:0; font:500 24px/1.2 var(--schmal); white-space:nowrap; }
-  header a { padding:10px 0; color:inherit; text-decoration:none; }
+  header p { flex:none; max-width:calc(100% - 56px); margin:0; font:500 24px/1.2 var(--schmal); } /* bei sehr großer Schrift rückt die Stadt in die zweite Zeile */
+  header a { padding:10px 0; color:inherit; text-decoration:none; white-space:nowrap; }
   header #stadt { display:inline-flex; gap:0; min-width:0; margin:0; padding:0 4px; font:500 17px var(--schmal); text-decoration:underline; text-underline-offset:4px; }
   header button { flex:0 1 auto; display:flex; align-items:center; justify-content:flex-end; gap:8px; width:auto; min-width:44px; min-height:44px; margin:0 -2px 0 14px; padding:0;
                   border:0; background:none; color:var(--navy); font:28px/1 Helvetica,Arial,sans-serif; text-transform:none; letter-spacing:0; }
   #ort { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere; hyphens:auto; color:var(--text); font-size:12px; line-height:1.25; text-align:right; }
-  main { flex:1; width:100%; max-width:500px; margin:0 auto; padding:20px; display:grid; align-content:start; gap:18px; }
+  main { flex:1; width:100%; max-width:500px; margin:0 auto; padding:20px; display:grid; grid-template-columns:minmax(0,1fr); align-content:start; gap:18px; }
   button { width:100%; min-height:72px; border:0; border-bottom:5px solid var(--gold); border-radius:0; background:var(--navy); color:#fff;
            font:500 22px var(--schmal); text-transform:uppercase; letter-spacing:.04em; cursor:pointer; }
   button:disabled { opacity:.7; cursor:progress; }
@@ -81,8 +82,12 @@
   .neben, .fenster .neben { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:46px; padding:8px 14px; border:1px solid #7d878c; background:#fff; color:var(--navy);
                             font:700 15px/1.3 Helvetica,Arial,sans-serif; text-transform:none; letter-spacing:0; text-decoration:none; overflow-wrap:anywhere; hyphens:auto; }
   #hier { margin-top:10px; }
-  .bescheid { display:flex; gap:10px; margin-top:12px; }
-  .bescheid a { flex:1; } .bescheid button { width:auto; }
+  /* Nur der Titel entscheidet, ob der Knopf daneben passt. Sonst rückt er darunter und wird breit. */
+  #empfehlung { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+  #rat { flex:999 1 auto; }
+  #nach, #why { width:0; min-width:100%; }
+  #bescheid { flex:1 0 86px; flex-wrap:wrap; gap:2px 8px; width:auto; padding:8px; font-size:13px; text-align:center; overflow-wrap:normal; hyphens:manual; }
+  #bescheid .symbol { font-size:20px; line-height:1.1; }
   .akopf { display:flex; align-items:center; gap:4px; padding:6px 4px 6px 14px; color:var(--navy); font-family:var(--schmal); }
   .akopf h2 { flex:1; }
   .fenster .akopf button { width:44px; font-size:28px; line-height:1; }
@@ -135,8 +140,8 @@
   #cards { display:grid; gap:10px; }
   h1 { margin:0; color:var(--navy); font:500 36px/1.2 var(--schmal); }
   #why { margin:0; }
-  #vergleich { display:flex; gap:8px; margin-top:12px; }
-  #vergleich > div { flex:1; min-width:0; display:flex; flex-direction:column; padding:8px 10px; border:1px solid var(--linie); background:#fff; font-size:15px; line-height:1.35; }
+  #vergleich { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; } /* bricht erst bei sehr großer Schrift um */
+  #vergleich > div { flex:1; min-width:min-content; display:flex; flex-direction:column; padding:8px 10px; border:1px solid var(--linie); background:#fff; font-size:15px; line-height:1.35; }
   #vergleich > .best { border-color:var(--gold); background:var(--goldhell); }
   .wetter { font-size:15px; line-height:1.4; margin-top:4px; }
   .wetter.nass, .wetter.bald { display:flex; align-items:center; gap:10px; margin-top:10px; padding:8px 12px; font-weight:700; }
@@ -149,8 +154,8 @@
   .card summary { list-style:none; cursor:pointer; }
   .card summary::-webkit-details-marker { display:none; }
   .card summary:focus-visible { outline:3px solid var(--gold); outline-offset:-3px; }
-  .card summary::after { content:"▾"; flex:none; width:24px; color:var(--navy); font-size:22px; line-height:1; text-align:center; }
-  .card[open] summary::after { content:"▴"; }
+  .card summary::after { content:"▾"; content:"▾" / ""; flex:none; width:24px; color:var(--navy); font-size:22px; line-height:1; text-align:center; }
+  .card[open] summary::after { content:"▴"; content:"▴" / ""; } /* leerer Text dahinter: Vorlesehilfen lassen den Pfeil weg */
   .card h2 { color:var(--navy); font:500 21px/1.45 var(--schmal); }
   .kern { flex:1; min-width:0; }
   .mehr { margin:0 16px; padding:12px 0; border-top:1px solid var(--linie); }
@@ -174,47 +179,50 @@
   footer { padding:14px 20px calc(14px + env(safe-area-inset-bottom)); background:#fff; text-align:center; font-size:12px; }
   footer a { color:var(--navy); }
   footer div { margin-top:4px; }
-  footer p { margin:4px 0 0; font-size:14px; }
-  footer p a { display:inline-block; padding:8px 6px; }
+  footer nav, footer nav span { display:flex; flex-wrap:wrap; justify-content:center; column-gap:14px; }
+  footer nav { margin-top:4px; font-size:14px; }
+  footer nav a { padding:8px 4px; }
 </style>
 </head>
 <body>
 <header><div>
-  <p><a id="marke" href="./" title="Zur Startseite">Bus oder laufen?</a> <button type="button" id="stadt"></button></p>
+  <p><a id="marke" href="./" title="Zur Startseite">Bus oder laufen?</a> <button type="button" id="stadt">Köln ▾</button></p>
   <button id="neu" type="button" aria-label="Standort aktualisieren" title="Standort aktualisieren" hidden><small id="ort"></small>↻</button>
 </div></header>
 <main>
   <form id="form">
     <div id="feld">
-      <div id="feldkopf"><label for="adresse" id="label"></label><button type="button" class="link" id="feldzu">Abbrechen</button></div>
+      <div id="feldkopf"><label for="adresse" id="label">Deine Adresse zu Hause in Köln</label><button type="button" class="link" id="feldzu" hidden>Abbrechen</button></div>
       <input id="adresse" type="search" placeholder="Straße, Hausnummer, Ort" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
       <div id="liste" class="liste" hidden></div>
       <button type="button" id="hier" class="neben">📍 Ich bin gerade zu Hause</button>
       <p id="hinweis">Die Adresse wird nur auf diesem Gerät gespeichert. Zum Berechnen geht sie an den Fahrplandienst Transitous.</p>
     </div>
-    <button id="go" type="submit">Verbindung prüfen</button>
+    <button id="go" type="submit">Adresse speichern</button>
   </form>
-  <div id="stoerung" role="status" hidden><span></span><a target="_blank" rel="noopener noreferrer">Route in Google Maps öffnen</a></div>
+  <div id="stoerung" role="status" hidden><span></span><a href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer">Route in Google Maps öffnen</a></div>
   <p id="status" role="status"></p>
   <section id="result" hidden>
-    <div aria-live="polite"><p id="nach"></p><h1 id="head"></h1></div>
-    <p id="why"></p>
+    <div id="empfehlung">
+      <div id="rat"><div aria-live="polite"><p id="nach"></p><h1 id="head"></h1></div><p id="why"></p></div>
+      <a id="bescheid" class="neben" href="https://wa.me/" target="_blank" rel="noopener noreferrer" title="Öffnet WhatsApp mit einem fertigen Text"><span class="symbol" aria-hidden="true">💬</span><span>Per WhatsApp Bescheid geben</span></a>
+    </div>
     <p id="puffer" role="status" hidden></p>
     <div id="antwort"></div>
   </section>
   <div id="wohin">
-    <div id="ziele"><button type="button" id="zuhause"></button><button type="button" id="schule"></button></div>
+    <div id="ziele"><button type="button" id="zuhause" hidden></button><button type="button" id="schule"><b class="symbol" aria-hidden="true">🏫</b>Schule auswählen</button></div>
     <div id="ziellinks">
-      <button type="button" class="link" id="zaendern">Adresse ändern</button>
-      <button type="button" class="link" id="saendern" aria-haspopup="dialog">Schule ändern</button>
-      <button type="button" class="link" id="anderes">Anderes Ziel</button>
+      <button type="button" class="link" id="zaendern" hidden>Adresse ändern</button>
+      <button type="button" class="link" id="saendern" aria-haspopup="dialog" hidden>Schule ändern</button>
+      <button type="button" class="link" id="anderes" hidden>Anderes Ziel</button>
     </div>
   </div>
   <div id="cards"></div>
   <p id="stand" hidden></p>
   <label id="radzeile" hidden><span>🚲 Fahrrad dabei<small id="radtext">Vergleicht auch den Weg mit dem Rad</small></span><input id="rad" type="checkbox" role="switch" aria-label="Fahrrad dabei" aria-describedby="radtext"></label>
   <label id="beginnzeile" hidden><span>⏰ Schulbeginn<small id="freitext" hidden>Heute ist schulfrei</small></span><select id="beginn"></select></label>
-  <button id="aendern" type="button">Abbrechen</button>
+  <button id="aendern" type="button" hidden>Abbrechen</button>
 </main>
 <dialog id="laden" aria-label="Berechnung läuft">
   <div class="dreh"></div>
@@ -248,7 +256,7 @@
 </dialog>
 <footer>Daten: <a href="https://transitous.org/sources/">Transitous</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://open-meteo.com/">Open-Meteo</a>
   <div>Nicht kommerziell, kostenlos und ohne Werbung</div>
-  <p><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <a href="ueber.html">Über die App</a></p></footer>
+  <nav aria-label="Weitere Seiten"><span><a href="hilfe.html">Hilfe</a><a href="mailto:andreasheyden%2B2@gmail.com?subject=Feedback%20zu%20Bus%20oder%20laufen%3F%20(Web-App)">Feedback</a><a href="ueber.html">Über die App</a></span><span><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></span></nav></footer>
 
 <script type="module">
 // Fahrplan, Fußweg und Empfehlung. Bewusst ohne React, damit es einzeln testbar ist.
@@ -265,6 +273,8 @@ const ms = t => new Date(t).getTime();
 const uhr = t =>
   new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
 const min = s => `${Math.max(0, Math.round(s / 60))} min`;
+// Dauer zwischen zwei Zeitpunkten nach den angezeigten Uhrzeiten, also ohne Sekunden. So passen Satz, Uhrzeiten und Minuten immer zusammen.
+const spanne = (von, bis) => min((Math.floor(bis / 60000) - Math.floor(von / 60000)) * 60);
 const km = m => `${(m / 1000).toFixed(1).replace('.', ',').replace(',0', '')} km`;
 
 // Haltestellennamen ohne Stadt. Köln nennt zusätzlich den Stadtteil: „Köln Lindenthal Kitschburger Str.“
@@ -304,7 +314,16 @@ const UMKREIS_M = 60000; // weiter weg ergibt ein Vergleich mit dem Fußweg kein
 const ausfall = (art, text) => Object.assign(new Error(text), { art });
 const unlesbar = () => ausfall('daten', 'Die Fahrplanauskunft liefert gerade fehlerhafte Daten.');
 
+// Wie viele Wege seit dem letzten Nachsehen abgefragt wurden. Transitous bittet ab 720 am Tag um Absprache (transitous.org/api).
+let routen = 0;
+function neueRouten() {
+  const anzahl = routen;
+  routen = 0;
+  return anzahl;
+}
+
 async function api(pfad, parameter) {
+  if (pfad === 'v5/plan') routen += 1;
   const query = Object.entries(parameter)
     .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
     .join('&');
@@ -381,6 +400,13 @@ function nachricht({ karten }, ziel, zuhause) {
   return `Ich mache mich auf den Weg${wohin}. ${womit}, Ankunft etwa ${karte.eta}.`;
 }
 const whatsapp = text => `https://wa.me/?text=${encodeURIComponent(text)}`; // ohne Nummer fragt WhatsApp, an wen
+
+// Anfangs angeheftete Schulen je Stadt. Wer seine Liste schon geändert hatte, bekommt die Liebfrauenschule einmal dazu (stand 2).
+const LFS = 'Erzbischöfliche Liebfrauenschule Köln';
+function angeheftete(gespeichert) {
+  const { koeln = ['Apostel-Gymnasium', LFS], stand, ...andere } = gespeichert ?? {};
+  return { ...andere, koeln: stand === 2 || koeln.includes(LFS) ? koeln : [...koeln, LFS], stand: 2 };
+}
 
 // Früher gab es nur ein gespeichertes Ziel, auch für Schulen, und in Köln einen festen Knopf fürs APG.
 // schule: null heißt nie gewählt, false heißt bewusst keine. Wer das APG schon kennt, behält es.
@@ -471,7 +497,7 @@ async function wetter(latitude, longitude) {
 }
 
 // Wetter für einen Weg: Gewarnt wird vor Regen bis zur Ankunft, nicht danach. Ohne Ankunft zählt die nächste Stunde.
-function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000) {
+function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000, mitRad = false) {
   if (!lage) return null;
   const { grad, code, nass } = lage;
   const kommt = lage.regen.find(r => r.bis > jetzt);
@@ -479,8 +505,9 @@ function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000) {
   const danach = !nass && !bald && kommt?.von < ankunft + 3600000;
   const schnee = nass ? (code >= 71 && code <= 77) || code === 85 || code === 86 : kommt?.schnee;
   const wann = bald && (kommt.von > jetzt ? `Ab etwa ${uhr(kommt.von)} Uhr` : 'Gleich');
-  const hinweis = nass ? ' Denk an Schirm oder Jacke.'
-    : bald ? ` ${wann} kann es ${schnee ? 'schneien' : 'regnen'}. Denk an Schirm oder Jacke.`
+  const schutz = mitRad ? 'Denk an eine Regenjacke.' : 'Denk an Schirm oder Jacke.';
+  const hinweis = nass ? ` ${schutz}`
+    : bald ? ` ${wann} kann es ${schnee ? 'schneien' : 'regnen'}. ${schutz}`
       : danach ? ` Du bist vor dem ${schnee ? 'Schnee' : 'Regen'} da.` : '';
   return {
     text: `Wetter: ${grad} °C, ${WETTER.find(([bis]) => code <= bis)?.[1] ?? 'wechselhaft'}.${hinweis}`,
@@ -489,18 +516,19 @@ function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000) {
   };
 }
 
+const punkt = pos => pos.split(',').map(Number); // '50.94,6.96'
 // Luftlinie in Metern, auf kurze Strecken genau genug
 function abstand(lat1, lon1, lat2, lon2) {
   const grad = Math.PI / 180;
   return 6371000 * grad * Math.hypot(lat2 - lat1, (lon2 - lon1) * Math.cos(lat1 * grad));
 }
 
-// Wohin beim Öffnen? Von zu Hause zur Schule, sonst nach Hause.
+// Wohin beim Öffnen? An Schultagen von zu Hause zur Schule, sonst nach Hause.
 const ZU_HAUSE_M = 300;
-function vorschlag({ latitude, longitude }, zuhause, schule) {
+function vorschlag({ latitude, longitude }, zuhause, schule, land) {
   if (!zuhause || !schule) return zuhause ?? schule;
-  const [h, s] = [zuhause, schule].map(z => abstand(latitude, longitude, ...z.pos.split(',').map(Number)));
-  return h <= ZU_HAUSE_M && h <= s ? schule : zuhause;
+  const [h, s] = [zuhause, schule].map(z => abstand(latitude, longitude, ...punkt(z.pos)));
+  return h <= ZU_HAUSE_M && h <= s && !schulfrei(land) ? schule : zuhause;
 }
 
 // Ferien und unterrichtsfreie Einzeltage aus den Ferienordnungen der Länder, erster und letzter Tag (Stand 19.12.2026).
@@ -585,13 +613,21 @@ async function ortsname(latitude, longitude, accuracy) {
   }
 }
 
+// Fuß- und Radweg bleiben gleich, solange man am selben Ort ist. Beim Auffrischen fragt die App dann nur den Fahrplan neu ab.
+const GLEICHER_ORT_M = 50;
+const wege = {}; // je modus der zuletzt geholte
 // modus: WALK oder BIKE
 async function direktweg(von, nach, modus) {
+  const alt = wege[modus];
+  if (alt?.nach === nach && abstand(...punkt(alt.von), ...punkt(von)) < GLEICHER_ORT_M) return alt.weg;
   const plan = await api('v5/plan', {
     fromPlace: von, toPlace: nach, directModes: modus, transitModes: '', maxDirectTime: 21600,
   });
-  const weg = plan.direct?.[0];
-  return weg ? { s: weg.duration, m: weg.legs.reduce((a, l) => a + (l.distance || 0), 0) } : null;
+  const treffer = plan.direct?.[0];
+  if (!treffer) return null;
+  const weg = { s: treffer.duration, m: treffer.legs.reduce((a, l) => a + (l.distance || 0), 0) };
+  wege[modus] = { von, nach, weg };
+  return weg;
 }
 
 const fahrplan = (von, jetzt, ziel) => api('v5/plan', {
@@ -657,7 +693,7 @@ function verpasst({ fahrten: [erste], naechste }) {
 function fahrtZeilen({ hin, ab, warten, eta, fahrten }) {
   const zeilen = [
     [`Zur Haltestelle ${haltestelle(fahrten[0].from.name)}`, min(hin)],
-    [`Warten, Abfahrt ${uhr(ab)}`, min(warten)],
+    [`Warten, Abfahrt ${uhr(ab)}`, spanne(ab - warten * 1000, ab)],
   ];
   fahrten.forEach((f, i) => {
     if (i) zeilen.push([`Umsteigen, Abfahrt ${uhr(f.startTime)}`, min(sekunden(fahrten[i - 1].endTime, f.startTime))]);
@@ -672,6 +708,7 @@ function puenktlichkeit(fahrt) {
   const diff = Math.round((ms(fahrt.startTime) - ms(fahrt.scheduledStartTime)) / 60000);
   if (!fahrt.realTime || !Number.isFinite(diff)) return { art: 'offen', text: 'Keine Live-Daten, Zeiten laut Fahrplan' };
   if (!diff) return { art: 'gut', text: 'Pünktlich (live)' };
+  if (Math.abs(diff) > 90) return { art: 'gut', text: 'Abfahrt live gemeldet' }; // So viel ist fast immer eine falsch zugeordnete Planzeit.
   const zeiten = `${uhr(fahrt.startTime)} statt ${uhr(fahrt.scheduledStartTime)}`;
   return diff > 0
     ? { art: 'spaet', text: `${diff} min Verspätung: ${zeiten}` }
@@ -690,8 +727,8 @@ function begruende(art, etas, ohneFussweg) {
   const andere = Object.keys(etas).filter(a => a !== art).sort((a, b) => etas[a] - etas[b]);
   if (ohneFussweg) return 'Der Fußweg ließ sich gerade nicht berechnen und fehlt im Vergleich.';
   if (!andere.length) return etas.fahrt ? 'Einen Fußweg habe ich nicht gefunden.' : 'Gerade passt weder Bus noch Bahn.';
-  const vorsprung = (etas[andere[0]] - etas[art]) / 1000;
-  if (vorsprung > GLEICHSTAND_S) return `Du bist ${min(vorsprung)} früher da als ${WEGE[andere[0]]}.`;
+  const zweiter = etas[andere[0]];
+  if (zweiter - etas[art] > GLEICHSTAND_S * 1000) return `Du bist ${spanne(etas[art], zweiter)} früher da als ${WEGE[andere[0]]}.`;
   const satz = `${art === 'fuss' ? 'Zu Fuß' : 'Mit dem Rad'} bist du etwa so schnell wie ${WEGE[andere[0]]}`;
   return andere[0] === 'fahrt' ? `${satz} und musst auf nichts warten.` : `${satz}.`;
 }
@@ -728,7 +765,7 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt
     sortierung: welche === art ? 0 : etas[welche] ?? Number.MAX_VALUE,
     eta: etas[welche] ? uhr(etas[welche]) : '–',
     ankunft: etas[welche] ?? null,
-    info: etas[welche] ? `Ankunft in ${min((etas[welche] - jetzt) / 1000)}`
+    info: etas[welche] ? `Ankunft in ${spanne(jetzt, etas[welche])}`
       : welche === 'fahrt' ? 'In nächster Zeit keine passende Verbindung'
         : (welche === 'fuss' ? fussFehler : radFehler) ? 'Ließ sich gerade nicht berechnen' : 'Keinen Weg gefunden',
     zeilen: [],
@@ -746,7 +783,7 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt
   let grund = begruende(art, etas, fussFehler);
   if (da) {
     titel = 'Du bist schon da';
-    grund = 'Dein Ziel ist weniger als 100 m entfernt.';
+    grund = 'Dein Ziel ist weniger als 100 m entfernt. Wähle unten ein anderes.';
   } else {
     const linien = fahrt?.fahrten.map(linie);
     const nurBus = fahrt?.fahrten.every(f => f.mode === 'BUS');
@@ -774,9 +811,9 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt
     }));
     if (mitRad) {
       karten.push(karte('rad', '🚲', 'Fahrrad', {
-        wetter: wetterUnterwegs(lage, jetzt, etas.rad),
+        wetter: wetterUnterwegs(lage, jetzt, etas.rad, true),
         ...(rad && {
-          zeilen: [[`Direkt zum Ziel, ${km(rad.m)}`, min(rad.s)], ['Auf- und abschließen', min(RAD_ZUSCHLAG_S)]],
+          zeilen: [[`Direkt zum Ziel, ${km(rad.m)}`, spanne(jetzt, jetzt + rad.s * 1000)], ['Auf- und abschließen', min(RAD_ZUSCHLAG_S)]],
           maps: { text: 'Fahrradroute in Google Maps', url: route(ziel.pos, 'bicycling') },
         }),
       }));
@@ -785,7 +822,7 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt
   if (accuracy > 200) grund += ` Achtung: Dein Standort ist nur auf etwa ${Math.round(accuracy)} m genau.`;
 
   const stoerung = da ? null : fehler ? fehler.art : fahrt?.ohneLive ? 'echtzeit' : null;
-  return { ziel: ziel.name, ort, da, stoerung, stand: uhr(jetzt), titel, grund, ankunft: da || fehler ? null : etas[art], karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
+  return { ziel: ziel.name, ort, da, stoerung, wetterFehlt: !lage, stand: uhr(jetzt), titel, grund, ankunft: da || fehler ? null : etas[art], karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
 }
 
 // ---- Speicher (nur im Browser dieses Geräts) ----
@@ -802,8 +839,34 @@ function merke(schluessel, wert) {
 }
 const gueltig = z => Boolean(z?.name && z?.pos);
 
+// ---- Zähler: nur Tagessummen auf dem eigenen Webspace, ohne Kennung, Standort oder Ziel ----
+const ZAEHLER = location.hostname === 'www.busoderlaufen.de' ? '/zahlen.php' : null; // nicht beim Entwickeln und nicht in der Kopie bei GitHub
+let summen = {}, sendTimer;
+function zaehle(was, anzahl = 1) {
+  if (!ZAEHLER || !anzahl) return;
+  summen[was] = (summen[was] ?? 0) + anzahl;
+  clearTimeout(sendTimer);
+  sendTimer = setTimeout(sendeSummen, 2000); // Zusammengehöriges in einem Rutsch
+}
+function sendeSummen() {
+  clearTimeout(sendTimer);
+  if (Object.keys(summen).length) navigator.sendBeacon?.(ZAEHLER, new URLSearchParams(summen));
+  summen = {};
+}
+// Vergleicht und zählt mit, was dafür abgefragt wurde. Störungen beim Fahrplan zählt melde().
+async function rechne(position, wohin) {
+  zaehle('vergleich');
+  try {
+    const neu = await vergleiche(position, wohin, $('rad').checked, stadt);
+    if (neu.wetterFehlt) zaehle('wetter');
+    return neu;
+  } finally {
+    zaehle('route', neueRouten());
+  }
+}
+
 let stadt = stadtMit(lade('stadt'));
-let oben = { koeln: ['Apostel-Gymnasium'], ...lade('schulen') }; // angeheftete Schulen je Stadt
+let oben = angeheftete(lade('schulen')); // je Stadt
 const fuerStadt = (was, s = stadt) => (s.id === 'koeln' ? was : `${was}_${s.id}`); // Köln behält die bisherigen Namen
 // Zuhause und Schule einer Stadt. Trennt beim ersten Mal das frühere gemeinsame Ziel.
 function ladeZiele(s) {
@@ -992,9 +1055,7 @@ function antwort(e) {
   if (!e.da) {
     const v = el('div', null, e.veraltet ? 'alt' : '');
     v.id = 'vergleich';
-    for (const art of ['fuss', 'fahrt', 'rad']) {
-      const k = e.karten.find(x => x.art === art);
-      if (!k) continue;
+    for (const k of e.karten) { // schon sortiert: Empfehlung zuerst, dann nach Ankunft
       const f = el('div', null, k.empfohlen ? 'best' : ''), spaet = zurSchule(k.ankunft)?.art === 'spaet', name = el('span');
       f.setAttribute('role', 'group');
       f.setAttribute('aria-label', `${k.kurz}: ${k.eta === '–' ? k.info : `Ankunft ${k.eta}`}${k.empfohlen ? ', Empfehlung' : ''}${spaet ? ', zu spät zur Schule' : ''}`);
@@ -1005,8 +1066,6 @@ function antwort(e) {
     }
     teile.push(v);
   }
-  const text = nachricht(e, ziel, zuhause);
-  if (text) teile.push(bescheid(text));
   return teile;
 }
 
@@ -1047,27 +1106,23 @@ function karteZeigen(k) {
   return c;
 }
 
-// Verschickt wird der Text erst in der App, die sich dann öffnet. Dort wählt man auch, wer ihn bekommt.
-function bescheid(text) {
-  const reihe = el('div', null, 'bescheid'), wa = el('a', null, 'neben');
-  wa.append(symbol('💬'), 'Bescheid geben');
-  wa.href = whatsapp(text); wa.target = '_blank'; wa.rel = 'noopener noreferrer'; wa.title = 'Öffnet WhatsApp mit einem fertigen Text';
-  reihe.append(wa);
-  if (navigator.share) reihe.append(knopf('Teilen', 'neben', () => navigator.share({ text }).catch(() => {})));
-  return reihe;
-}
-
 // Merkt sich eine Störung oder ihr Ende. Ohne Ziel ist die Adresssuche gescheitert.
 function melde(art, betroffen) {
   stoerung = art && { art, ziel: betroffen };
   fehlschlaege = art && art !== 'echtzeit' ? fehlschlaege + 1 : 0;
-  if (art) { protokoll = protokolliere(protokoll, stadt, art); merke('protokoll', protokoll); }
+  if (!art) return;
+  protokoll = protokolliere(protokoll, stadt, art); merke('protokoll', protokoll);
+  if (art !== 'offline') zaehle(art === 'echtzeit' ? 'live' : 'fahrplan');
 }
 
 function zeige(e) {
   ergebnis = e;
   if ($('head').textContent !== e.titel) $('head').textContent = e.titel;
   $('why').textContent = e.grund;
+  // Verschickt wird der Text erst in WhatsApp. Dort wählt man auch, wer ihn bekommt.
+  const text = nachricht(e, ziel, zuhause);
+  $('bescheid').hidden = !text;
+  if (text) $('bescheid').href = whatsapp(text);
   $('ort').textContent = e.ort ? `📍 ${e.ort}` : '';
   $('neu').setAttribute('aria-label', `Standort aktualisieren${e.ort ? `, zuletzt ${e.ort}` : ''}`);
   $('antwort').replaceChildren(...antwort(e));
@@ -1114,8 +1169,8 @@ async function auffrischen() {
   try {
     const position = await standort();
     if (nr !== laufNr) return;
-    if (neuVorschlagen) wohin = vorschlag(position, zuhause, schule);
-    const neu = await vergleiche(position, wohin, $('rad').checked, stadt);
+    if (neuVorschlagen) wohin = vorschlag(position, zuhause, schule, stadt.land);
+    const neu = await rechne(position, wohin);
     if (nr !== laufNr) return;
     wechsle();
     melde(neu.stoerung, ziel);
@@ -1131,8 +1186,10 @@ async function auffrischen() {
   }
 }
 setInterval(ticken, 1000);
+let verlassen = Date.now();
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) return;
+  if (document.hidden) { verlassen = Date.now(); sendeSummen(); return; }
+  if (Date.now() - verlassen > PAUSE_MS) zaehle('aufruf'); // nach langer Pause ist es ein neuer Besuch
   runden = 0;
   if (Date.now() - letzterVersuch > 15000) auffrischen();
   ticken();
@@ -1185,10 +1242,10 @@ async function absenden({ automatisch = false } = {}) {
     schritt('Standort wird bestimmt …');
     const position = await standort();
     if (nr !== laufNr) return;
-    if (automatisch) neuesZiel = vorschlag(position, zuhause, schule);
+    if (automatisch) neuesZiel = vorschlag(position, zuhause, schule, stadt.land);
     schritt('Verbindungen werden verglichen …');
     gesucht = neuesZiel;
-    const neu = await vergleiche(position, neuesZiel, $('rad').checked, stadt);
+    const neu = await rechne(position, neuesZiel);
     if (nr !== laufNr) return;
     anders = false; ziel = neuesZiel; letzterVersuch = Date.now(); runden = 0;
     feldAuf(ziel);
@@ -1410,7 +1467,7 @@ $('aendern').onclick = () => geheZu(ziel); // Abbrechen
 let eSchritt = 1, eVorher, eStadt, eZuhause, eSchule, eListe = false; // eListe: Schulliste in Schritt 3 offen
 let eNr = 0; // Wer inzwischen weitergeblättert hat, bekommt späte Antworten nicht mehr
 const ETEXTE = [
-  ['Willkommen bei „Bus oder laufen?“', 'Du tippst einmal und weißt, wie du am schnellsten ans Ziel kommst.'],
+  ['Willkommen bei „Bus oder laufen?“', 'Du tippst einmal und weißt, wie du am schnellsten zur Schule und nach Hause kommst.'],
   ['Deine Stadt und dein Standort', 'In welcher Stadt bist du unterwegs?'],
   ['Zuhause und Schule', 'Dann schlägt dir die App beim Öffnen gleich das passende Ziel vor. Beides ist freiwillig und lässt sich später ändern.'],
 ];
@@ -1548,6 +1605,7 @@ function neustart() {
 addEventListener('hashchange', neustart);
 
 $('beginn').append(new Option('', ''), ...BEGINNZEITEN.map(z => new Option(`${z} Uhr`, z)));
+zaehle('aufruf');
 modus(einrichten);
 ladeSchulen().then(stelle, () => {}); // klappt es nicht, kommt der Hinweis beim Öffnen der Liste
 if (!neustart()) {

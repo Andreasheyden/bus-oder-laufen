@@ -1,0 +1,49 @@
+name: Prüfung
+
+# Fragt tagsüber jede halbe Stunde ab, was die App braucht. Fällt etwas aus, schlägt der Lauf fehl
+# und GitHub schickt eine E-Mail. Zum Testen: Actions › Prüfung › Run workflow › Probealarm.
+on:
+  schedule:
+    - cron: '7,37 6-18 * * *'
+      timezone: 'Europe/Berlin'
+  workflow_dispatch:
+    inputs:
+      probealarm:
+        description: Probealarm auslösen
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  pruefen:
+    name: Prüfen
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      neu: ${{ steps.pruefen.outputs.neu }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: pruefen
+        run: node .github/pruefen.mjs
+        env:
+          PROBEALARM: ${{ inputs.probealarm }}
+          GITHUB_TOKEN: ${{ github.token }}
+
+  # Je neuer Störung ein fehlgeschlagener Job, damit sie in der E-Mail beim Namen steht
+  alarm:
+    needs: pruefen
+    if: needs.pruefen.outputs.neu != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        was: ${{ fromJSON(needs.pruefen.outputs.neu) }}
+    name: ${{ matrix.was }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - run: exit 1

@@ -1,0 +1,154 @@
+<?php
+// Zählt die Nutzung der Web-App als Tagessummen, ohne IP-Adresse, Kennung, Standort oder Ziel.
+//   POST  aufruf=1&vergleich=1&route=3   zählt mit, nur von der eigenen Seite
+//   GET   zeigt die letzten 30 Tage, mit ?json als Daten für .github/pruefen.mjs
+declare(strict_types=1);
+
+const AUSFAELLE = ['fahrplan', 'live', 'wetter'];
+const WERTE = ['aufruf', 'vergleich', 'route', ...AUSFAELLE];
+const HOECHSTENS = 100;   // je Wert und Meldung, damit eine einzelne Meldung die Zahlen nicht sprengt
+const TAGE = 400;         // so lange bleiben die Summen gespeichert, steht auch in der Datenschutzerklärung
+const VIELE_ROUTEN = 500; // ab 720 am Tag bittet Transitous um Absprache, siehe transitous.org/api
+const ORDNER = __DIR__ . '/zahlen-daten';
+const DATEI = ORDNER . '/tage.json';
+
+date_default_timezone_set('Europe/Berlin');
+header('Cache-Control: no-store');
+header('X-Robots-Tag: noindex');
+
+function lies(): array
+{
+    return is_file(DATEI) ? json_decode((string) file_get_contents(DATEI), true, 8, JSON_THROW_ON_ERROR) : [];
+}
+
+function zaehle(array $werte): void
+{
+    if (!is_dir(ORDNER)) {
+        @mkdir(ORDNER, 0700);
+        file_put_contents(ORDNER . '/.htaccess', "Require all denied\n");
+    }
+    $sperre = fopen(ORDNER . '/sperre', 'c');
+    flock($sperre, LOCK_EX); // gleichzeitige Meldungen nacheinander
+    $tage = lies();
+    $heute = date('Y-m-d');
+    foreach ($werte as $was => $anzahl) {
+        $tage[$heute][$was] = ($tage[$heute][$was] ?? 0) + $anzahl;
+    }
+    $ab = date('Y-m-d', strtotime('-' . TAGE . ' days'));
+    $tage = array_filter($tage, fn($tag) => $tag >= $ab, ARRAY_FILTER_USE_KEY);
+    $json = json_encode($tage);
+    if (file_put_contents(DATEI . '.neu', $json) === strlen($json)) {
+        rename(DATEI . '.neu', DATEI); // erst austauschen, wenn alles geschrieben ist
+    }
+    flock($sperre, LOCK_UN);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $eigene = '://' . $_SERVER['HTTP_HOST'];
+    if (substr($_SERVER['HTTP_ORIGIN'] ?? '', -strlen($eigene)) !== $eigene) {
+        http_response_code(403);
+        exit;
+    }
+    $werte = [];
+    foreach (WERTE as $was) {
+        $anzahl = filter_var($_POST[$was] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($anzahl) {
+            $werte[$was] = min($anzahl, HOECHSTENS);
+        }
+    }
+    // Suchmaschinen und Prüfprogramme sind keine Nutzung.
+    $automat = preg_match('/bot|crawl|spider|headless|lighthouse/i', $_SERVER['HTTP_USER_AGENT'] ?? 'bot');
+    if ($werte && !$automat) {
+        zaehle($werte);
+    }
+    http_response_code(204);
+    exit;
+}
+
+$tage = lies();
+if (isset($_GET['json'])) {
+    header('Content-Type: application/json');
+    krsort($tage);
+    echo json_encode(['heute' => date('Y-m-d'), 'tage' => (object) array_slice($tage, 0, 31, true)]);
+    exit;
+}
+
+$erster = $tage ? min(array_keys($tage)) : date('Y-m-d');
+$zeilen = '';
+$summen = ['Aufrufe heute' => 0, 'in 7 Tagen' => 0, 'in 30 Tagen' => 0];
+for ($i = 0; $i < 30; $i++) {
+    $zeit = strtotime("-$i days");
+    $tag = date('Y-m-d', $zeit);
+    if ($tag < $erster) {
+        break;
+    }
+    $werte = $tage[$tag] ?? [];
+    $aufrufe = $werte['aufruf'] ?? 0;
+    $summen['in 30 Tagen'] += $aufrufe;
+    $summen['in 7 Tagen'] += $i < 7 ? $aufrufe : 0;
+    $summen['Aufrufe heute'] += $i === 0 ? $aufrufe : 0;
+    $zeilen .= '<tr><th scope="row">' . ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][(int) date('w', $zeit)] . date(' d.m.', $zeit) . '</th>';
+    foreach (WERTE as $was) {
+        $wert = $werte[$was] ?? 0;
+        $auffaellig = $was === 'route' ? $wert >= VIELE_ROUTEN : $wert && in_array($was, AUSFAELLE, true);
+        $zeilen .= '<td' . ($auffaellig ? ' class="auffaellig"' : '') . ">$wert</td>";
+    }
+    $zeilen .= "</tr>\n";
+}
+?>
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" type="image/png" href="icon.png">
+<meta name="theme-color" content="#ffffff">
+<title>Nutzung der Web-App · Bus oder laufen?</title>
+<style>
+  :root { --navy:#000040; --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; color-scheme:light; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100dvh; background:#e6ebed; color:#505050; font:16px/1.55 Helvetica,Arial,sans-serif; }
+  header { background:#fff; box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(16px + env(safe-area-inset-top)) 20px 14px; }
+  header a { display:block; width:100%; max-width:600px; margin:auto; color:var(--navy); font:500 24px/1.3 var(--schmal); text-decoration:none; }
+  main { max-width:640px; margin:0 auto; padding:24px 20px; }
+  h1 { margin:0 0 16px; color:var(--navy); font:500 32px/1.25 var(--schmal); }
+  dl { display:flex; gap:8px; margin:0 0 20px; }
+  dl div { flex:1; display:flex; flex-direction:column; justify-content:space-between; padding:10px; background:#fff; }
+  dt { font-size:13px; }
+  dd { margin:0; color:var(--navy); font:500 28px/1.3 var(--schmal); }
+  .breit { overflow-x:auto; background:#fff; }
+  table { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
+  th, td { padding:7px 3px; border-top:1px solid #e6ebed; text-align:right; white-space:nowrap; }
+  th:first-child { padding-left:10px; text-align:left; } td:last-child, thead th:last-child { padding-right:10px; }
+  thead th { padding-block:0; border:0; color:var(--navy); font-size:11px; vertical-align:bottom; }
+  thead tr:first-child th { padding-top:8px; } thead tr:last-child th { padding-left:3px; text-align:right; }
+  tbody th { font-weight:normal; }
+  .auffaellig { color:#9b1c1c; font-weight:bold; }
+  p { margin:16px 0 0; font-size:14px; }
+</style>
+</head>
+<body>
+<header><a href="./">‹ Bus oder laufen?</a></header>
+<main>
+<h1>Nutzung der Web-App</h1>
+<dl>
+<?php foreach ($summen as $zeitraum => $summe) { ?>
+<div><dt><?= $zeitraum ?></dt><dd><?= $summe ?></dd></div>
+<?php } ?>
+</dl>
+<div class="breit"><table>
+<thead>
+<tr><th scope="col" rowspan="2">Tag</th><th scope="col" rowspan="2">Aufrufe</th><th scope="col" rowspan="2">Vergleiche</th><th scope="col" rowspan="2">Routen</th><th scope="colgroup" colspan="3">Ausfälle</th></tr>
+<tr><th scope="col">Plan</th><th scope="col">Live</th><th scope="col">Wetter</th></tr>
+</thead>
+<tbody>
+<?= $zeilen ?>
+</tbody>
+</table></div>
+<p><b>Aufrufe:</b> So oft wurde die Web-App geöffnet oder nach einer halben Stunde Pause wieder hervorgeholt. Wie viele verschiedene Menschen das sind, wird nicht erfasst.</p>
+<p><b>Vergleiche und Routen:</b> Eine offene App rechnet etwa alle zwei Minuten neu. Dafür fragt sie jedes Mal ein bis drei Routen bei Transitous ab. Ab 720 am Tag bittet Transitous um Absprache.</p>
+<p><b>Ausfälle:</b> So oft kam kein Fahrplan, gab es keine Live-Daten oder fehlte das Wetter. Hatte das Gerät selbst kein Internet, zählt das nicht.</p>
+<p>Die iPhone-App zählt hier nicht mit. Ihre Zahlen stehen in App Store Connect unter „Analytics“.</p>
+</main>
+</body>
+</html>

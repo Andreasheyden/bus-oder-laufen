@@ -2,6 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
+<script>if (location.hostname === 'andreasheyden.github.io') location.replace('https://www.busoderlaufen.de/' + location.pathname.split('/').pop() + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="icon.png">
@@ -20,8 +21,9 @@
   p, ul { margin:0 0 12px; }
   ul { padding-left:20px; }
   a { color:var(--navy); }
-  footer { padding:14px 20px calc(14px + env(safe-area-inset-bottom)); background:#fff; text-align:center; font-size:12px; }
-  footer a { display:inline-block; padding:6px 4px; }
+  footer { padding:10px 20px calc(14px + env(safe-area-inset-bottom)); background:#fff; font-size:14px; }
+  footer nav, footer nav span { display:flex; flex-wrap:wrap; justify-content:center; column-gap:14px; }
+  footer a { padding:8px 4px; }
 </style>
 </head>
 <body>
@@ -43,6 +45,6 @@ EUID: DER3306.HRB61511</p>
 <h2>Nicht kommerzielles Angebot</h2>
 <p>„Bus oder laufen?“ ist kostenlos und enthält weder Werbung noch Abos oder Käufe. Mit dem Angebot werden keine Einnahmen erzielt.</p>
 </main>
-<footer><a href="impressum.html">Impressum</a> · <a href="datenschutz.html">Datenschutz</a> · <a href="ueber.html">Über die App</a></footer>
+<footer><nav aria-label="Weitere Seiten"><span><a href="hilfe.html">Hilfe</a><a href="mailto:andreasheyden%2B2@gmail.com?subject=Feedback%20zu%20Bus%20oder%20laufen%3F%20(Web-App)">Feedback</a><a href="ueber.html">Über die App</a></span><span><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></span></nav></footer>
 </body>
 </html>

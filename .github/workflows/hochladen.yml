@@ -1,0 +1,42 @@
+name: Hochladen
+
+# Bringt die Website bei jeder Änderung auf main zu STRATO. Von Hand: Actions › Hochladen › Run workflow
+on:
+  push:
+    branches: [main]
+    paths:
+      - '*.html'
+      - '*.json'
+      - '*.php'
+      - '*.png'
+      - '*.txt'
+      - '*.xml'
+      - .htaccess
+      - .github/hochladen.sh
+      - .github/strato.pub
+      - .github/zaehler-pruefen.sh
+      - .github/workflows/hochladen.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: hochladen
+
+jobs:
+  hochladen:
+    name: Website zu STRATO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Zähler ausprobieren
+        run: .github/zaehler-pruefen.sh
+      - name: Hochladen und vergleichen
+        run: .github/hochladen.sh
+        env:
+          STRATO_SERVER: ${{ secrets.STRATO_SERVER }}
+          STRATO_NUTZER: ${{ secrets.STRATO_NUTZER }}
+          STRATO_PASSWORT: ${{ secrets.STRATO_PASSWORT }}
