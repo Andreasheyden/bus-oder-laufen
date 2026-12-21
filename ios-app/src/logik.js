@@ -7,12 +7,14 @@ const RAD_ZUSCHLAG_S = 120; // auf- und abschließen
 const SCHON_DA_M = 100;
 const VERKEHRSMITTEL = 'BUS,TRAM,SUBWAY,SUBURBAN,REGIONAL_RAIL,REGIONAL_FAST_RAIL'; // ohne Fernzüge
 const API = 'https://api.transitous.org/api';
-const KENNUNG = 'bus-oder-laufen/1.0.0 (+https://andreasheyden.github.io/bus-oder-laufen/impressum.html)'; // Transitous verlangt Name, Version und Kontakt
+const KENNUNG = 'bus-oder-laufen/1.1.0 (+https://www.busoderlaufen.de/impressum.html)'; // Transitous verlangt Name, Version und Kontakt
 
 const ms = t => new Date(t).getTime();
 export const uhr = t =>
   new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
 export const min = s => `${Math.max(0, Math.round(s / 60))} min`;
+// Dauer zwischen zwei Zeitpunkten nach den angezeigten Uhrzeiten, also ohne Sekunden. So passen Satz, Uhrzeiten und Minuten immer zusammen.
+const spanne = (von, bis) => min((Math.floor(bis / 60000) - Math.floor(von / 60000)) * 60);
 const km = m => `${(m / 1000).toFixed(1).replace('.', ',').replace(',0', '')} km`;
 
 // Haltestellennamen ohne Stadt. Köln nennt zusätzlich den Stadtteil: „Köln Lindenthal Kitschburger Str.“
@@ -52,7 +54,16 @@ const UMKREIS_M = 60000; // weiter weg ergibt ein Vergleich mit dem Fußweg kein
 const ausfall = (art, text) => Object.assign(new Error(text), { art });
 const unlesbar = () => ausfall('daten', 'Die Fahrplanauskunft liefert gerade fehlerhafte Daten.');
 
+// Wie viele Wege seit dem letzten Nachsehen abgefragt wurden. Transitous bittet ab 720 am Tag um Absprache (transitous.org/api).
+let routen = 0;
+export function neueRouten() {
+  const anzahl = routen;
+  routen = 0;
+  return anzahl;
+}
+
 async function api(pfad, parameter) {
+  if (pfad === 'v5/plan') routen += 1;
   const query = Object.entries(parameter)
     .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
     .join('&');
@@ -130,6 +141,13 @@ export function nachricht({ karten }, ziel, zuhause) {
   return `Ich mache mich auf den Weg${wohin}. ${womit}, Ankunft etwa ${karte.eta}.`;
 }
 export const whatsapp = text => `https://wa.me/?text=${encodeURIComponent(text)}`; // ohne Nummer fragt WhatsApp, an wen
+
+// Anfangs angeheftete Schulen je Stadt. Wer seine Liste schon geändert hatte, bekommt die Liebfrauenschule einmal dazu (stand 2).
+const LFS = 'Erzbischöfliche Liebfrauenschule Köln';
+export function angeheftete(gespeichert) {
+  const { koeln = ['Apostel-Gymnasium', LFS], stand, ...andere } = gespeichert ?? {};
+  return { ...andere, koeln: stand === 2 || koeln.includes(LFS) ? koeln : [...koeln, LFS], stand: 2 };
+}
 
 // Früher gab es nur ein gespeichertes Ziel, auch für Schulen, und in Köln einen festen Knopf fürs APG.
 // schule: null heißt nie gewählt, false heißt bewusst keine. Wer das APG schon kennt, behält es.
@@ -220,7 +238,7 @@ async function wetter(latitude, longitude) {
 }
 
 // Wetter für einen Weg: Gewarnt wird vor Regen bis zur Ankunft, nicht danach. Ohne Ankunft zählt die nächste Stunde.
-function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000) {
+function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000, mitRad = false) {
   if (!lage) return null;
   const { grad, code, nass } = lage;
   const kommt = lage.regen.find(r => r.bis > jetzt);
@@ -228,8 +246,9 @@ function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000) {
   const danach = !nass && !bald && kommt?.von < ankunft + 3600000;
   const schnee = nass ? (code >= 71 && code <= 77) || code === 85 || code === 86 : kommt?.schnee;
   const wann = bald && (kommt.von > jetzt ? `Ab etwa ${uhr(kommt.von)} Uhr` : 'Gleich');
-  const hinweis = nass ? ' Denk an Schirm oder Jacke.'
-    : bald ? ` ${wann} kann es ${schnee ? 'schneien' : 'regnen'}. Denk an Schirm oder Jacke.`
+  const schutz = mitRad ? 'Denk an eine Regenjacke.' : 'Denk an Schirm oder Jacke.';
+  const hinweis = nass ? ` ${schutz}`
+    : bald ? ` ${wann} kann es ${schnee ? 'schneien' : 'regnen'}. ${schutz}`
       : danach ? ` Du bist vor dem ${schnee ? 'Schnee' : 'Regen'} da.` : '';
   return {
     text: `Wetter: ${grad} °C, ${WETTER.find(([bis]) => code <= bis)?.[1] ?? 'wechselhaft'}.${hinweis}`,
@@ -238,18 +257,19 @@ function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000) {
   };
 }
 
+const punkt = pos => pos.split(',').map(Number); // '50.94,6.96'
 // Luftlinie in Metern, auf kurze Strecken genau genug
 function abstand(lat1, lon1, lat2, lon2) {
   const grad = Math.PI / 180;
   return 6371000 * grad * Math.hypot(lat2 - lat1, (lon2 - lon1) * Math.cos(lat1 * grad));
 }
 
-// Wohin beim Öffnen? Von zu Hause zur Schule, sonst nach Hause.
+// Wohin beim Öffnen? An Schultagen von zu Hause zur Schule, sonst nach Hause.
 const ZU_HAUSE_M = 300;
-export function vorschlag({ latitude, longitude }, zuhause, schule) {
+export function vorschlag({ latitude, longitude }, zuhause, schule, land) {
   if (!zuhause || !schule) return zuhause ?? schule;
-  const [h, s] = [zuhause, schule].map(z => abstand(latitude, longitude, ...z.pos.split(',').map(Number)));
-  return h <= ZU_HAUSE_M && h <= s ? schule : zuhause;
+  const [h, s] = [zuhause, schule].map(z => abstand(latitude, longitude, ...punkt(z.pos)));
+  return h <= ZU_HAUSE_M && h <= s && !schulfrei(land) ? schule : zuhause;
 }
 
 // Ferien und unterrichtsfreie Einzeltage aus den Ferienordnungen der Länder, erster und letzter Tag (Stand 19.12.2026).
@@ -334,13 +354,21 @@ async function ortsname(latitude, longitude, accuracy) {
   }
 }
 
+// Fuß- und Radweg bleiben gleich, solange man am selben Ort ist. Beim Auffrischen fragt die App dann nur den Fahrplan neu ab.
+const GLEICHER_ORT_M = 50;
+const wege = {}; // je modus der zuletzt geholte
 // modus: WALK oder BIKE
 async function direktweg(von, nach, modus) {
+  const alt = wege[modus];
+  if (alt?.nach === nach && abstand(...punkt(alt.von), ...punkt(von)) < GLEICHER_ORT_M) return alt.weg;
   const plan = await api('v5/plan', {
     fromPlace: von, toPlace: nach, directModes: modus, transitModes: '', maxDirectTime: 21600,
   });
-  const weg = plan.direct?.[0];
-  return weg ? { s: weg.duration, m: weg.legs.reduce((a, l) => a + (l.distance || 0), 0) } : null;
+  const treffer = plan.direct?.[0];
+  if (!treffer) return null;
+  const weg = { s: treffer.duration, m: treffer.legs.reduce((a, l) => a + (l.distance || 0), 0) };
+  wege[modus] = { von, nach, weg };
+  return weg;
 }
 
 const fahrplan = (von, jetzt, ziel) => api('v5/plan', {
@@ -406,7 +434,7 @@ function verpasst({ fahrten: [erste], naechste }) {
 function fahrtZeilen({ hin, ab, warten, eta, fahrten }) {
   const zeilen = [
     [`Zur Haltestelle ${haltestelle(fahrten[0].from.name)}`, min(hin)],
-    [`Warten, Abfahrt ${uhr(ab)}`, min(warten)],
+    [`Warten, Abfahrt ${uhr(ab)}`, spanne(ab - warten * 1000, ab)],
   ];
   fahrten.forEach((f, i) => {
     if (i) zeilen.push([`Umsteigen, Abfahrt ${uhr(f.startTime)}`, min(sekunden(fahrten[i - 1].endTime, f.startTime))]);
@@ -421,6 +449,7 @@ function puenktlichkeit(fahrt) {
   const diff = Math.round((ms(fahrt.startTime) - ms(fahrt.scheduledStartTime)) / 60000);
   if (!fahrt.realTime || !Number.isFinite(diff)) return { art: 'offen', text: 'Keine Live-Daten, Zeiten laut Fahrplan' };
   if (!diff) return { art: 'gut', text: 'Pünktlich (live)' };
+  if (Math.abs(diff) > 90) return { art: 'gut', text: 'Abfahrt live gemeldet' }; // So viel ist fast immer eine falsch zugeordnete Planzeit.
   const zeiten = `${uhr(fahrt.startTime)} statt ${uhr(fahrt.scheduledStartTime)}`;
   return diff > 0
     ? { art: 'spaet', text: `${diff} min Verspätung: ${zeiten}` }
@@ -439,8 +468,8 @@ function begruende(art, etas, ohneFussweg) {
   const andere = Object.keys(etas).filter(a => a !== art).sort((a, b) => etas[a] - etas[b]);
   if (ohneFussweg) return 'Der Fußweg ließ sich gerade nicht berechnen und fehlt im Vergleich.';
   if (!andere.length) return etas.fahrt ? 'Einen Fußweg habe ich nicht gefunden.' : 'Gerade passt weder Bus noch Bahn.';
-  const vorsprung = (etas[andere[0]] - etas[art]) / 1000;
-  if (vorsprung > GLEICHSTAND_S) return `Du bist ${min(vorsprung)} früher da als ${WEGE[andere[0]]}.`;
+  const zweiter = etas[andere[0]];
+  if (zweiter - etas[art] > GLEICHSTAND_S * 1000) return `Du bist ${spanne(etas[art], zweiter)} früher da als ${WEGE[andere[0]]}.`;
   const satz = `${art === 'fuss' ? 'Zu Fuß' : 'Mit dem Rad'} bist du etwa so schnell wie ${WEGE[andere[0]]}`;
   return andere[0] === 'fahrt' ? `${satz} und musst auf nichts warten.` : `${satz}.`;
 }
@@ -477,7 +506,7 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad
     sortierung: welche === art ? 0 : etas[welche] ?? Number.MAX_VALUE,
     eta: etas[welche] ? uhr(etas[welche]) : '–',
     ankunft: etas[welche] ?? null,
-    info: etas[welche] ? `Ankunft in ${min((etas[welche] - jetzt) / 1000)}`
+    info: etas[welche] ? `Ankunft in ${spanne(jetzt, etas[welche])}`
       : welche === 'fahrt' ? 'In nächster Zeit keine passende Verbindung'
         : (welche === 'fuss' ? fussFehler : radFehler) ? 'Ließ sich gerade nicht berechnen' : 'Keinen Weg gefunden',
     zeilen: [],
@@ -495,7 +524,7 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad
   let grund = begruende(art, etas, fussFehler);
   if (da) {
     titel = 'Du bist schon da';
-    grund = 'Dein Ziel ist weniger als 100 m entfernt.';
+    grund = 'Dein Ziel ist weniger als 100 m entfernt. Wähle unten ein anderes.';
   } else {
     const linien = fahrt?.fahrten.map(linie);
     const nurBus = fahrt?.fahrten.every(f => f.mode === 'BUS');
@@ -523,9 +552,9 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad
     }));
     if (mitRad) {
       karten.push(karte('rad', '🚲', 'Fahrrad', {
-        wetter: wetterUnterwegs(lage, jetzt, etas.rad),
+        wetter: wetterUnterwegs(lage, jetzt, etas.rad, true),
         ...(rad && {
-          zeilen: [[`Direkt zum Ziel, ${km(rad.m)}`, min(rad.s)], ['Auf- und abschließen', min(RAD_ZUSCHLAG_S)]],
+          zeilen: [[`Direkt zum Ziel, ${km(rad.m)}`, spanne(jetzt, jetzt + rad.s * 1000)], ['Auf- und abschließen', min(RAD_ZUSCHLAG_S)]],
           maps: { text: 'Fahrradroute in Google Maps', url: route(ziel.pos, 'bicycling') },
         }),
       }));
@@ -534,5 +563,5 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad
   if (accuracy > 200) grund += ` Achtung: Dein Standort ist nur auf etwa ${Math.round(accuracy)} m genau.`;
 
   const stoerung = da ? null : fehler ? fehler.art : fahrt?.ohneLive ? 'echtzeit' : null;
-  return { ziel: ziel.name, ort, da, stoerung, stand: uhr(jetzt), titel, grund, ankunft: da || fehler ? null : etas[art], karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
+  return { ziel: ziel.name, ort, da, stoerung, wetterFehlt: !lage, stand: uhr(jetzt), titel, grund, ankunft: da || fehler ? null : etas[art], karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
 }

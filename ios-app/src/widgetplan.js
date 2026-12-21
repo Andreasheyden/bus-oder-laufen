@@ -16,7 +16,7 @@ export function widgetPlan(ergebnis, ziel, jetzt = Date.now()) {
 
   const { zeiten } = karte;
   const inhalt = {
-    symbol: karte.symbol,
+    symbol: karte.art === 'rad' ? '🚴' : karte.symbol, // 🚲 ist auf dem dunkelblauen Grund kaum zu sehen
     titel: zeiten ? karte.linien : ergebnis.titel,
     stand: `${!zeiten ? '' : karte.live?.art === 'offen' ? 'Fahrplan, ' : 'Live, '}Stand ${ergebnis.stand}`,
     ...(ziel && { ziel }),

@@ -1,7 +1,7 @@
 import { createWidget } from 'expo-widgets';
 import { HStack, Link, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
-  background, containerBackground, cornerRadius, font, foregroundStyle, frame, lineLimit, minimumScaleFactor, monospacedDigit, multilineTextAlignment, padding,
+  background, containerBackground, cornerRadius, font, foregroundStyle, frame, layoutPriority, lineLimit, minimumScaleFactor, monospacedDigit, multilineTextAlignment, padding, strokeBorder,
 } from '@expo/ui/swift-ui/modifiers';
 import { LEER, widgetPlan } from './widgetplan';
 
@@ -36,7 +36,8 @@ const Ansicht = (props, umgebung) => {
         {text(titel, 15, weiss, 'semibold')}
         {was ? (
           <HStack spacing={4}>
-            {text(was, 14, weiss)}
+            {/* Ohne Vorrang nimmt sich die Uhr die halbe Breite, und „Jetzt losgehen!“ wird abgeschnitten. */}
+            <Text modifiers={[font({ size: 14 }), foregroundStyle(weiss), lineLimit(1), layoutPriority(1)]}>{was}</Text>
             {uhr(14)}
           </HStack>
         ) : null}
@@ -51,12 +52,16 @@ const Ansicht = (props, umgebung) => {
     : [padding({ all: 16 }), frame(voll), background('#000040')];
 
   // Nur das breite Widget kennt mehrere Tippflächen. Das kleine öffnet die App, die dann selbst das passende Ziel vorschlägt.
+  // Bei „Transparent“ und „Eingefärbt“ macht iOS alles einfarbig. Eine Fläche würde dort die Schrift verschlucken, deshalb gibt es nur einen Rand.
+  const knopf = umgebung.widgetRenderingMode === 'fullColor'
+    ? [background('#2E2E6B'), cornerRadius(9)]
+    : [strokeBorder({ content: '#FFFFFFB3', shape: 'roundedRectangle', cornerRadius: 9 })];
   const flaeche = (name, wohin) => (
     <Link destination={`busoderlaufen://${wohin}`}>
       <Text
         modifiers={[
           font({ size: 14, weight: 'semibold' }), foregroundStyle(weiss), lineLimit(1), padding({ vertical: 6 }),
-          frame({ maxWidth: Infinity }), background('#2E2E6B'), cornerRadius(9),
+          frame({ maxWidth: Infinity }), ...knopf,
         ]}
       >
         {name}

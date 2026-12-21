@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, AppState, Image, Keyboard, Linking, Pressable, ScrollView, Share, StyleSheet, Switch, Text, View,
+  ActivityIndicator, Alert, AppState, Image, Keyboard, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View,
 } from 'react-native';
 import { Oswald_500Medium, useFonts } from '@expo-google-fonts/oswald';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { version } from './package.json';
 import Auswahl, { schulenIn } from './src/Auswahl';
 import { Adressfeld, Eintrag, Nebenknopf, useVorschlaege } from './src/Bausteine';
 import Einfuehrung from './src/Einfuehrung';
@@ -24,6 +25,8 @@ import { zeigeImWidget } from './src/widget';
 const ALLE_MS = 120000; // Zeiten auffrischen, solange die App offen ist
 const HOECHSTENS = 10; // danach erst wieder nach Knopfdruck oder erneutem Öffnen
 const PAUSE_MS = 1800000; // nach einer halben Stunde neu vorschlagen, wohin es geht
+const SEITE = 'https://www.busoderlaufen.de';
+const POST = 'andreasheyden+2@gmail.com';
 
 export default function App() {
   const [schriftDa, schriftFehler] = useFonts({ Oswald_500Medium });
@@ -153,7 +156,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
       try {
         const position = await standort();
         if (nr !== lauf.nr) return;
-        if (neuVorschlagen) wohin = vorschlag(position, aktuell.current.zuhause, aktuell.current.schule);
+        if (neuVorschlagen) wohin = vorschlag(position, aktuell.current.zuhause, aktuell.current.schule, stadt.land);
         const neu = await vergleiche(position, wohin, aktuell.current.rad, stadt);
         if (nr !== lauf.nr) return;
         if (wohin !== aktuell.current.ziel) {
@@ -256,7 +259,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
       }
       const position = await standort();
       if (nr !== lauf.nr) return;
-      if (automatisch) neuesZiel = vorschlag(position, zuhause, schule);
+      if (automatisch) neuesZiel = vorschlag(position, zuhause, schule, stadt.land);
       setSchritt('Verbindungen werden verglichen …');
       gesucht = neuesZiel;
       const neu = await vergleiche(position, neuesZiel, mitRad, stadt);
@@ -488,13 +491,14 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
 
   return (
     <View style={s.seite}>
+      {/* Die Kopfzeile wächst nur wenig mit der Schriftgröße, sonst rückt der Knopf für den Standort aus dem Bild. */}
       <View style={[s.kopf, { paddingTop: rand.top + 2 }]}>
         <View style={s.markenzeile}>
           <Pressable
             accessibilityRole="button" accessibilityLabel="Bus oder laufen? Zur Startseite" hitSlop={4} onPress={zurStartseite}
             style={({ pressed }) => pressed && s.knopfAktiv}
           >
-            <Text style={s.marke}>Bus oder laufen?</Text>
+            <Text style={s.marke} maxFontSizeMultiplier={1.1}>Bus oder laufen?</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -502,7 +506,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
             onPress={() => setAnsicht({ art: 'staedte' })}
             style={({ pressed }) => [s.stadt, pressed && s.knopfAktiv]}
           >
-            <Text style={s.ort}>{stadt.name} ▾</Text>
+            <Text style={s.ort} maxFontSizeMultiplier={1.1}>{stadt.name} ▾</Text>
           </Pressable>
         </View>
         {!einrichten && (
@@ -512,8 +516,8 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
             onPress={() => absenden({ eingabe: ziel, einzurichten: false })}
             style={({ pressed }) => [s.neu, pressed && s.knopfAktiv]}
           >
-            {ergebnis?.ort && <Text style={s.standort} numberOfLines={2}>📍 {ergebnis.ort}</Text>}
-            <Text style={s.neuText}>↻</Text>
+            {ergebnis?.ort && <Text style={s.standort} numberOfLines={2} maxFontSizeMultiplier={1.1}>📍 {ergebnis.ort}</Text>}
+            <Text style={s.neuText} maxFontSizeMultiplier={1.1}>↻</Text>
           </Pressable>
         )}
       </View>
@@ -683,7 +687,17 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
   );
 }
 
+const oeffne = url => () => Linking.openURL(url).catch(() => {});
+const feedback = () => {
+  const betreff = `Feedback zu Bus oder laufen? (iPhone-App ${version})`;
+  Linking.openURL(`mailto:${encodeURIComponent(POST)}?subject=${encodeURIComponent(betreff)}`)
+    .catch(() => Alert.alert('Keine Mail-App gefunden', `Schreib gern an ${POST}.`));
+};
 function Fuss({ unten, ueber }) {
+  const zeilen = [
+    [['Hilfe', oeffne(`${SEITE}/hilfe.html`)], ['Feedback', feedback], ['Über die App', ueber]],
+    [['Impressum', oeffne(`${SEITE}/impressum.html`)], ['Datenschutz', oeffne(`${SEITE}/datenschutz.html`)]],
+  ];
   return (
     <View style={[s.fuss, { paddingBottom: unten + 12 }]}>
       <Text style={s.fussText}>
@@ -692,22 +706,15 @@ function Fuss({ unten, ueber }) {
         {' · '}<Link url="https://open-meteo.com/">Open-Meteo</Link>
       </Text>
       <Text style={[s.fussText, s.fussHinweis]}>Nicht kommerziell, kostenlos und ohne Werbung</Text>
-      <View style={s.recht}>
-        {[['Impressum', 'impressum'], ['Datenschutz', 'datenschutz']].map(([name, datei]) => (
-          <Pressable
-            key={datei}
-            accessibilityRole="link"
-            hitSlop={{ top: 6, bottom: 6 }}
-            onPress={() => Linking.openURL(`https://andreasheyden.github.io/bus-oder-laufen/${datei}.html`)}
-            style={s.rechtLink}
-          >
-            <Text style={s.rechtText}>{name}</Text>
-          </Pressable>
-        ))}
-        <Pressable accessibilityRole="button" hitSlop={{ top: 6, bottom: 6 }} onPress={ueber} style={s.rechtLink}>
-          <Text style={s.rechtText}>Über die App</Text>
-        </Pressable>
-      </View>
+      {zeilen.map(zeile => (
+        <View key={zeile[0][0]} style={s.recht}>
+          {zeile.map(([name, tun]) => (
+            <Pressable key={name} accessibilityRole={tun === ueber ? 'button' : 'link'} hitSlop={{ top: 3, bottom: 3 }} onPress={tun} style={s.rechtLink}>
+              <Text style={s.rechtText}>{name}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ))}
     </View>
   );
 }
@@ -744,14 +751,12 @@ const ErinnerungAus = ({ tun }) => (
 );
 
 // Das Wichtigste zuerst: Empfehlung, Countdown und alle Ankunftszeiten nebeneinander
-const REIHE = ['fuss', 'fahrt', 'rad'];
 function Antwort({ ziel, titel, grund, karten, da, veraltet, puffer, zuSpaet, bescheid }) {
   const { zeiten } = karten.find(k => k.empfohlen) ?? {};
+  const gross = useWindowDimensions().fontScale > 1.5; // bei sehr großer Schrift stehen die Ankunftszeiten untereinander
   return (
     <View>
-      <Text style={s.klein}>{ziel}</Text>
-      <Text style={s.titel} accessibilityRole="header">{titel}</Text>
-      <Text style={s.text}>{grund}</Text>
+      <Empfehlung ziel={ziel} titel={titel} grund={grund} bescheid={bescheid} />
       {puffer?.titel ? (
         <View style={s.warnung} accessible accessibilityRole="alert" accessibilityLabel={`Achtung: ${puffer.titel}. ${puffer.text}`}>
           <Text style={[s.stoerungText, s.fett]}>⚠️ {puffer.titel}</Text>
@@ -760,10 +765,10 @@ function Antwort({ ziel, titel, grund, karten, da, veraltet, puffer, zuSpaet, be
       ) : puffer && <Text style={[s.live, s[puffer.art]]}>{puffer.text}</Text>}
       {zeiten && <Countdown zeiten={zeiten} />}
       {!da && (
-        <View style={s.vergleich}>
-          {REIHE.map(art => karten.find(k => k.art === art)).filter(Boolean).map(k => (
+        <View style={[s.vergleich, gross && s.untereinander]}>
+          {karten.map(k => ( // schon sortiert: Empfehlung zuerst, dann nach Ankunft
             <View
-              key={k.art} style={[s.feld, k.empfohlen && s.gold]} accessible
+              key={k.art} style={[s.feld, gross && s.feldBreit, k.empfohlen && s.gold]} accessible
               accessibilityLabel={`${k.kurz}: ${k.eta === '–' ? k.info : `Ankunft ${k.eta}`}${k.empfohlen ? ', Empfehlung' : ''}${zuSpaet(k) ? ', zu spät zur Schule' : ''}`}
             >
               <Text style={s.klein}>{k.symbol} {k.kurz}</Text>
@@ -773,23 +778,36 @@ function Antwort({ ziel, titel, grund, karten, da, veraltet, puffer, zuSpaet, be
           ))}
         </View>
       )}
-      {bescheid && <Bescheid text={bescheid} />}
     </View>
   );
 }
 
-// Verschickt wird der Text erst in der App, die sich dann öffnet. Dort wählt man auch, wer ihn bekommt.
-function Bescheid({ text }) {
+// Der Knopf für WhatsApp steht rechts neben der Empfehlung, solange die Überschrift dort in eine Zeile passt, sonst darunter.
+// Verschickt wird der Text erst in WhatsApp, dort wählt man auch, wer ihn bekommt.
+function Empfehlung({ ziel, titel, grund, bescheid }) {
+  const [daneben, setDaneben] = useState(true);
+  const zeile = useRef(null);
+  const probe = useRef(null); // unsichtbar: So breit ist die Überschrift in einer Zeile
+  useLayoutEffect(() => {
+    setDaneben(probe.current.getBoundingClientRect().width + NEBEN + 10 <= zeile.current.getBoundingClientRect().width);
+  });
   return (
-    <View style={s.bescheid}>
-      <Nebenknopf
-        text="💬 Bescheid geben" accessibilityHint="Öffnet WhatsApp mit einem fertigen Text" style={s.flex}
-        tun={() => Linking.openURL(whatsapp(text))}
-      />
-      <Nebenknopf
-        text="Teilen" accessibilityHint="Verschickt den Text über eine andere App"
-        tun={() => Share.share({ message: text }).catch(() => {})}
-      />
+    <View ref={zeile} style={daneben && s.empfehlung}>
+      <Text ref={probe} style={[s.titel, s.probe]} numberOfLines={1} accessible={false} accessibilityElementsHidden>{titel}</Text>
+      <View style={daneben && s.flex}>
+        <Text style={s.klein}>{ziel}</Text>
+        <Text style={s.titel} accessibilityRole="header">{titel}</Text>
+        <Text style={s.text}>{grund}</Text>
+      </View>
+      {bescheid && (
+        <Pressable
+          accessibilityRole="button" accessibilityLabel="Per WhatsApp Bescheid geben" accessibilityHint="Öffnet WhatsApp mit einem fertigen Text"
+          onPress={oeffne(whatsapp(bescheid))} style={({ pressed }) => [s.bescheid, daneben ? s.bescheidNeben : s.bescheidUnten, pressed && s.eintragAktiv]}
+        >
+          <Text style={s.bescheidSymbol} maxFontSizeMultiplier={1.15}>💬</Text>
+          <Text style={s.bescheidText} maxFontSizeMultiplier={daneben ? 1.15 : undefined}>Per WhatsApp Bescheid geben</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
@@ -829,13 +847,14 @@ function Erinnerung({ zeiten, erinnerung, erinnere, vergiss }) {
 }
 
 // Eingeklappt bleibt alles Wichtige sichtbar: Verspätung, Regen und Erinnerung. Ein Tipp zeigt den genauen Weg.
+// Ob die Karte offen ist, steht im accessibilityValue: Über accessibilityState würde VoiceOver das englische „expanded“ vorlesen.
 function Karte({ veraltet, symbol, titel, linien, info, empfohlen, zeilen, live, zeiten, naechste, maps, wetter, erinnerung, erinnere, vergiss }) {
   const [auf, setAuf] = useState(false);
   const mehr = zeilen.length > 0 || Boolean(maps);
   return (
     <View style={[s.karte, empfohlen && s.karteEmpfohlen]}>
       <Pressable
-        accessibilityRole={mehr ? 'button' : undefined} accessibilityState={mehr ? { expanded: auf } : undefined} disabled={!mehr}
+        accessibilityRole={mehr ? 'button' : undefined} accessibilityValue={mehr ? { text: auf ? 'aufgeklappt' : 'zugeklappt' } : undefined} disabled={!mehr}
         onPress={() => setAuf(!auf)} style={s.karteKopf}
       >
         <View style={s.flex}>
@@ -844,7 +863,7 @@ function Karte({ veraltet, symbol, titel, linien, info, empfohlen, zeilen, live,
           {wetter && !wetter.symbol && <Text style={s.klein}>{wetter.text}</Text>}
           {live && <Text style={[s.live, s[live.art]]}>{live.text}</Text>}
         </View>
-        {mehr && <Text style={s.pfeil} accessible={false}>{auf ? '▴' : '▾'}</Text>}
+        {mehr && <Text style={s.pfeil} accessibilityElementsHidden>{auf ? '▴' : '▾'}</Text>}
       </Pressable>
       {wetter?.symbol && (
         <View style={[s.wetterkasten, s[wetter.art]]} accessible accessibilityLabel={wetter.text}>
@@ -881,6 +900,7 @@ const GRAU = '#e6ebed';
 const TEXT = '#505050';
 const LINIE = '#d3dadd';
 const RAHMEN = '#7d878c';
+const NEBEN = 88; // Breite des Knopfs neben der Empfehlung
 const schmal = { fontFamily: 'Oswald_500Medium', color: NAVY };
 
 const s = StyleSheet.create({
@@ -957,8 +977,16 @@ const s = StyleSheet.create({
   mapsText: { fontSize: 15, color: NAVY, textDecorationLine: 'underline' },
   vergleich: { flexDirection: 'row', gap: 8, marginTop: 12 },
   feld: { flex: 1, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: LINIE, backgroundColor: '#fff' },
+  untereinander: { flexDirection: 'column' },
+  feldBreit: { flex: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 },
   gold: { backgroundColor: GOLD_HELL, borderColor: GOLD },
-  bescheid: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  empfehlung: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  probe: { position: 'absolute', opacity: 0 },
+  bescheid: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: RAHMEN, backgroundColor: '#fff' },
+  bescheidNeben: { width: NEBEN, minHeight: 104, paddingHorizontal: 4, paddingVertical: 6 },
+  bescheidUnten: { flexDirection: 'row', gap: 8, minHeight: 46, marginTop: 12, paddingHorizontal: 14, paddingVertical: 8 },
+  bescheidSymbol: { fontSize: 19, lineHeight: 24 },
+  bescheidText: { flexShrink: 1, fontSize: 13, lineHeight: 17, fontWeight: '700', color: NAVY, textAlign: 'center' },
   stand: { marginTop: -8, fontSize: 13, color: TEXT, textAlign: 'center' },
   zeilen: { marginTop: 12, paddingTop: 12, gap: 6, borderTopWidth: 1, borderTopColor: LINIE },
   zeile: { flexDirection: 'row', gap: 16 },
@@ -986,8 +1014,8 @@ const s = StyleSheet.create({
   knopfText: { ...schmal, color: '#fff', fontSize: 22, lineHeight: 32, letterSpacing: 0.9, textTransform: 'uppercase' },
   fuss: { backgroundColor: '#fff', paddingTop: 12, paddingHorizontal: 20 },
   fussHinweis: { marginTop: 4 },
-  recht: { flexDirection: 'row', justifyContent: 'center', gap: 12, marginTop: 4 },
-  rechtLink: { minHeight: 32, paddingHorizontal: 6, justifyContent: 'center' },
+  recht: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 12 },
+  rechtLink: { minHeight: 38, paddingHorizontal: 6, justifyContent: 'center' },
   rechtText: { fontSize: 14, color: NAVY, textDecorationLine: 'underline' },
   fussText: { fontSize: 12, color: TEXT, textAlign: 'center' },
   link: { color: NAVY, textDecorationLine: 'underline' },

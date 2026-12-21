@@ -4,7 +4,7 @@ import UIKit
 // „Hey Siri, Bus oder laufen?“ öffnet die App und lässt sie sofort rechnen.
 struct WegBerechnen: AppIntent {
   static let title: LocalizedStringResource = "Weg berechnen"
-  static let description = IntentDescription("Öffnet die App und berechnet sofort, womit du am schnellsten ans Ziel kommst.")
+  static let description = IntentDescription("Öffnet die App und berechnet sofort, womit du am schnellsten in der Schule oder zu Hause bist.")
   static let openAppWhenRun: Bool = true
 
   @MainActor

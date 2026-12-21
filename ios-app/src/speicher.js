@@ -1,5 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
-import { trenne } from './logik';
+import { angeheftete, trenne } from './logik';
 
 // Ziele liegen nur im Schlüsselbund dieses iPhones, nicht im Code und nicht in iCloud.
 const OPTIONEN = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
@@ -47,8 +47,8 @@ export const speichereRad = an => nebenbei('rad', an ? 1 : 0);
 export const ladeStadt = () => lade('stadt');
 export const speichereStadt = id => nebenbei('stadt', id);
 
-// Angeheftete Schulen je Stadt, anfangs das APG in Köln
-export const ladeOben = () => lade('schulen').then(o => ({ koeln: ['Apostel-Gymnasium'], ...o }));
+// Angeheftete Schulen je Stadt, anfangs APG und LFS in Köln
+export const ladeOben = () => lade('schulen').then(angeheftete);
 export const speichereOben = oben => nebenbei('schulen', oben);
 
 export const ladeProtokoll = () => lade('protokoll').then(p => (Array.isArray(p) ? p : []));

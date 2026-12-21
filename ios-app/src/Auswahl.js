@@ -22,12 +22,12 @@ export default function Auswahl({ ansicht, setAnsicht, stadt, oben, eigene, begi
         <View style={a.kopf}>
           {zurueck && (
             <Pressable accessibilityRole="button" accessibilityLabel="Zurück" onPress={() => setAnsicht({ art: zurueck })} style={a.taste}>
-              <Text style={a.zeichen}>‹</Text>
+              <Text style={a.zeichen} maxFontSizeMultiplier={1.1}>‹</Text>
             </Pressable>
           )}
           <Text style={a.titel} accessibilityRole="header">{titel}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Schließen" onPress={zu} style={a.taste}>
-            <Text style={a.zeichen}>×</Text>
+            <Text style={a.zeichen} maxFontSizeMultiplier={1.1}>×</Text>
           </Pressable>
         </View>
         {art === 'staedte' && (

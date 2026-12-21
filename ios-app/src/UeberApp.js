@@ -13,7 +13,7 @@ export default function UeberApp({ einfuehrung }) {
     <ScrollView>
       <Absatz
         titel="Bus oder laufen?"
-        text="Vergleicht Bus und Bahn mit dem Fußweg und auf Wunsch mit dem Fahrrad. Für Berlin, Frankfurt, Köln und Stuttgart, kostenlos und ohne Werbung."
+        text="Vergleicht Bus und Bahn mit dem Fußweg und auf Wunsch mit dem Fahrrad und sagt dir, womit du am schnellsten in der Schule oder zu Hause bist. Für Berlin, Frankfurt, Köln und Stuttgart, kostenlos und ohne Werbung."
       />
       <Aktion text="Einführung neu starten" tun={einfuehrung} />
       <Absatz
@@ -22,7 +22,7 @@ export default function UeberApp({ einfuehrung }) {
       />
       <Absatz
         titel="Nach Hause und zur Schule"
-        text="Beim Öffnen schlägt die App das passende Ziel vor: Bist du zu Hause, geht es zur Schule, sonst nach Hause. Trägst du den Schulbeginn ein, siehst du an Schultagen, ob du pünktlich bist. Jeder Weg, der zu spät ankommt, ist markiert. Die Ferien deines Bundeslands sind bis Sommer 2030 eingebaut. Bewegliche Ferientage deiner Schule kennt die App nicht."
+        text="Beim Öffnen schlägt die App das passende Ziel vor: Bist du an einem Schultag zu Hause, geht es zur Schule, sonst nach Hause. Trägst du den Schulbeginn ein, siehst du an Schultagen, ob du pünktlich bist. Jeder Weg, der zu spät ankommt, ist markiert. Die Ferien deines Bundeslands sind bis Sommer 2030 eingebaut. Bewegliche Ferientage deiner Schule kennt die App nicht."
       />
       <Absatz
         titel="Erinnerung"
@@ -30,7 +30,7 @@ export default function UeberApp({ einfuehrung }) {
       />
       <Absatz
         titel="Bescheid geben"
-        text="Öffnet WhatsApp mit einem fertigen Text: womit du unterwegs bist und wann du etwa ankommst. Du wählst aus, wer ihn bekommt, und schickst ihn selbst ab. Mit „Teilen“ geht das auch über iMessage und andere Apps. Deine Adresse steht nie darin. Verspätest du dich danach, schickt die App nichts nach."
+        text="„Per WhatsApp Bescheid geben“ öffnet WhatsApp mit einem fertigen Text: womit du unterwegs bist und wann du etwa ankommst. Du wählst aus, wer ihn bekommt, und schickst ihn selbst ab. Deine Adresse steht nie darin. Verspätest du dich danach, schickt die App nichts nach."
       />
       <Absatz
         titel="Siri"
@@ -54,9 +54,9 @@ export default function UeberApp({ einfuehrung }) {
       <Text style={u.titel} accessibilityRole="header">Open-Source-Lizenz</Text>
       <Absatz
         titel="MIT-Lizenz, Copyright (c) 2026 Andreas Heyden"
-        text="Der Programmcode ist quelloffen. Ausgenommen sind das Logo des Apostel-Gymnasiums, dessen Rechte bei der Schule liegen, und die Daten der genannten Quellen."
+        text="Der Programmcode ist quelloffen. Ausgenommen sind die Daten der genannten Quellen und die Logos des Apostel-Gymnasiums und der Erzbischöflichen Liebfrauenschule Köln. Die Logos gehören den Schulen, wir zeigen sie mit ihrer Erlaubnis."
       />
-      <Aktion text="Quellcode auf GitHub" tun={oeffne('https://github.com/andreasheyden/bus-oder-laufen')} />
+      <Aktion text="Quellcode ansehen" tun={oeffne('https://www.busoderlaufen.de/quellcode')} />
       <Absatz
         titel="Enthaltene Software, MIT-Lizenz"
         text={[

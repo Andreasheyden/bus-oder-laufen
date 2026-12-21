@@ -10,7 +10,7 @@ import { freigabe, standort } from './standort';
 
 const TITEL = ['Willkommen bei „Bus oder laufen?“', 'Deine Stadt und dein Standort', 'Zuhause und Schule', 'Rechtzeitig losgehen?'];
 const TEXT = [
-  'Du tippst einmal und weißt, wie du am schnellsten ans Ziel kommst.',
+  'Du tippst einmal und weißt, wie du am schnellsten zur Schule und nach Hause kommst.',
   'In welcher Stadt bist du unterwegs?',
   'Dann schlägt dir die App beim Öffnen gleich das passende Ziel vor. Beides ist freiwillig und lässt sich später ändern.',
   'Auf Wunsch erinnert dich die App, wenn es Zeit ist.',
@@ -219,7 +219,7 @@ const Verweis = ({ text, tun }) => (
   </Pressable>
 );
 const Punkt = ({ zeichen, titel, text }) => (
-  <View style={e.punkt} accessible accessibilityLabel={`${titel}. ${text}`}>
+  <View style={e.punkt} accessible accessibilityLabel={`${titel}${/[?!.]$/.test(titel) ? '' : '.'} ${text}`}>
     <Text style={e.symbol}>{zeichen}</Text>
     <View style={e.flex}>
       <Text style={e.punktTitel}>{titel}</Text>
