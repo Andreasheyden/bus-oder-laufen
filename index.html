@@ -9,6 +9,7 @@
 <link rel="icon" type="image/png" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#ffffff">
+<meta name="apple-itunes-app" content="app-id=6849192961">
 <title>Bus oder laufen?</title>
 <meta name="description" content="Bus, Bahn, Rad oder zu Fuß: Womit bist du am schnellsten in der Schule? Mit Live-Daten für Köln, Berlin, Frankfurt und Stuttgart, kostenlos und ohne Werbung.">
 <link rel="canonical" href="https://www.busoderlaufen.de/">
@@ -113,6 +114,7 @@
   .etext { padding:0 20px 14px; }
   .etext h2 { font-size:30px; line-height:1.25; color:var(--navy); font-family:var(--schmal); outline:none; }
   .etext p { margin:6px 0 0; }
+  #eapp { display:block; margin-bottom:-10px; padding:10px 0; color:var(--navy); }
   #esuche { flex:none; width:auto; min-height:46px; margin:0 20px 12px; }
   #einhalt, #eziele { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; border-top:1px solid var(--linie); }
   .eteil { padding:16px 20px; border-bottom:1px solid var(--linie); }
@@ -182,7 +184,9 @@
   footer div { margin-top:4px; }
   footer nav, footer nav span { display:flex; flex-wrap:wrap; justify-content:center; column-gap:14px; }
   footer nav { margin-top:4px; font-size:14px; }
-  footer nav a { padding:8px 4px; }
+  footer nav a, #appseite a { padding:8px 4px; }
+  #appseite { margin:6px 0 -4px; font-size:14px; }
+  #appseite a { display:inline-block; }
 </style>
 </head>
 <body>
@@ -237,7 +241,7 @@
 </dialog>
 <dialog id="einfuehrung" class="fenster" aria-labelledby="etitel">
   <div class="akopf"><button type="button" id="ezurueck" aria-label="Zurück">‹</button><span id="eschritt"></span><button type="button" id="ezu" aria-label="Einführung schließen">×</button></div>
-  <div class="etext"><h2 id="etitel" tabindex="-1"></h2><p id="eeinleitung"></p></div>
+  <div class="etext"><h2 id="etitel" tabindex="-1"></h2><p id="eeinleitung"></p><a id="eapp" href="app.html">Auch als App für iPhone, mit Widget</a></div>
   <input id="esuche" type="search" placeholder="Schule oder Straße suchen" aria-label="Schule oder Straße suchen" autocomplete="off" spellcheck="false">
   <div id="einhalt"></div>
   <div id="eziele">
@@ -257,6 +261,7 @@
 </dialog>
 <footer>Daten: <a href="https://transitous.org/sources/">Transitous</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://open-meteo.com/">Open-Meteo</a>
   <div>Nicht kommerziell, kostenlos und ohne Werbung</div>
+  <p id="appseite"><a href="app.html">Die App für iPhone</a></p>
   <nav aria-label="Weitere Seiten"><span><a href="hilfe.html">Hilfe</a><a href="mailto:andreasheyden%2B2@gmail.com?subject=Feedback%20zu%20Bus%20oder%20laufen%3F%20(Web-App)">Feedback</a><a href="ueber.html">Über die App</a></span><span><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></span></nav></footer>
 
 <script type="module">
@@ -828,6 +833,8 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt
 
 // ---- Speicher (nur im Browser dieses Geräts) ----
 const $ = id => document.getElementById(id);
+const ANDROID = /Android/i.test(navigator.userAgent); // Die App gibt es nur für iPhone.
+$('appseite').hidden = ANDROID;
 const ALLE_MS = 120000; // Zeiten auffrischen, solange die App offen ist
 const HOECHSTENS = 10; // danach erst wieder nach Knopfdruck oder erneutem Öffnen
 const PAUSE_MS = 1800000; // nach einer halben Stunde neu vorschlagen, wohin es geht
@@ -1499,6 +1506,7 @@ function eZeige(nr, liste = false) {
   $('ezu').hidden = !lade('einfuehrung'); // beim ersten Mal führt der Weg durch alle Schritte
   $('etitel').textContent = liste ? 'Deine Schule' : ETEXTE[nr - 1][0];
   $('eeinleitung').textContent = liste ? `Wähle deine Schule in ${stadt.name}.` : ETEXTE[nr - 1][1];
+  $('eapp').hidden = nr > 1 || ANDROID;
   $('esuche').hidden = true;
   $('eziele').hidden = nr < 3 || liste;
   $('einhalt').hidden = nr === 3 && !liste;

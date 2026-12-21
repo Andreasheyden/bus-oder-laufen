@@ -10,6 +10,7 @@ on:
       - '*.php'
       - '*.png'
       - '*.txt'
+      - '*.webp'
       - '*.xml'
       - .htaccess
       - .github/hochladen.sh

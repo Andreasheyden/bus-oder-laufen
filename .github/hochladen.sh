@@ -6,8 +6,10 @@ cd "$(dirname "$0")/.."
 
 SEITE=${SEITE:-https://www.busoderlaufen.de}
 # .htaccess kommt zuletzt, denn ein Fehler darin trifft die ganze Website.
-DATEIEN=(apg.png lfs.png icon.png schulen.json robots.txt sitemap.xml zahlen.php
-  datenschutz.html impressum.html ueber.html hilfe.html index.html .htaccess)
+DATEIEN=(apg.png lfs.png icon.png app-vorschau.png app-1-bus-oder-laufen.webp app-2-schule.webp
+  app-3-regen.webp app-4-losgehen.webp app-erinnerung.webp app-widget.webp
+  schulen.json robots.txt sitemap.xml zahlen.php
+  datenschutz.html impressum.html ueber.html hilfe.html app.html index.html .htaccess)
 VORHER=$(mktemp)
 
 if [ -z "${STRATO_PASSWORT:-}" ]; then
