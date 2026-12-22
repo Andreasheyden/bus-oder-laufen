@@ -1,6 +1,6 @@
 # Bus oder laufen?
 
-Womit bist du am schnellsten in der Schule? Die App vergleicht Bus und Bahn mit dem Fußweg und auf Wunsch mit dem Fahrrad. Für Berlin, Frankfurt, Köln und Stuttgart, mit Echtzeitdaten. Kostenlos, ohne Werbung, nicht kommerziell.
+Womit bist du am schnellsten in der Schule? Die App vergleicht Bus und Bahn mit dem Fußweg und auf Wunsch mit dem Fahrrad. Für Berlin, Frankfurt, Köln und Stuttgart, mit Echtzeitdaten, im Browser auch für Bielefeld nach Fahrplan. Kostenlos, ohne Werbung, nicht kommerziell.
 
 Web-App: https://www.busoderlaufen.de/ · [App für iPhone](https://apps.apple.com/de/app/bus-oder-laufen/id6849192961) · [Hilfe](https://www.busoderlaufen.de/hilfe.html) · [Wiki](https://github.com/andreasheyden/bus-oder-laufen/wiki)
 

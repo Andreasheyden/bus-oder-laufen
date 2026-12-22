@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-itunes-app" content="app-id=6849192961">
-<title>Bus oder laufen? Schulweg in Berlin, Frankfurt, Köln, Stuttgart</title>
+<title>Bus oder laufen? Schulweg in Berlin, Bielefeld, Frankfurt, Köln, Stuttgart</title>
 <meta name="application-name" content="Bus oder laufen?">
 <meta name="description" content="Bus, Bahn, Rad oder zu Fuß: „Bus oder laufen?“ zeigt live, womit du am schnellsten in der Schule bist. Im Browser und als iPhone-App, kostenlos.">
 <link rel="canonical" href="https://www.busoderlaufen.de/">
@@ -327,21 +327,24 @@ const VIERTEL = new Set(`
 const STRASSE = /^(Am|An|Auf|Im|In|Unter|Zum|Zur) |str\b|straße|platz|weg|allee|ring|gasse|gürtel|damm|ufer/i;
 const MEHRFACH = ['Berliner Str.', 'Frankfurter Str.', 'Hauptstr.', 'Mauspfad'];
 function haltestelle(name) {
-  const kurz = (name ?? 'unbekannt').replace(/^(Köln|Berlin|Stuttgart|Frankfurt( \(Main\)| am Main)?),? /, '').replace(' (Berlin)', '');
+  const kurz = (name ?? 'unbekannt').replace(/^(Köln|Berlin|Stuttgart|Frankfurt( \(Main\)| am Main)?|Bielefeld|Bi-[^, ]+),? /, '').replace(' (Berlin)', '');
   if (!name?.startsWith('Köln ')) return kurz;
   const [viertel] = kurz.split(' '), rest = kurz.slice(viertel.length + 1);
   if (!VIERTEL.has(viertel) || MEHRFACH.includes(rest)) return kurz;
   return rest.includes(viertel) || STRASSE.test(rest) ? rest : kurz;
 }
 
-// Nur Städte, für die Transitous nachweislich Echtzeitdaten liefert (geprüft am 19.12.2026).
+// Städte, für die Transitous nachweislich Echtzeitdaten liefert (geprüft am 19.12.2026).
+// Bielefeld läuft nur nach Fahrplan (live: false), weil moBiel kaum Live-Daten liefert (geprüft am 22.12.2026).
 const STAEDTE = [
   { id: 'berlin', name: 'Berlin', betrieb: 'BVG', land: 'BE', mitte: [52.52, 13.405] },
+  { id: 'bielefeld', name: 'Bielefeld', betrieb: 'moBiel', land: 'NW', mitte: [52.022, 8.533], live: false },
   { id: 'frankfurt', name: 'Frankfurt', betrieb: 'VGF', land: 'HE', mitte: [50.112, 8.683] },
   { id: 'koeln', name: 'Köln', betrieb: 'KVB', land: 'NW', mitte: [50.94, 6.96] },
   { id: 'stuttgart', name: 'Stuttgart', betrieb: 'SSB', land: 'BW', mitte: [48.777, 9.18] },
 ];
 const stadtMit = id => STAEDTE.find(s => s.id === id) ?? STAEDTE.find(s => s.id === 'koeln');
+const OHNE_LIVE = 'Zeiten laut Fahrplan, ohne Verspätungen'; // Kennzeichen der Städte mit live: false
 const UMKREIS_M = 60000; // weiter weg ergibt ein Vergleich mit dem Fußweg keinen Sinn
 
 // Fehler einer Schnittstelle, art: offline, verbindung, antwort, daten (echtzeit: nur die Live-Daten fehlen)
@@ -454,7 +457,7 @@ function trenne(ziel, schule, stadt, angeheftet) {
 
 // Hinweis bei einer Störung. Nennt immer Verkehrsbetrieb und Stadt. Ohne ziel ist die Adresssuche gescheitert, die wiederholt sich nicht von selbst.
 function hinweis(stadt, art, ziel) {
-  const kern = `Echtzeitdaten der ${stadt.betrieb} in ${stadt.name} sind gerade nicht verfügbar.`;
+  const kern = `${stadt.live === false ? 'Fahrplandaten' : 'Echtzeitdaten'} der ${stadt.betrieb} in ${stadt.name} sind gerade nicht verfügbar.`;
   if (art === 'echtzeit') return `${kern} Die Zeiten stammen aus dem Fahrplan.`;
   return [
     ziel?.schule && 'Für diese Schule konnten keine Verbindungen geladen werden.',
@@ -738,9 +741,9 @@ function fahrtZeilen({ hin, ab, warten, eta, fahrten }) {
 }
 
 // Pünktlichkeit der ersten Fahrt; die Ankunftszeiten rechnen Verspätungen bereits ein.
-function puenktlichkeit(fahrt) {
+function puenktlichkeit(fahrt, stadt) {
   const diff = Math.round((ms(fahrt.startTime) - ms(fahrt.scheduledStartTime)) / 60000);
-  if (!fahrt.realTime || !Number.isFinite(diff)) return { art: 'offen', text: 'Keine Live-Daten, Zeiten laut Fahrplan' };
+  if (!fahrt.realTime || !Number.isFinite(diff)) return { art: 'offen', text: stadt?.live === false ? OHNE_LIVE : 'Keine Live-Daten, Zeiten laut Fahrplan' };
   if (!diff) return { art: 'gut', text: 'Pünktlich (live)' };
   if (Math.abs(diff) > 90) return { art: 'gut', text: 'Abfahrt live gemeldet' }; // So viel ist fast immer eine falsch zugeordnete Planzeit.
   const zeiten = `${uhr(fahrt.startTime)} statt ${uhr(fahrt.scheduledStartTime)}`;
@@ -828,7 +831,7 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt
       titel = 'Ohne Bus und Bahn';
       grund = 'Die Verbindungen fehlen gerade, deshalb gibt es keine Empfehlung.';
     } else karten.push(karte('fahrt', nurBus ? '🚌' : nurBahn ? '🚋' : '🚌🚋', nurBus ? 'Bus' : nurBahn ? 'Bahn' : 'Bus und Bahn', fahrt && {
-      live: puenktlichkeit(fahrt.fahrten[0]),
+      live: puenktlichkeit(fahrt.fahrten[0], stadt),
       linie: linie(fahrt.fahrten[0]),
       linien: linien.join(' + '),
       ...(linien.length === 1 && { kurz: linien[0] }),
@@ -855,7 +858,8 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt
   }
   if (accuracy > 200) grund += ` Achtung: Dein Standort ist nur auf etwa ${Math.round(accuracy)} m genau.`;
 
-  const stoerung = da ? null : fehler ? fehler.art : fahrt?.ohneLive ? 'echtzeit' : null;
+  // In Städten ohne Live-Daten (live: false) ist das der Normalfall und keine Störung.
+  const stoerung = da ? null : fehler ? fehler.art : fahrt?.ohneLive && stadt.live !== false ? 'echtzeit' : null;
   return { ziel: ziel.name, ort, da, stoerung, wetterFehlt: !lage, stand: uhr(jetzt), titel, grund, ankunft: da || fehler ? null : etas[art], karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
 }
 
@@ -1478,7 +1482,7 @@ $('auswahl').onclick = e => { if (e.target === $('auswahl')) $('auswahl').close(
 
 function zeigeStaedte() {
   ansicht('Stadt wählen', STAEDTE.map(s => {
-    const t = el('span', s.name); t.append(el('small', `Echtzeitdaten der ${s.betrieb}`));
+    const t = el('span', s.name); t.append(el('small', s.live === false ? OHNE_LIVE : `Echtzeitdaten der ${s.betrieb}`));
     return zeile([t], () => waehleStadt(s), s.name, () => stadtEinstellungen(s), s.id === stadt.id);
   }));
 }
@@ -1492,7 +1496,7 @@ function stadtEinstellungen(s) {
     stadtEinstellungen(s);
   };
   ansicht(s.name, [
-    absatz('Verkehrsbetrieb', `${s.betrieb}, Echtzeitdaten über Transitous`),
+    absatz('Verkehrsbetrieb', s.live === false ? `${s.betrieb}, Fahrplandaten über Transitous. ${OHNE_LIVE}.` : `${s.betrieb}, Echtzeitdaten über Transitous`),
     absatz('Zuhause', z ? z.name : 'Noch keine Adresse'),
     ...(z ? [knopf('Adresse löschen', 'aktion', leeren('ziel'))] : []),
     absatz('Schule', sch ? schulname(sch) : 'Noch keine'),
@@ -1566,7 +1570,7 @@ const ETEXTE = [
   ['Zuhause und Schule', 'Dann schlägt dir die App beim Öffnen gleich das passende Ziel vor. Beides ist freiwillig und lässt sich später ändern.'],
 ];
 const NUTZEN = [
-  ['🚋', 'Bus und Bahn live', 'Echte Abfahrten mit Verspätungen für Berlin, Frankfurt, Köln und Stuttgart.'],
+  ['🚋', 'Bus und Bahn live', 'Echte Abfahrten mit Verspätungen für Berlin, Frankfurt, Köln und Stuttgart. In Bielefeld Zeiten laut Fahrplan.'],
   ['🚶', 'Lohnt sich das Warten?', 'Die App vergleicht mit dem Fußweg und warnt dich bei Regen. Hast du dein Fahrrad dabei, schalte es einfach dazu.'],
   ['🏠', 'Nach Hause und zur Schule', 'Beides liegt einen Tipp entfernt. Beim Öffnen schlägt die App das passende Ziel vor.'],
   ['⏱️', 'Rechtzeitig los', 'Ein Countdown zeigt, wann du losgehen musst. Mit einem Tipp sagst du per WhatsApp Bescheid, wann du ankommst.'],
@@ -1616,7 +1620,8 @@ function eStaedte() {
   const p = el('div', null, 'epunkt'), t = el('div');
   t.append(el('b', 'Bitte gib deinen Standort frei'), 'Die App vergleicht die Wege ab dort, wo du gerade bist. Nach „Weiter“ fragt dein Browser danach, bitte stimme zu. Der Standort wird nur zum Berechnen verwendet und nicht gespeichert.');
   p.append(symbol('📍'), t);
-  $('einhalt').replaceChildren(...STAEDTE.map(s => zeile([el('span', s.name)], () => { eStadt = s; eStaedte(); }, s.name, null, s.id === eStadt.id)), p);
+  const stadtName = s => { const t = el('span', s.name); if (s.live === false) t.append(el('small', OHNE_LIVE)); return t; };
+  $('einhalt').replaceChildren(...STAEDTE.map(s => zeile([stadtName(s)], () => { eStadt = s; eStaedte(); }, s.name, null, s.id === eStadt.id)), p);
 }
 function eSchulknopf() {
   $('eschule').textContent = eSchule ? schulname(eSchule) : 'Schule auswählen';
