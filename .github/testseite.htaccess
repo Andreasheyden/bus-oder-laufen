@@ -1,0 +1,25 @@
+# Testseite unter https://www.busoderlaufen.de/dev/ (Vorlage: .github/testseite.htaccess, testseite.sh lädt sie hoch).
+# Eigene Umschreibregeln, denn sobald hier RewriteEngine steht, gelten die der echten Seite in diesem Ordner nicht mehr.
+
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteBase /dev/
+
+# Nur unter www, denn nur dort gilt das Zertifikat (den Standort gibt es nur über https).
+# Andere Adressen, etwa dev.busoderlaufen.de, leiten hierher.
+RewriteCond %{HTTP_HOST} !^www\.busoderlaufen\.de$ [NC]
+RewriteRule ^(.*)$ https://www.busoderlaufen.de/dev/$1 [R=302,L]
+
+RewriteRule ^favicon\.ico$ icon.png [L]
+
+# Kurze Adressen ohne ".html", zum Beispiel /dev/impressum
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME}.html -f
+RewriteRule ^([a-z]+)$ $1.html [L]
+</IfModule>
+
+<IfModule mod_headers.c>
+# Nicht in Suchmaschinen, und immer der neueste Stand
+Header always set X-Robots-Tag "noindex, nofollow"
+Header set Cache-Control "no-cache"
+</IfModule>

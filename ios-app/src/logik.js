@@ -132,8 +132,8 @@ export const alsZiel = schule => ({ name: `${schule.n}, ${schule.a}`, pos: schul
 export const schulname = ziel => ziel.name.split(', ')[0];
 
 // „Bescheid geben“: fertiger Text zum Verschicken. Nennt nie eine Adresse, nur „nach Hause“ oder den Namen der Schule.
-export function nachricht({ karten }, ziel, zuhause) {
-  const karte = karten.find(k => k.empfohlen);
+export function nachricht({ karten }, ziel, zuhause, art) {
+  const karte = karten.find(k => (art ? k.art === art : k.empfohlen)); // ohne Angabe der empfohlene Weg
   if (!karte) return null;
   const wohin = ziel.name === zuhause?.name ? ' nach Hause' : ziel.schule ? ` zur Schule (${schulname(ziel)})` : '';
   const womit = karte.zeiten ? `${karte.linien} ab ${karte.haltestelle} um ${uhr(karte.zeiten.abfahrt)}`

@@ -1,0 +1,30 @@
+name: Testseite
+
+# Bringt jeden Push auf den Zweig dev auf die Testseite https://www.busoderlaufen.de/dev/ (für Suchmaschinen
+# gesperrt). Dort werden neue Fassungen abgenommen, bevor sie auf main und damit für alle online gehen.
+# Von Hand: Actions › Testseite › Run workflow
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: testseite
+
+jobs:
+  hochladen:
+    name: Testseite zu STRATO
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Hochladen und vergleichen
+        run: .github/testseite.sh
+        env:
+          STRATO_SERVER: ${{ secrets.STRATO_SERVER }}
+          STRATO_NUTZER: ${{ secrets.STRATO_NUTZER }}
+          STRATO_PASSWORT: ${{ secrets.STRATO_PASSWORT }}

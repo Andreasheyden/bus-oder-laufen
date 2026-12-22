@@ -6,6 +6,6 @@
     "testflight": { "distribution": "store", "autoIncrement": true }
   },
   "submit": {
-    "testflight": { "ios": { "language": "de-DE" } }
+    "testflight": { "ios": { "language": "de-DE", "ascAppId": "6849192961" } }
   }
 }

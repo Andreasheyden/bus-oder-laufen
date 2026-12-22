@@ -88,12 +88,12 @@
   .neben, .fenster .neben { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:46px; padding:8px 14px; border:1px solid #7d878c; background:#fff; color:var(--navy);
                             font:700 15px/1.3 Helvetica,Arial,sans-serif; text-transform:none; letter-spacing:0; text-decoration:none; overflow-wrap:anywhere; hyphens:auto; }
   #hier { margin-top:10px; }
-  /* Nur der Titel entscheidet, ob der Knopf daneben passt. Sonst rückt er darunter und wird breit. */
-  #empfehlung { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
-  #rat { flex:999 1 auto; }
-  #nach, #why { width:0; min-width:100%; }
-  #bescheid { flex:1 0 86px; flex-wrap:wrap; gap:2px 8px; width:auto; padding:8px; font-size:13px; text-align:center; overflow-wrap:normal; hyphens:manual; }
-  #bescheid .symbol { font-size:20px; line-height:1.1; }
+  /* Die Sprechblase unter den Wegen zeigt wörtlich, was per WhatsApp rausgeht. */
+  #blase { margin-top:14px; padding:12px; border:1px solid #7d878c; border-radius:14px; background:#fff; }
+  #blase p { margin:0 0 4px; font-size:13px; }
+  #blase .vorschau { margin-bottom:10px; color:var(--navy); font-size:15px; }
+  #blase .zeit { margin:0 0 10px; }
+  #bescheid .symbol { font-size:20px; line-height:1; }
   .akopf { display:flex; align-items:center; gap:4px; padding:6px 4px 6px 14px; color:var(--navy); font-family:var(--schmal); }
   .akopf h2 { flex:1; }
   .fenster .akopf button { width:44px; font-size:28px; line-height:1; }
@@ -147,9 +147,23 @@
   #cards { display:grid; gap:10px; }
   h1 { margin:0; color:var(--navy); font:500 36px/1.2 var(--schmal); }
   #why { margin:0; }
+  #wahlfrage { margin:14px 0 6px; color:var(--navy); font:500 18px/1.3 var(--schmal); }
   #vergleich { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; } /* bricht erst bei sehr großer Schrift um */
-  #vergleich > div { flex:1; min-width:min-content; display:flex; flex-direction:column; padding:8px 10px; border:1px solid var(--linie); background:#fff; font-size:15px; line-height:1.35; }
+  #wahlfrage + #vergleich { margin-top:0; }
+  #vergleich > * { position:relative; flex:1; min-width:min-content; display:flex; flex-direction:column; padding:8px; border:1px solid var(--linie); background:#fff; font-size:15px; line-height:1.35; }
   #vergleich > .best { border-color:var(--gold); background:var(--goldhell); }
+  /* Wählbar wie Auswahlfelder: ein Punkt je Weg, der gewählte mit dunklem Rahmen und der Spitze der Sprechblase */
+  #vergleich label { cursor:pointer; }
+  #vergleich input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; } /* deckt den Kasten ab, auch für VoiceOver */
+  .wname { display:flex; align-items:center; gap:5px; }
+  .punkt { flex:none; width:16px; height:16px; border:2px solid #7d878c; border-radius:50%; background:#fff; }
+  #vergleich > .an { outline:3px solid var(--navy); outline-offset:-3px; }
+  #vergleich > .an .punkt { border:5px solid var(--navy); }
+  #vergleich input:focus-visible + .wname .punkt { outline:3px solid var(--gold); outline-offset:2px; }
+  #vergleich > .an::after { content:""; position:absolute; z-index:1; left:50%; bottom:-22px; width:14px; height:14px; margin-left:-7px;
+                            border:solid #7d878c; border-width:1px 0 0 1px; background:#fff; transform:rotate(45deg); }
+  #vergleich.umbruch > .an::after { display:none; }
+  .empf { align-self:flex-start; margin-top:4px; padding:1px 6px; background:#ead9a8; color:#5c4300; font-size:12px; font-weight:700; }
   .wetter { font-size:15px; line-height:1.4; margin-top:4px; }
   .wetter.nass, .wetter.bald { display:flex; align-items:center; gap:10px; margin-top:10px; padding:8px 12px; font-weight:700; }
   .wetter.nass { background:#cfe3f8; color:#0b3a66; }
@@ -214,7 +228,6 @@
   <section id="result" hidden>
     <div id="empfehlung">
       <div id="rat"><div aria-live="polite"><p id="nach"></p><h1 id="head"></h1></div><p id="why"></p></div>
-      <a id="bescheid" class="neben" href="https://wa.me/" target="_blank" rel="noopener noreferrer" title="Öffnet WhatsApp mit einem fertigen Text"><span class="symbol" aria-hidden="true">💬</span><span>Per WhatsApp Bescheid geben</span></a>
     </div>
     <p id="puffer" role="status" hidden></p>
     <div id="antwort"></div>
@@ -266,7 +279,7 @@
 <footer>Daten: <a href="https://transitous.org/sources/">Transitous</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://open-meteo.com/">Open-Meteo</a>
   <div>Nicht kommerziell, kostenlos und ohne Werbung</div>
   <p id="appseite"><a href="app.html">Die App für iPhone</a></p>
-  <nav aria-label="Weitere Seiten"><span><a href="hilfe.html">Hilfe</a><a href="mailto:andreasheyden%2B2@gmail.com?subject=Feedback%20zu%20Bus%20oder%20laufen%3F%20(Web-App)">Feedback</a><a href="ueber.html">Über die App</a></span><span><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></span></nav></footer>
+  <nav aria-label="Weitere Seiten"><span><a href="hilfe.html">Hilfe</a><a href="mailto:andreasheyden%2B2@gmail.com?subject=Feedback%20zu%20Bus%20oder%20laufen%3F%20(Web-App)">Feedback</a><a href="ueber.html">Über die App</a><a href="https://www.instagram.com/busoderlaufen/">Instagram</a></span><span><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></span></nav></footer>
 
 <script type="module">
 // Fahrplan, Fußweg und Empfehlung. Bewusst ohne React, damit es einzeln testbar ist.
@@ -401,8 +414,8 @@ const alsZiel = schule => ({ name: `${schule.n}, ${schule.a}`, pos: schule.p, sc
 const schulname = ziel => ziel.name.split(', ')[0];
 
 // „Bescheid geben“: fertiger Text zum Verschicken. Nennt nie eine Adresse, nur „nach Hause“ oder den Namen der Schule.
-function nachricht({ karten }, ziel, zuhause) {
-  const karte = karten.find(k => k.empfohlen);
+function nachricht({ karten }, ziel, zuhause, art) {
+  const karte = karten.find(k => (art ? k.art === art : k.empfohlen)); // ohne Angabe der empfohlene Weg
   if (!karte) return null;
   const wohin = ziel.name === zuhause?.name ? ' nach Hause' : ziel.schule ? ` zur Schule (${schulname(ziel)})` : '';
   const womit = karte.zeiten ? `${karte.linien} ab ${karte.haltestelle} um ${uhr(karte.zeiten.abfahrt)}`
@@ -852,7 +865,7 @@ function merke(schluessel, wert) {
 const gueltig = z => Boolean(z?.name && z?.pos);
 
 // ---- Zähler: nur Tagessummen auf dem eigenen Webspace, ohne Kennung, Standort oder Ziel ----
-const ZAEHLER = location.hostname === 'www.busoderlaufen.de' ? '/zahlen.php' : null; // nicht beim Entwickeln und nicht in der Kopie bei GitHub
+const ZAEHLER = location.hostname === 'www.busoderlaufen.de' && !location.pathname.startsWith('/dev/') ? '/zahlen.php' : null; // nicht beim Entwickeln, nicht auf der Testseite /dev/ und nicht in der Kopie bei GitHub
 let summen = {}, sendTimer;
 function zaehle(was, anzahl = 1) {
   if (!ZAEHLER || !anzahl) return;
@@ -1055,31 +1068,90 @@ function symbol(zeichen, tag = 'span') {
   return e;
 }
 
-function countdownFeld() {
+// Trägt den Namen der Empfehlung, wenn man einen anderen Weg gewählt hat
+function countdownFeld(weg) {
   const zeit = el('div', null, 'zeit');
+  if (weg) zeit.dataset.weg = weg;
   zeit.append(el('span'), el('b'));
   return zeit;
 }
-// Das Wichtigste zuerst: Countdown und alle Ankunftszeiten nebeneinander
+
+// Welchen Weg man nimmt, tippt man bei den Ankunftszeiten an, anfangs ist es die Empfehlung.
+// Beim Auffrischen bleibt die Wahl, bei einem anderen Ziel und nach langer Pause nicht. Alte Zeiten lassen sich nicht wählen.
+let wegwahl = null;
+function gewaehlterWeg(e = ergebnis) {
+  if (!e || e.veraltet || !e.karten.some(k => k.empfohlen)) return null;
+  return (wegwahl?.ziel === e.ziel && e.karten.find(k => k.art === wegwahl.art && k.ankunft)) || e.karten.find(k => k.empfohlen);
+}
+
+// Das Wichtigste zuerst: Countdown und alle Ankunftszeiten nebeneinander, darunter der gewählte Weg als fertiger Text
 function antwort(e) {
-  const teile = [];
-  if (e.karten.some(k => k.empfohlen && k.zeiten)) teile.push(countdownFeld());
+  const teile = [], weg = gewaehlterWeg(e), empfohlen = e.karten.find(k => k.empfohlen);
+  // Der Countdown oben gehört zur Empfehlung und bleibt beim Umwählen stehen, damit nichts springt
+  if (empfohlen?.zeiten) teile.push(countdownFeld(weg && weg !== empfohlen ? empfohlen.kurz : null));
   if (!e.da) {
     const v = el('div', null, e.veraltet ? 'alt' : '');
     v.id = 'vergleich';
+    if (weg) {
+      const frage = el('p', 'Welchen Weg nimmst du?');
+      frage.id = 'wahlfrage';
+      teile.push(frage);
+      v.setAttribute('role', 'radiogroup');
+      v.setAttribute('aria-labelledby', 'wahlfrage');
+    }
     for (const k of e.karten) { // schon sortiert: Empfehlung zuerst, dann nach Ankunft
-      const f = el('div', null, k.empfohlen ? 'best' : ''), spaet = zurSchule(k.ankunft)?.art === 'spaet', name = el('span');
-      f.setAttribute('role', 'group');
-      f.setAttribute('aria-label', `${k.kurz}: ${k.eta === '–' ? k.info : `Ankunft ${k.eta}`}${k.empfohlen ? ', Empfehlung' : ''}${spaet ? ', zu spät zur Schule' : ''}`);
+      const spaet = zurSchule(k.ankunft)?.art === 'spaet', waehlbar = weg && k.ankunft;
+      const f = el(waehlbar ? 'label' : 'div', null, `${k.empfohlen ? 'best' : ''}${k === weg ? ' an' : ''}`.trim());
+      const name = el('span', null, 'wname');
+      const text = `${k.kurz}: ${k.eta === '–' ? k.info : `Ankunft ${k.eta}`}${k.empfohlen ? ', Empfehlung' : ''}${spaet ? ', zu spät zur Schule' : ''}`;
+      if (waehlbar) {
+        const r = el('input');
+        r.type = 'radio'; r.name = 'weg'; r.value = k.art; r.checked = k === weg;
+        r.setAttribute('aria-label', text);
+        name.append(el('span', null, 'punkt'));
+        f.append(r);
+      } else {
+        f.setAttribute('role', 'group');
+        f.setAttribute('aria-label', text);
+      }
       name.append(symbol(k.symbol), ` ${k.kurz}`);
-      f.append(name, el('span', k.eta, 'eta'));
-      if (spaet) f.append(el('b', 'Zu spät', 'zuspaet'));
+      const inhalt = [name, el('span', k.eta, 'eta')];
+      if (weg && k.empfohlen) inhalt.push(el('b', 'Empfehlung', 'empf'));
+      if (spaet) inhalt.push(el('b', 'Zu spät', 'zuspaet'));
+      if (waehlbar) inhalt.forEach(t => t.setAttribute('aria-hidden', 'true')); // vorgelesen wird das Auswahlfeld
+      f.append(...inhalt);
       v.append(f);
     }
     teile.push(v);
+    if (weg) teile.push(blase(e, weg));
   }
   return teile;
 }
+
+// Die Sprechblase zeigt wörtlich, was rausgeht, und mit ihrer Spitze auf den gewählten Weg.
+// Verschickt wird der Text erst in WhatsApp. Dort wählt man auch, wer ihn bekommt.
+function blase(e, weg) {
+  const text = nachricht(e, ziel, zuhause, weg.art), b = el('div'), a = el('a', null, 'neben');
+  b.id = 'blase';
+  a.id = 'bescheid'; a.href = whatsapp(text); a.target = '_blank'; a.rel = 'noopener noreferrer';
+  a.title = 'Öffnet WhatsApp mit einem fertigen Text';
+  a.append(symbol('💬'), el('span', `${weg.kurz} per WhatsApp senden`));
+  if (weg.zeiten && !weg.empfohlen) b.append(countdownFeld()); // in der Blase, damit oben beim Umwählen nichts springt
+  b.append(el('p', 'Diese Nachricht geht per WhatsApp raus:'), el('p', `„${text}“`, 'vorschau'), a);
+  return b;
+}
+$('antwort').addEventListener('change', ev => {
+  if (ev.target.name !== 'weg' || !ergebnis) return;
+  wegwahl = { ziel: ergebnis.ziel, art: ev.target.value };
+  zeige(ergebnis);
+});
+
+// Bei sehr großer Schrift brechen die Wege um, dann zeigte die Spitze der Sprechblase ins Leere.
+function umbruchPruefen() {
+  const v = $('vergleich');
+  if (v) v.classList.toggle('umbruch', [...v.children].some(c => c.offsetTop !== v.firstElementChild.offsetTop));
+}
+if (window.ResizeObserver) new ResizeObserver(umbruchPruefen).observe($('antwort'));
 
 // Eingeklappt bleibt alles Wichtige sichtbar: Verspätung und Regen. Ein Tipp zeigt den genauen Weg.
 const aufgeklappt = new Set();
@@ -1099,7 +1171,7 @@ function karteZeigen(k) {
   kopf.append(kern);
   if (!mehr) return c;
   const innen = el('div', null, 'mehr');
-  if (k.zeiten && !k.empfohlen) innen.append(countdownFeld());
+  if (k.zeiten && !k.empfohlen && k !== gewaehlterWeg()) innen.append(countdownFeld()); // sonst steht er oben oder in der Sprechblase
   if (k.zeilen.length) {
     const ol = el('ol');
     for (const [was, wert] of k.zeilen) { const li = el('li'); li.append(el('span', was), el('span', wert)); ol.append(li); }
@@ -1129,15 +1201,16 @@ function melde(art, betroffen) {
 
 function zeige(e) {
   ergebnis = e;
+  if (wegwahl?.ziel !== e.ziel) wegwahl = null; // anderes Ziel: wieder die Empfehlung
   if ($('head').textContent !== e.titel) $('head').textContent = e.titel;
   $('why').textContent = e.grund;
-  // Verschickt wird der Text erst in WhatsApp. Dort wählt man auch, wer ihn bekommt.
-  const text = nachricht(e, ziel, zuhause);
-  $('bescheid').hidden = !text;
-  if (text) $('bescheid').href = whatsapp(text);
   $('ort').textContent = e.ort ? `📍 ${e.ort}` : '';
   $('neu').setAttribute('aria-label', `Standort aktualisieren${e.ort ? `, zuletzt ${e.ort}` : ''}`);
+  const fokus = document.activeElement?.name === 'weg' ? 'input[name="weg"]:checked' // bleibt beim Auffrischen und Umwählen erhalten
+    : document.activeElement?.id === 'bescheid' ? '#bescheid' : null;
   $('antwort').replaceChildren(...antwort(e));
+  if (fokus) $('antwort').querySelector(fokus)?.focus({ preventScroll: true });
+  umbruchPruefen();
   const imFokus = document.activeElement?.closest('#cards details')?.dataset.art; // bleibt beim Auffrischen erhalten
   $('cards').replaceChildren(...e.karten.map(karteZeigen));
   if (imFokus) $('cards').querySelector(`[data-art="${imFokus}"] summary`)?.focus({ preventScroll: true });
@@ -1153,7 +1226,7 @@ function ticken() {
   const stand = zeiten && countdown(zeiten, Date.now());
   const feld = document.querySelector('.zeit');
   if (feld) {
-    feld.children[0].textContent = stand ? stand.was : 'Abgefahren';
+    feld.children[0].textContent = `${feld.dataset.weg ? `${feld.dataset.weg}: ` : ''}${stand ? stand.was : 'Abgefahren'}`;
     feld.children[1].textContent = stand ? stand.wert : '';
   }
   const seit = Date.now() - letzterVersuch;
@@ -1170,6 +1243,7 @@ async function auffrischen() {
   // Nach langer Pause ist man meist woanders, dann gilt wieder der Vorschlag.
   const neuVorschlagen = Date.now() - letzterVersuch > PAUSE_MS && (istZiel(zuhause) || istZiel(schule)) && !geaendert() && !anders;
   aktiv = true; letzterVersuch = Date.now(); runden++;
+  if (neuVorschlagen) wegwahl = null; // nach langer Pause gilt auch wieder die empfohlene Wahl
   if (neuVorschlagen && ergebnis) zeige(alsVeraltet(ergebnis));
   let wohin = ziel;
   const wechsle = () => {
