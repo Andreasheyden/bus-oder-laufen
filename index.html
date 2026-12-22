@@ -290,7 +290,7 @@
 <footer>Daten: <a href="https://transitous.org/sources/">Transitous</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://open-meteo.com/">Open-Meteo</a>
   <div>Nicht kommerziell, kostenlos und ohne Werbung</div>
   <p id="appseite"><a href="app.html">Die App für iPhone</a></p>
-  <nav aria-label="Weitere Seiten"><span><a href="hilfe.html">Hilfe</a><a href="variablen/">Eigenes Tempo</a><a href="mailto:andreasheyden%2B2@gmail.com?subject=Feedback%20zu%20Bus%20oder%20laufen%3F%20(Web-App)">Feedback</a><a href="ueber.html">Über die App</a><a href="https://www.instagram.com/busoderlaufen/">Instagram</a></span><span><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></span></nav></footer>
+  <nav aria-label="Weitere Seiten"><span><a href="hilfe.html">Hilfe</a><a href="mailto:andreasheyden%2B2@gmail.com?subject=Feedback%20zu%20Bus%20oder%20laufen%3F%20(Web-App)">Feedback</a><a href="ueber.html">Über die App</a><a href="https://www.instagram.com/busoderlaufen/">Instagram</a></span><span><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></span></nav></footer>
 
 <script type="module">
 // Fahrplan, Fußweg und Empfehlung. Bewusst ohne React, damit es einzeln testbar ist.
@@ -302,9 +302,9 @@ const RAD_ZUSCHLAG_S = 120; // auf- und abschließen
 const SCHON_DA_M = 100;
 const VERKEHRSMITTEL = 'BUS,TRAM,SUBWAY,SUBURBAN,REGIONAL_RAIL,REGIONAL_FAST_RAIL'; // ohne Fernzüge
 const API = 'https://api.transitous.org/api';
-// Eigenes Tempo in km/h, nur auf der Testseite unter variablen/ einstellbar (dort dieselben Werte). Ohne eigenes
-// Tempo fehlt die Angabe in der Abfrage, und Transitous rechnet wie die Live-Seite mit 1,2 m/s (4,3 km/h) zu Fuß
-// und 4,2 m/s (15 km/h) auf dem Rad.
+// Eigenes Tempo in km/h, einstellbar auf der Seite variablen/ (nirgends verlinkt, dort dieselben Werte). Ohne
+// eigenes Tempo fehlt die Angabe in der Abfrage, und Transitous rechnet mit 1,2 m/s (4,3 km/h) zu Fuß und
+// 4,2 m/s (15 km/h) auf dem Rad.
 const TEMPO = { gehen: { standard: 4.3, von: 3, bis: 7 }, rad: { standard: 15, von: 8, bis: 30 } };
 const tempoAngabe = (name, wert) => (wert ? { [name]: Math.round((wert / 3.6) * 1000) / 1000 } : {}); // in m/s
 
@@ -903,7 +903,7 @@ function merke(schluessel, wert) {
   try { localStorage.setItem(schluessel, JSON.stringify(wert)); return true; } catch { return false; } // dann nur bis zum Schließen
 }
 const gueltig = z => Boolean(z?.name && z?.pos);
-// Eigenes Tempo von der Seite variablen/ (nur auf der Testseite). Werte außerhalb der Regler zählen nicht.
+// Eigenes Tempo von der Seite variablen/. Werte außerhalb der Regler zählen nicht.
 function meinTempo() {
   const gespeichert = lade('tempo');
   const tempo = {};

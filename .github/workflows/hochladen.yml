@@ -12,6 +12,7 @@ on:
       - '*.txt'
       - '*.webp'
       - '*.xml'
+      - 'variablen/**'
       - .htaccess
       - .github/hochladen.sh
       - .github/strato.pub
