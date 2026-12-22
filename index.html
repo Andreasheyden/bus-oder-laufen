@@ -428,8 +428,8 @@ const schulname = ziel => ziel.name.split(', ')[0];
 function nachricht({ karten }, ziel, zuhause, art) {
   const karte = karten.find(k => (art ? k.art === art : k.empfohlen)); // ohne Angabe der empfohlene Weg
   if (!karte) return null;
-  const wohin = ziel.name === zuhause?.name ? ' nach Hause' : ziel.schule ? ` zur Schule (${schulname(ziel)})` : '';
-  const womit = karte.zeiten ? `${karte.linien} ab ${karte.haltestelle} um ${uhr(karte.zeiten.abfahrt)}`
+  const wohin = ziel.name === zuhause?.name ? ' nach Hause' : ziel.schule ? ' zur Schule' : ''; // welche Schule, wissen die Eltern
+  const womit = karte.zeiten ? `Ich fahre ${karte.titel === 'Bus' ? 'mit dem Bus' : karte.titel === 'Bahn' ? 'mit der Bahn' : 'mit Bus und Bahn'}` // ohne Linien und Haltestelle
     : karte.titel === 'Fahrrad' ? 'Ich nehme das Rad' : 'Ich laufe';
   return `Ich mache mich auf den Weg${wohin}. ${womit}, Ankunft etwa ${karte.eta}.`;
 }
