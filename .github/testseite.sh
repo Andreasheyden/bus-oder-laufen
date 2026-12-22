@@ -2,7 +2,7 @@
 # Lädt den Zweig dev auf die Testseite https://www.busoderlaufen.de/dev/ (Ordner dev im Webspace).
 # Dort werden neue Fassungen abgenommen, bevor sie mit einem Push auf main für alle online gehen.
 # Dieselben Dateien wie in hochladen.sh, aber ohne Zähler, robots.txt und sitemap.xml. Jede Seite bekommt
-# noindex und unten ein Band „Testversion“. Die .htaccess der Testseite sperrt sie zusätzlich für Suchmaschinen.
+# noindex und oben eine Leiste „Testversion“. Die .htaccess der Testseite sperrt sie zusätzlich für Suchmaschinen.
 # Ausprobieren ohne Hochladen: TROCKEN=1 .github/testseite.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -17,7 +17,8 @@ fi
 # Die Testfassung entsteht in einem eigenen Ordner, die Dateien im Repo bleiben, wie sie sind.
 T=$(mktemp -d)
 STAND=$(TZ=Europe/Berlin git log -1 --date=format-local:'%d.%m. %H:%M' --format='%cd, %h')
-BAND="<div style=\"position:fixed;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99999;padding:3px 10px;border-radius:10px;background:#9c1c10;color:#fff;font:700 12px/1.4 Helvetica,Arial,sans-serif;white-space:nowrap;pointer-events:none;opacity:.9\">Testversion · $STAND</div>"
+# Die Leiste steht ganz oben im Fluss der Seite und verdeckt deshalb nichts.
+BAND="<div style=\"padding:calc(2px + env(safe-area-inset-top)) 8px 2px;background:#9c1c10;color:#fff;text-align:center;font:700 12px/1.5 Helvetica,Arial,sans-serif\">Testversion · $STAND</div>"
 TEST=()
 for datei in "${DATEIEN[@]}"; do
   case $datei in zahlen.php | robots.txt | sitemap.xml | .htaccess) continue ;; esac
@@ -25,9 +26,9 @@ for datei in "${DATEIEN[@]}"; do
   TEST+=("$datei")
 done
 for seite in "$T"/*.html; do
-  BAND=$BAND perl -0pi -e 's{<head>}{<head>\n<meta name="robots" content="noindex, nofollow">}; s{</body>}{$ENV{BAND}\n</body>}' "$seite"
+  BAND=$BAND perl -0pi -e 's{<head>}{<head>\n<meta name="robots" content="noindex, nofollow">}; s{(<body[^>]*>)}{$1\n$ENV{BAND}}' "$seite"
   if ! grep -q 'content="noindex, nofollow"' "$seite" || ! grep -q 'Testversion · ' "$seite"; then
-    echo "::error::$(basename "$seite"): noindex oder Band fehlt."
+    echo "::error::$(basename "$seite"): noindex oder Leiste fehlt."
     exit 1
   fi
 done
