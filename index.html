@@ -694,13 +694,22 @@ function countdown({ losgehen, spaetestens, abfahrt }, jetzt) {
   return null;
 }
 
+// Transitous liefert ab und zu kaputte Abschnitte: Ankunft nicht nach der Abfahrt, oder ohne Live-Daten andere Zeiten als
+// im Fahrplan (22.12.2026, Köln: Bahn 7 ab 09:18 statt 09:23, Ankunft 09:18). Die Ankunft wäre falsch, die Verbindung fällt weg.
+function kaputt(l) {
+  if (l.mode === 'WALK') return false;
+  const ab = ms(l.startTime), an = ms(l.endTime);
+  if (!(an > ab)) return true;
+  return !l.realTime && (ab !== ms(l.scheduledStartTime) || an !== ms(l.scheduledEndTime));
+}
+
 async function besteFahrt(von, jetzt, ziel) {
   const plan = await fahrplan(von, jetzt, ziel);
   if (!Array.isArray(plan?.itineraries)) throw unlesbar();
   const auswahl = plan.itineraries
     .map(it => {
       const i = it.legs.findIndex(l => l.mode !== 'WALK');
-      if (i < 0 || it.legs.some(l => l.cancelled)) return null;
+      if (i < 0 || it.legs.some(l => l.cancelled || kaputt(l))) return null;
       const fahrten = it.legs.filter(l => l.mode !== 'WALK');
       const hin = it.legs.slice(0, i).reduce((a, l) => a + l.duration, 0);
       const ab = ms(fahrten[0].startTime);
