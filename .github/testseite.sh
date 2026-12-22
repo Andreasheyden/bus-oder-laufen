@@ -76,11 +76,21 @@ online() { curl -fsS --compressed --retry 3 --retry-delay 3 --max-time 20 "$SEIT
   done
 } | strato
 
+# Vergleicht eine Datei online mit der hochgeladenen. Hakt die Verbindung kurz, gibt es zwei weitere Versuche.
+gleich() {
+  local versuch
+  for versuch in 1 2 3; do
+    online "$1" > "$T/.online" && cmp -s "$T/.online" "$T/$1" && return 0
+    [ $versuch = 3 ] || sleep 5
+  done
+  echo "Online $(($(wc -c < "$T/.online"))) statt $(($(wc -c < "$T/$1"))) Bytes."
+  return 1
+}
 fehler=0
 for datei in "${TEST[@]}"; do
   case $datei in .htaccess) continue ;; esac
-  if ! online "$datei" | cmp -s - "$T/$datei"; then
-    echo "::error::$datei ist auf der Testseite nicht auf dem neuen Stand."
+  if ! antwort=$(gleich "$datei"); then
+    echo "::error::$datei ist auf der Testseite nicht auf dem neuen Stand. $antwort"
     fehler=1
   fi
 done
