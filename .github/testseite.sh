@@ -3,6 +3,7 @@
 # Dort werden neue Fassungen abgenommen, bevor sie mit einem Push auf main für alle online gehen.
 # Dieselben Dateien wie in hochladen.sh, aber ohne Zähler, robots.txt und sitemap.xml. Jede Seite bekommt
 # noindex und oben eine Leiste „Testversion“. Die .htaccess der Testseite sperrt sie zusätzlich für Suchmaschinen.
+# Dazu kommen Seiten, die es nur hier gibt (NUR_TEST), etwa /dev/variablen/ für das eigene Tempo.
 # Ausprobieren ohne Hochladen: TROCKEN=1 .github/testseite.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,6 +14,8 @@ if [ "${#DATEIEN[@]}" -lt 5 ]; then
   echo "::error::Die Dateiliste aus hochladen.sh fehlt."
   exit 1
 fi
+# Seiten nur für die Testseite, jede in einem eigenen Ordner
+NUR_TEST=(variablen/index.html)
 
 # Die Testfassung entsteht in einem eigenen Ordner, die Dateien im Repo bleiben, wie sie sind.
 T=$(mktemp -d)
@@ -20,15 +23,18 @@ STAND=$(TZ=Europe/Berlin git log -1 --date=format-local:'%d.%m. %H:%M' --format=
 # Die Leiste steht ganz oben im Fluss der Seite und verdeckt deshalb nichts.
 BAND="<div style=\"padding:calc(2px + env(safe-area-inset-top)) 8px 2px;background:#9c1c10;color:#fff;text-align:center;font:700 12px/1.5 Helvetica,Arial,sans-serif\">Testversion · $STAND</div>"
 TEST=()
-for datei in "${DATEIEN[@]}"; do
+for datei in "${DATEIEN[@]}" "${NUR_TEST[@]}"; do
   case $datei in zahlen.php | robots.txt | sitemap.xml | .htaccess) continue ;; esac
-  cp "$datei" "$T/"
+  mkdir -p "$T/$(dirname "$datei")"
+  cp "$datei" "$T/$datei"
   TEST+=("$datei")
 done
-for seite in "$T"/*.html; do
+for datei in "${TEST[@]}"; do
+  case $datei in *.html) ;; *) continue ;; esac
+  seite=$T/$datei
   BAND=$BAND perl -0pi -e 's{<head>}{<head>\n<meta name="robots" content="noindex, nofollow">}; s{(<body[^>]*>)}{$1\n$ENV{BAND}}' "$seite"
   if ! grep -q 'content="noindex, nofollow"' "$seite" || ! grep -q 'Testversion · ' "$seite"; then
-    echo "::error::$(basename "$seite"): noindex oder Leiste fehlt."
+    echo "::error::$datei: noindex oder Leiste fehlt."
     exit 1
   fi
 done
@@ -63,7 +69,11 @@ online() { curl -fsS --compressed --retry 3 --retry-delay 3 --max-time 20 "$SEIT
   echo "-mkdir dev"
   echo "cd dev"
   echo "lcd $T"
-  printf 'put %s\n' "${TEST[@]}"
+  # Immer mit Ziel, denn ohne legt sftp eine Datei aus einem Unterordner direkt in den Ordner dev.
+  for datei in "${TEST[@]}"; do
+    case $datei in */*) echo "-mkdir ${datei%/*}" ;; esac
+    echo "put $datei $datei"
+  done
 } | strato
 
 fehler=0
