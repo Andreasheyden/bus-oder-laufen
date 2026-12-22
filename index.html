@@ -90,8 +90,7 @@
   #hier { margin-top:10px; }
   /* Die Sprechblase zeigt wörtlich, was per WhatsApp rausgeht. */
   #blase { position:relative; padding:12px; border:1px solid #7d878c; border-radius:14px; background:#fff; }
-  #blase p { margin:0 0 4px; font-size:13px; }
-  #blase .vorschau { margin-bottom:10px; color:var(--navy); font-size:15px; }
+  #blase .vorschau { margin:0 0 10px; color:var(--navy); font-size:15px; }
   #blase .zeit { margin:0 0 10px; }
   #bescheid .symbol { font-size:20px; line-height:1; }
   .akopf { display:flex; align-items:center; gap:4px; padding:6px 4px 6px 14px; color:var(--navy); font-family:var(--schmal); }
@@ -1154,7 +1153,7 @@ function blase(e, weg) {
   a.title = 'Öffnet WhatsApp mit einem fertigen Text';
   a.append(symbol('💬'), el('span', `${weg.kurz} per WhatsApp senden`));
   if (weg.zeiten && !weg.empfohlen) b.append(countdownFeld()); // in der Blase, damit oben beim Umwählen nichts springt
-  b.append(el('p', 'Diese Nachricht geht per WhatsApp raus:'), el('p', `„${text}“`, 'vorschau'), a);
+  b.append(el('p', `„${text}“`, 'vorschau'), a); // der Knopf darunter sagt, dass der Text per WhatsApp rausgeht
   return b;
 }
 $('antwort').addEventListener('change', ev => {
