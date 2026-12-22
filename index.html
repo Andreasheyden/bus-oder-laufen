@@ -302,6 +302,11 @@ const RAD_ZUSCHLAG_S = 120; // auf- und abschließen
 const SCHON_DA_M = 100;
 const VERKEHRSMITTEL = 'BUS,TRAM,SUBWAY,SUBURBAN,REGIONAL_RAIL,REGIONAL_FAST_RAIL'; // ohne Fernzüge
 const API = 'https://api.transitous.org/api';
+// Eigenes Tempo in km/h, einstellbar auf der Seite variablen/ (nirgends verlinkt, dort dieselben Werte). Ohne
+// eigenes Tempo fehlt die Angabe in der Abfrage, und Transitous rechnet mit 1,2 m/s (4,3 km/h) zu Fuß und
+// 4,2 m/s (15 km/h) auf dem Rad.
+const TEMPO = { gehen: { standard: 4.3, von: 3, bis: 7 }, rad: { standard: 15, von: 8, bis: 30 } };
+const tempoAngabe = (name, wert) => (wert ? { [name]: Math.round((wert / 3.6) * 1000) / 1000 } : {}); // in m/s
 
 const ms = t => new Date(t).getTime();
 const uhr = t =>
@@ -310,6 +315,7 @@ const min = s => `${Math.max(0, Math.round(s / 60))} min`;
 // Dauer zwischen zwei Zeitpunkten nach den angezeigten Uhrzeiten, also ohne Sekunden. So passen Satz, Uhrzeiten und Minuten immer zusammen.
 const spanne = (von, bis) => min((Math.floor(bis / 60000) - Math.floor(von / 60000)) * 60);
 const km = m => `${(m / 1000).toFixed(1).replace('.', ',').replace(',0', '')} km`;
+const kmh = (art, wert) => `${wert.toFixed(art === 'gehen' ? 1 : 0).replace('.', ',')} km/h`;
 
 // Haltestellennamen ohne Stadt. Köln nennt zusätzlich den Stadtteil: „Köln Lindenthal Kitschburger Str.“
 // Er entfällt bei Straßen und Plätzen und wenn er im Namen noch einmal vorkommt („Mülheim Bf Mülheim“), sonst bleibt er stehen.
@@ -655,23 +661,26 @@ async function ortsname(latitude, longitude, accuracy) {
 // Fuß- und Radweg bleiben gleich, solange man am selben Ort ist. Beim Auffrischen fragt die App dann nur den Fahrplan neu ab.
 const GLEICHER_ORT_M = 50;
 const wege = {}; // je modus der zuletzt geholte
-// modus: WALK oder BIKE
-async function direktweg(von, nach, modus) {
+// modus: WALK oder BIKE, tempo: eigenes Tempo in km/h oder leer
+async function direktweg(von, nach, modus, tempo) {
   const alt = wege[modus];
-  if (alt?.nach === nach && abstand(...punkt(alt.von), ...punkt(von)) < GLEICHER_ORT_M) return alt.weg;
+  if (alt?.nach === nach && alt.tempo === tempo && abstand(...punkt(alt.von), ...punkt(von)) < GLEICHER_ORT_M) return alt.weg;
   const plan = await api('v5/plan', {
     fromPlace: von, toPlace: nach, directModes: modus, transitModes: '', maxDirectTime: 21600,
+    ...tempoAngabe(modus === 'BIKE' ? 'cyclingSpeed' : 'pedestrianSpeed', tempo),
   });
   const treffer = plan.direct?.[0];
   if (!treffer) return null;
   const weg = { s: treffer.duration, m: treffer.legs.reduce((a, l) => a + (l.distance || 0), 0) };
-  wege[modus] = { von, nach, weg };
+  wege[modus] = { von, nach, tempo, weg };
   return weg;
 }
 
-const fahrplan = (von, jetzt, ziel) => api('v5/plan', {
+// gehen: eigenes Tempo zu Fuß oder leer. Es gilt auch für die Wege zu und von den Haltestellen.
+const fahrplan = (von, jetzt, ziel, gehen) => api('v5/plan', {
   fromPlace: von, toPlace: ziel.pos, time: new Date(jetzt).toISOString(),
   transitModes: VERKEHRSMITTEL, directModes: '', numItineraries: 6, maxPreTransitTime: 1800, maxPostTransitTime: 1800,
+  ...tempoAngabe('pedestrianSpeed', gehen),
 });
 
 const linie = f => {
@@ -705,8 +714,8 @@ function kaputt(l) {
   return !l.realTime && (ab !== ms(l.scheduledStartTime) || an !== ms(l.scheduledEndTime));
 }
 
-async function besteFahrt(von, jetzt, ziel) {
-  const plan = await fahrplan(von, jetzt, ziel);
+async function besteFahrt(von, jetzt, ziel, gehen) {
+  const plan = await fahrplan(von, jetzt, ziel, gehen);
   if (!Array.isArray(plan?.itineraries)) throw unlesbar();
   const auswahl = plan.itineraries
     .map(it => {
@@ -782,16 +791,16 @@ function begruende(art, etas, ohneFussweg) {
 }
 
 // Liefert alles, was die Oberfläche anzeigt, fertig formuliert.
-async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt) {
+async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt, tempo = {}) {
   if (abstand(latitude, longitude, ...stadt.mitte) > UMKREIS_M) {
     throw new Error(`Du bist gerade nicht in der Nähe von ${stadt.name}. Oben neben dem Titel kannst du die Stadt wechseln.`);
   }
   const jetzt = Date.now();
   const von = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
   const [[fahrt, fehler], [fuss, fussFehler], [rad, radFehler], lage, ort] = await Promise.all([
-    versuche(besteFahrt(von, jetzt, ziel)),
-    versuche(direktweg(von, ziel.pos, 'WALK')),
-    versuche(mitRad ? direktweg(von, ziel.pos, 'BIKE') : null),
+    versuche(besteFahrt(von, jetzt, ziel, tempo.gehen)),
+    versuche(direktweg(von, ziel.pos, 'WALK', tempo.gehen)),
+    versuche(mitRad ? direktweg(von, ziel.pos, 'BIKE', tempo.rad) : null),
     wetter(latitude, longitude),
     ortsname(latitude, longitude, accuracy),
   ]);
@@ -822,7 +831,8 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt
   const karten = [karte('fuss', '🚶', 'Zu Fuß', {
     wetter: wetterUnterwegs(lage, jetzt, etas.fuss),
     ...(fuss && {
-      zeilen: [['Direkt zum Ziel', fuss.m < 1000 ? `${Math.round(fuss.m / 10) * 10} m` : km(fuss.m)]],
+      zeilen: [['Direkt zum Ziel', fuss.m < 1000 ? `${Math.round(fuss.m / 10) * 10} m` : km(fuss.m)],
+        ...(tempo.gehen ? [['Dein Tempo', kmh('gehen', tempo.gehen)]] : [])],
       maps: { text: 'Route in Google Maps', url: route(ziel.pos) },
     }),
   })];
@@ -861,7 +871,8 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, mitRad, stadt
       karten.push(karte('rad', '🚲', 'Fahrrad', {
         wetter: wetterUnterwegs(lage, jetzt, etas.rad, true),
         ...(rad && {
-          zeilen: [[`Direkt zum Ziel, ${km(rad.m)}`, spanne(jetzt, jetzt + rad.s * 1000)], ['Auf- und abschließen', min(RAD_ZUSCHLAG_S)]],
+          zeilen: [[`Direkt zum Ziel, ${km(rad.m)}`, spanne(jetzt, jetzt + rad.s * 1000)],
+            ...(tempo.rad ? [['Dein Tempo', kmh('rad', tempo.rad)]] : []), ['Auf- und abschließen', min(RAD_ZUSCHLAG_S)]],
           maps: { text: 'Fahrradroute in Google Maps', url: route(ziel.pos, 'bicycling') },
         }),
       }));
@@ -888,6 +899,16 @@ function merke(schluessel, wert) {
   try { localStorage.setItem(schluessel, JSON.stringify(wert)); return true; } catch { return false; } // dann nur bis zum Schließen
 }
 const gueltig = z => Boolean(z?.name && z?.pos);
+// Eigenes Tempo von der Seite variablen/. Werte außerhalb der Regler zählen nicht.
+function meinTempo() {
+  const gespeichert = lade('tempo');
+  const tempo = {};
+  for (const [art, { von, bis }] of Object.entries(TEMPO)) {
+    const wert = gespeichert?.[art];
+    if (typeof wert === 'number' && wert >= von && wert <= bis) tempo[art] = wert;
+  }
+  return tempo;
+}
 
 // ---- Zähler: nur Tagessummen auf dem eigenen Webspace, ohne Kennung, Standort oder Ziel ----
 const ZAEHLER = location.hostname === 'www.busoderlaufen.de' && !location.pathname.startsWith('/dev/') ? '/zahlen.php' : null; // nicht beim Entwickeln, nicht auf der Testseite /dev/ und nicht in der Kopie bei GitHub
@@ -907,7 +928,7 @@ function sendeSummen() {
 async function rechne(position, wohin) {
   zaehle('vergleich');
   try {
-    const neu = await vergleiche(position, wohin, $('rad').checked, stadt);
+    const neu = await vergleiche(position, wohin, $('rad').checked, stadt, meinTempo());
     if (neu.wetterFehlt) zaehle('wetter');
     return neu;
   } finally {
