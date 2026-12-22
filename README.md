@@ -1,6 +1,6 @@
 # Bus oder laufen?
 
-Womit bist du am schnellsten in der Schule? Die App vergleicht Bus und Bahn mit dem Fußweg und auf Wunsch mit dem Fahrrad. Für Berlin, Frankfurt, Köln und Stuttgart, mit Echtzeitdaten, im Browser auch für Bielefeld nach Fahrplan. Kostenlos, ohne Werbung, nicht kommerziell.
+Womit bist du am schnellsten in der Schule? Die App vergleicht Bus und Bahn mit dem Fußweg und auf Wunsch mit dem Fahrrad. Für Berlin, Frankfurt, Köln und Stuttgart, mit Echtzeitdaten, im Browser auch für München und für Bielefeld nach Fahrplan. Kostenlos, ohne Werbung, nicht kommerziell.
 
 Web-App: https://www.busoderlaufen.de/ · [App für iPhone](https://apps.apple.com/de/app/bus-oder-laufen/id6849192961) · [Hilfe](https://www.busoderlaufen.de/hilfe.html) · [Wiki](https://github.com/andreasheyden/bus-oder-laufen/wiki)
 
@@ -22,5 +22,5 @@ Der Programmcode steht unter der [MIT-Lizenz](LICENSE). Davon ausgenommen sind d
 - Fahrplan, Echtzeit und Adresssuche: [Transitous](https://transitous.org/sources/) mit den Daten der dort genannten Verkehrsbetriebe
 - Karte und Wege: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL
 - Wetter: [Open-Meteo](https://open-meteo.com/), CC BY 4.0
-- Schulen (`schulen.json`): amtliche Schulverzeichnisse von Berlin, Baden-Württemberg, Hessen und Nordrhein-Westfalen, zusammengeführt von [JedeSchule](https://jedeschule.codefor.de/), Auswahl und Schreibweise angepasst
-- Schulferien: Ferienordnungen derselben vier Länder, im Überblick bei der [Kultusministerkonferenz](https://www.kmk.org/service/ferienregelung/ferienkalender.html)
+- Schulen (`schulen.json`): amtliche Schulverzeichnisse von Berlin, Baden-Württemberg, Bayern, Hessen und Nordrhein-Westfalen, zusammengeführt von [JedeSchule](https://jedeschule.codefor.de/), Auswahl und Schreibweise angepasst
+- Schulferien: Ferienordnungen derselben fünf Länder, im Überblick bei der [Kultusministerkonferenz](https://www.kmk.org/service/ferienregelung/ferienkalender.html)
