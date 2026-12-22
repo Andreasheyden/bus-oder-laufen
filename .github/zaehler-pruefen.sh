@@ -37,7 +37,12 @@ export -f melde
 export zahlen
 seq 60 | xargs -P 20 -I{} bash -c "melde 'aufruf=1&fahrplan=1' > /dev/null"
 erwarte "gleichzeitige Meldungen gehen nicht verloren" "$(heute)" '{"aufruf":61,"vergleich":1,"route":103,"fahrplan":60}'
+melde 'fahrplan=2&fahrplan_muenchen=2&live=1&live_koeln=1' > /dev/null
+melde 'fahrplan_paris=5&live_=1&live_koeln=abc' > /dev/null
+erwarte "Ausfälle je Stadt kommen an, unbekannte Städte nicht" "$(heute)" '{"aufruf":61,"vergleich":1,"route":103,"fahrplan":62,"live":1,"fahrplan_muenchen":2,"live_koeln":1}'
 seite=$(curl -fsS "$zahlen")
 erwarte "Seite zeigt die Zahlen" "$(grep -c '<td>61</td>' <<< "$seite")" 1
+erwarte "Seite zeigt München je Stadt" "$(grep -c '<th scope="row">München</th><td class="auffaellig">2</td><td class="auffaellig">2</td><td class="auffaellig">2</td><td>0</td><td>0</td><td>0</td></tr>' <<< "$seite")" 1
+erwarte "Seite zeigt Köln je Stadt" "$(grep -c '<th scope="row">Köln</th><td>0</td><td>0</td><td>0</td><td class="auffaellig">1</td><td class="auffaellig">1</td><td class="auffaellig">1</td></tr>' <<< "$seite")" 1
 meldungen=$({ echo "$seite"; cat "$ordner/protokoll"; } | grep -c -i 'warning\|notice\|deprecated\|fatal' || true)
 erwarte "keine PHP-Meldungen" "$meldungen" 0
