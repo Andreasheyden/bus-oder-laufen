@@ -88,8 +88,8 @@
   .neben, .fenster .neben { display:flex; align-items:center; justify-content:center; gap:8px; width:100%; min-height:46px; padding:8px 14px; border:1px solid #7d878c; background:#fff; color:var(--navy);
                             font:700 15px/1.3 Helvetica,Arial,sans-serif; text-transform:none; letter-spacing:0; text-decoration:none; overflow-wrap:anywhere; hyphens:auto; }
   #hier { margin-top:10px; }
-  /* Die Sprechblase unter den Wegen zeigt wörtlich, was per WhatsApp rausgeht. */
-  #blase { margin-top:14px; padding:12px; border:1px solid #7d878c; border-radius:14px; background:#fff; }
+  /* Die Sprechblase zeigt wörtlich, was per WhatsApp rausgeht. */
+  #blase { position:relative; padding:12px; border:1px solid #7d878c; border-radius:14px; background:#fff; }
   #blase p { margin:0 0 4px; font-size:13px; }
   #blase .vorschau { margin-bottom:10px; color:var(--navy); font-size:15px; }
   #blase .zeit { margin:0 0 10px; }
@@ -148,22 +148,33 @@
   h1 { margin:0; color:var(--navy); font:500 36px/1.2 var(--schmal); }
   #why { margin:0; }
   #wahlfrage { margin:14px 0 6px; color:var(--navy); font:500 18px/1.3 var(--schmal); }
-  #vergleich { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; } /* bricht erst bei sehr großer Schrift um */
-  #wahlfrage + #vergleich { margin-top:0; }
-  #vergleich > * { position:relative; flex:1; min-width:min-content; display:flex; flex-direction:column; padding:8px; border:1px solid var(--linie); background:#fff; font-size:15px; line-height:1.35; }
+  /* Die Wege stehen untereinander wie eine Auswahlliste, die Ankunftszeiten rechts in einer Linie */
+  #vergleich { display:grid; gap:8px; margin-top:12px; }
+  #vergleich > * { position:relative; display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; min-height:48px; margin:0; padding:6px 10px; border:1px solid var(--linie); background:#fff; font-size:15px; line-height:1.35; }
   #vergleich > .best { border-color:var(--gold); background:var(--goldhell); }
-  /* Wählbar wie Auswahlfelder: ein Punkt je Weg, der gewählte mit dunklem Rahmen und der Spitze der Sprechblase */
+  .wkopf { flex:1 1 0; min-width:min-content; display:flex; flex-wrap:wrap; align-items:center; gap:2px 8px; } /* bei wenig Platz rutschen die Hinweise unter den Namen */
+  #vergleich .eta { flex:none; margin-left:auto; font-size:26px; line-height:1.2; } /* erst bei sehr großer Schrift unter den Namen */
+  /* Wählbar wie Auswahlfelder: ein Punkt je Weg, der gewählte mit dunklem Rahmen */
   #vergleich label { cursor:pointer; }
-  #vergleich input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; } /* deckt den Kasten ab, auch für VoiceOver */
+  #vergleich input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; } /* deckt die Zeile ab, auch für VoiceOver */
   .wname { display:flex; align-items:center; gap:5px; }
   .punkt { flex:none; width:16px; height:16px; border:2px solid #7d878c; border-radius:50%; background:#fff; }
   #vergleich > .an { outline:3px solid var(--navy); outline-offset:-3px; }
   #vergleich > .an .punkt { border:5px solid var(--navy); }
-  #vergleich input:focus-visible + .wname .punkt { outline:3px solid var(--gold); outline-offset:2px; }
-  #vergleich > .an::after { content:""; position:absolute; z-index:1; left:50%; bottom:-22px; width:14px; height:14px; margin-left:-7px;
-                            border:solid #7d878c; border-width:1px 0 0 1px; background:#fff; transform:rotate(45deg); }
-  #vergleich.umbruch > .an::after { display:none; }
-  .empf { align-self:flex-start; margin-top:4px; padding:1px 6px; background:#ead9a8; color:#5c4300; font-size:12px; font-weight:700; }
+  #vergleich input:focus-visible + .wkopf .punkt { outline:3px solid var(--gold); outline-offset:2px; }
+  .empf { padding:1px 6px; background:#ead9a8; color:#5c4300; font-size:12px; font-weight:700; }
+  /* Die Sprechblase steht unter den Wegen und zeigt nach oben. Auf großen Bildschirmen steht sie rechts neben der Spalte,
+     damit die Wege ihre volle Breite behalten, und ihre Spitze sitzt am gewählten Weg. */
+  .wahlblock { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+  .wahlblock #vergleich { margin-top:0; }
+  #blase::before { content:""; position:absolute; top:-8px; left:20px; width:14px; height:14px; border:solid #7d878c; border-width:1px 0 0 1px; background:#fff; transform:rotate(45deg); }
+  @media (min-width:1000px) {
+    .wahlblock { position:relative; }
+    #blase { position:absolute; top:0; left:calc(100% + 16px); width:min(280px, calc(50vw - 266px)); } /* 266 = halbe Spalte, Abstand und Rand */
+    #blase::before { display:none; }
+    .wahlblock .an::after { content:""; position:absolute; z-index:1; top:50%; left:calc(100% + 9px); width:14px; height:14px; margin-top:-7px;
+                            border:solid #7d878c; border-width:0 0 1px 1px; background:#fff; transform:rotate(45deg); }
+  }
   .wetter { font-size:15px; line-height:1.4; margin-top:4px; }
   .wetter.nass, .wetter.bald { display:flex; align-items:center; gap:10px; margin-top:10px; padding:8px 12px; font-weight:700; }
   .wetter.nass { background:#cfe3f8; color:#0b3a66; }
@@ -189,7 +200,7 @@
   .live.spaet { background:#fbe5e2; color:#9c1c10; }
   .live.knapp { background:#fff0bd; color:#5c4300; }
   .live.offen { background:var(--grau); color:var(--text); font-weight:400; }
-  .zeit { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-top:12px; padding:6px 12px; background:var(--navy); color:#fff; font:500 20px/1.5 var(--schmal); }
+  .zeit { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:12px; margin-top:12px; padding:6px 12px; background:var(--navy); color:#fff; font:500 20px/1.5 var(--schmal); }
   .zeit b { font-size:28px; font-weight:500; font-variant-numeric:tabular-nums; }
   .mehr .zeit { margin:0 0 12px; }
   .maps { display:flex; align-items:center; min-height:44px; margin:4px 0 -12px; color:var(--navy); font-size:15px; }
@@ -1084,7 +1095,8 @@ function gewaehlterWeg(e = ergebnis) {
   return (wegwahl?.ziel === e.ziel && e.karten.find(k => k.art === wegwahl.art && k.ankunft)) || e.karten.find(k => k.empfohlen);
 }
 
-// Das Wichtigste zuerst: Countdown und alle Ankunftszeiten nebeneinander, darunter der gewählte Weg als fertiger Text
+// Das Wichtigste zuerst: Countdown, dann alle Wege mit Ankunftszeit untereinander und der gewählte Weg als fertiger Text,
+// auf dem Handy darunter, auf breiten Bildschirmen daneben
 function antwort(e) {
   const teile = [], weg = gewaehlterWeg(e), empfohlen = e.karten.find(k => k.empfohlen);
   // Der Countdown oben gehört zur Empfehlung und bleibt beim Umwählen stehen, damit nichts springt
@@ -1115,20 +1127,24 @@ function antwort(e) {
         f.setAttribute('aria-label', text);
       }
       name.append(symbol(k.symbol), ` ${k.kurz}`);
-      const inhalt = [name, el('span', k.eta, 'eta')];
-      if (weg && k.empfohlen) inhalt.push(el('b', 'Empfehlung', 'empf'));
-      if (spaet) inhalt.push(el('b', 'Zu spät', 'zuspaet'));
-      if (waehlbar) inhalt.forEach(t => t.setAttribute('aria-hidden', 'true')); // vorgelesen wird das Auswahlfeld
-      f.append(...inhalt);
+      const kopf = el('span', null, 'wkopf'), zeit = el('span', k.eta, 'eta');
+      kopf.append(name);
+      if (weg && k.empfohlen) kopf.append(el('b', 'Empfehlung', 'empf'));
+      if (spaet) kopf.append(el('b', 'Zu spät', 'zuspaet'));
+      if (waehlbar) [kopf, zeit].forEach(t => t.setAttribute('aria-hidden', 'true')); // vorgelesen wird das Auswahlfeld
+      f.append(kopf, zeit);
       v.append(f);
     }
-    teile.push(v);
-    if (weg) teile.push(blase(e, weg));
+    if (weg) {
+      const block = el('div', null, 'wahlblock');
+      block.append(v, blase(e, weg));
+      teile.push(block);
+    } else teile.push(v);
   }
   return teile;
 }
 
-// Die Sprechblase zeigt wörtlich, was rausgeht, und mit ihrer Spitze auf den gewählten Weg.
+// Die Sprechblase zeigt wörtlich, was rausgeht. Auf breiten Bildschirmen zeigt ihre Spitze auf den gewählten Weg.
 // Verschickt wird der Text erst in WhatsApp. Dort wählt man auch, wer ihn bekommt.
 function blase(e, weg) {
   const text = nachricht(e, ziel, zuhause, weg.art), b = el('div'), a = el('a', null, 'neben');
@@ -1145,13 +1161,6 @@ $('antwort').addEventListener('change', ev => {
   wegwahl = { ziel: ergebnis.ziel, art: ev.target.value };
   zeige(ergebnis);
 });
-
-// Bei sehr großer Schrift brechen die Wege um, dann zeigte die Spitze der Sprechblase ins Leere.
-function umbruchPruefen() {
-  const v = $('vergleich');
-  if (v) v.classList.toggle('umbruch', [...v.children].some(c => c.offsetTop !== v.firstElementChild.offsetTop));
-}
-if (window.ResizeObserver) new ResizeObserver(umbruchPruefen).observe($('antwort'));
 
 // Eingeklappt bleibt alles Wichtige sichtbar: Verspätung und Regen. Ein Tipp zeigt den genauen Weg.
 const aufgeklappt = new Set();
@@ -1210,7 +1219,6 @@ function zeige(e) {
     : document.activeElement?.id === 'bescheid' ? '#bescheid' : null;
   $('antwort').replaceChildren(...antwort(e));
   if (fokus) $('antwort').querySelector(fokus)?.focus({ preventScroll: true });
-  umbruchPruefen();
   const imFokus = document.activeElement?.closest('#cards details')?.dataset.art; // bleibt beim Auffrischen erhalten
   $('cards').replaceChildren(...e.karten.map(karteZeigen));
   if (imFokus) $('cards').querySelector(`[data-art="${imFokus}"] summary`)?.focus({ preventScroll: true });
