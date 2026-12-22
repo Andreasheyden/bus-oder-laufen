@@ -10,7 +10,7 @@ Der Quellcode der iOS-App (React Native mit Expo, samt Widget und Siri-Kurzbefeh
 
 - **Hochladen:** Jede Änderung der Website auf `main` geht über [`hochladen.yml`](.github/workflows/hochladen.yml) per SFTP zu STRATO. Danach werden die Dateien online verglichen. Nötig sind unter Settings › Secrets and variables › Actions drei Einträge: `STRATO_SERVER`, `STRATO_NUTZER` und `STRATO_PASSWORT`, dazu ein SFTP-Zugang mit dem Ordner der Website als Startverzeichnis.
 - **Alarm:** [`pruefung.yml`](.github/workflows/pruefung.yml) prüft tagsüber alle 30 Minuten Website, Fahrplan, Live-Daten, Wetter und Zähler. Bei einer Störung schlägt der Lauf fehl, und GitHub schickt eine E-Mail.
-- **Zähler:** `zahlen.php` zählt Aufrufe, Vergleiche und Ausfälle je Tag, anonym und ohne Cookies.
+- **Zähler:** `zahlen.php` zählt Aufrufe, Vergleiche und Ausfälle je Tag, beim Verkehr auch je Stadt, anonym und ohne Cookies.
 - Die frühere Adresse `andreasheyden.github.io/bus-oder-laufen` leitet weiter und muss bestehen bleiben, weil ältere Fassungen der App darauf verweisen.
 
 ## Lizenz

@@ -1244,7 +1244,9 @@ function melde(art, betroffen) {
   fehlschlaege = art && art !== 'echtzeit' ? fehlschlaege + 1 : 0;
   if (!art) return;
   protokoll = protokolliere(protokoll, stadt, art); merke('protokoll', protokoll);
-  if (art !== 'offline') zaehle(art === 'echtzeit' ? 'live' : 'fahrplan');
+  if (art === 'offline') return;
+  const was = art === 'echtzeit' ? 'live' : 'fahrplan';
+  zaehle(was); zaehle(`${was}_${stadt.id}`); // dazu je Stadt für die Übersicht in zahlen.php
 }
 
 function zeige(e) {

@@ -22,6 +22,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # zahlen.php kommt nicht auf die Testseite, wird aber schon hier ausprobiert, bevor es auf main geht
+      - name: Zähler ausprobieren
+        run: .github/zaehler-pruefen.sh
       - name: Hochladen und vergleichen
         run: .github/testseite.sh
         env:
