@@ -5,15 +5,27 @@
 <script>if (location.hostname === 'andreasheyden.github.io') location.replace('https://www.busoderlaufen.de/' + location.pathname.split('/').pop() + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/png" href="icon.png">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1d2f" media="(prefers-color-scheme: dark)">
 <title>Hilfe · Bus oder laufen?</title>
 <meta name="description" content="Antworten auf häufige Fragen: Standort freigeben, Zuhause und Schule ändern, Schulbeginn eintragen, Fahrrad vergleichen und was bei Störungen hilft.">
 <link rel="canonical" href="https://www.busoderlaufen.de/hilfe.html">
+<meta property="og:site_name" content="Bus oder laufen?">
+<meta property="og:title" content="Hilfe zu Bus oder laufen?">
+<meta property="og:description" content="Antworten auf häufige Fragen: Standort freigeben, Zuhause und Schule ändern, Schulbeginn eintragen, Fahrrad vergleichen und was bei Störungen hilft.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://www.busoderlaufen.de/hilfe.html">
+<meta property="og:image" content="https://www.busoderlaufen.de/app-vorschau.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Zeichnung: Ein Kind mit Rucksack ist zu Fuß um 08:12 da, der Bus erst um 08:19.">
+<meta name="twitter:card" content="summary_large_image">
 <style>
-  :root { --navy:#000040; --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; color-scheme:light; }
+  :root { color-scheme:light dark; --navy:#000040; --grau:#e6ebed; --karte:#fff; --text:#505050; --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; }
+  @media (prefers-color-scheme:dark) { :root { --navy:#e8ebff; --grau:#0d0f1c; --karte:#1a1d2f; --text:#c4c8d8; } }
   * { box-sizing:border-box; }
-  body { margin:0; min-height:100dvh; background:#e6ebed; color:#505050; font:16px/1.55 Helvetica,Arial,sans-serif; display:flex; flex-direction:column; }
-  header { background:#fff; box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(16px + env(safe-area-inset-top)) 20px 14px; }
+  body { margin:0; min-height:100dvh; background:var(--grau); color:var(--text); font:16px/1.55 Helvetica,Arial,sans-serif; display:flex; flex-direction:column; }
+  header { background:var(--karte); box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(16px + env(safe-area-inset-top)) 20px 14px; }
   header a { display:block; width:100%; max-width:600px; margin:auto; color:var(--navy); font:500 24px/1.3 var(--schmal); text-decoration:none; }
   main { flex:1; width:100%; max-width:640px; margin:0 auto; padding:24px 20px; overflow-wrap:break-word; }
   h1, h2 { color:var(--navy); font-family:var(--schmal); font-weight:500; line-height:1.25; }
@@ -22,10 +34,10 @@
   p, ul { margin:0 0 12px; }
   ul { padding-left:20px; }
   a { color:var(--navy); }
-  footer { padding:10px 20px calc(14px + env(safe-area-inset-bottom)); background:#fff; font-size:14px; }
+  footer { padding:10px 20px calc(14px + env(safe-area-inset-bottom)); background:var(--karte); font-size:14px; }
   footer nav, footer nav span { display:flex; flex-wrap:wrap; justify-content:center; column-gap:14px; }
   footer a { padding:8px 4px; }
-  details { margin:0 0 8px; padding:0 16px; background:#fff; overflow:hidden; }
+  details { margin:0 0 8px; padding:0 16px; background:var(--karte); overflow:hidden; }
   summary { position:relative; margin:0 -16px; padding:12px 44px 12px 16px; color:var(--navy); font-weight:bold; cursor:pointer; list-style:none; }
   summary::-webkit-details-marker { display:none; }
   summary::after { content:""; position:absolute; top:22px; right:18px; border:6px solid transparent; border-top:7px solid; border-bottom:0; }
@@ -55,6 +67,9 @@
 <details><summary>Gibt es eine App für iPhone oder Android?</summary>
 <p>Für iPhone gibt es eine App: <a href="app.html">Bus oder laufen? für iPhone</a>, mit Widget, Erinnerung ans Losgehen und Siri. Auf Android-Geräten nutzt du diese Website, sie funktioniert ohne Installation.</p>
 </details>
+<details><summary>Kann ich die App dunkel stellen?</summary>
+<p>Im Browser richtet sie sich nach deinem Gerät: Ist dort der Dunkelmodus eingeschaltet, ist auch die App dunkel. In der iPhone-App geht das erst ab dem nächsten Update.</p>
+</details>
 <details><summary>Kostet das etwas?</summary>
 <p>Nein. „Bus oder laufen?“ ist kostenlos, ohne Werbung und nicht kommerziell.</p>
 </details>
@@ -82,6 +97,10 @@
 <details><summary>Was bedeutet „Losgehen in“?</summary>
 <p>So viel Zeit hast du noch, bis du zur Haltestelle aufbrechen musst. Eine Minute Puffer an der Haltestelle ist in der Regel eingerechnet.</p>
 </details>
+<details><summary>Was bedeutet „Spätestens losgehen“?</summary>
+<p>Trägst du unten deinen Schulbeginn ein, siehst du an Schultagen für jeden Weg, wann du spätestens losmusst. Fünf Minuten Luft bis zum Unterricht sind eingerechnet. Ab 12 Uhr steht dort schon der nächste Morgen, sofern du zu Hause bist und deine Schule als Ziel gewählt hast.</p>
+<p>Die Zeiten für später kommen aus dem Fahrplan. Verspätungen kennt die App erst kurz vorher, schau also morgens noch einmal nach. „Spätestens losgehen“ gibt es vorerst nur im Browser.</p>
+</details>
 <details><summary>Wie aktuell sind die Zeiten?</summary>
 <p>Solange die App offen ist, frischt sie die Zeiten etwa alle zwei Minuten auf. Nach rund 20 Minuten hört sie damit auf und zeigt „nicht aktuell“. Tipp dann auf ↻ oder öffne die App neu.</p>
 </details>
@@ -95,11 +114,15 @@
 <p>Die App vergleicht Busse, Straßenbahnen, U- und S-Bahnen und Regionalzüge. Fernzüge lässt sie weg. Auch Fahrten, für die der Fahrplandienst offensichtlich falsche Zeiten liefert, zeigt sie nicht an. In der iPhone-App gilt das erst ab dem nächsten Update.</p>
 </details>
 <details><summary>Geht der Vergleich auch mit dem Fahrrad?</summary>
-<p>Ja. Schalte unten „Fahrrad dabei“ ein. Zwei Minuten zum Auf- und Abschließen sind eingerechnet. Leihräder kennt die App nicht.</p>
+<p>Ja. Tipp unten bei „Fahrrad“ auf „Dabei“. Zwei Minuten zum Auf- und Abschließen sind eingerechnet. In der iPhone-App schaltest du bis zum nächsten Update „Fahrrad dabei“ ein.</p>
+</details>
+<details><summary>Geht das auch mit einem Leihrad?</summary>
+<p>In Köln ja, vorerst nur im Browser. Tipp unten bei „Fahrrad“ auf „Leihrad“. Die App sucht das nächste freie KVB-Rad und zählt alles zusammen: den Weg zum Rad, drei Minuten zum Ausleihen und Abgeben, die Fahrt und den Rest zu Fuß.</p>
+<p>In der Innenstadt gibst du das Rad am Ziel ab, weiter draußen an einer Station, sonst kostet es extra. Das rechnet die App mit ein. Ausleihen kannst du es bei nextbike. Mit KVB-Abo oder Schülerticket sind ab 16 Jahren 30 Minuten je Fahrt frei. In den anderen Städten kennt die App keine Leihräder.</p>
 </details>
 <h2>Zuhause und Schule</h2>
 <details><summary>Wie ändere oder lösche ich Adresse und Schule?</summary>
-<p>Zum Ändern tippst du auf „Adresse ändern“ oder „Schule ändern“. Zum Löschen tippst du oben auf den Stadtnamen und dann auf das Zahnrad.</p>
+<p>Zum Ändern tippst du auf „Zuhause ändern“ oder „Schule ändern“. In der iPhone-App heißt es bis zum nächsten Update „Adresse ändern“. Zum Löschen tippst du oben auf den Stadtnamen und dann auf das Zahnrad.</p>
 </details>
 <details><summary>Warum schlägt die App heute nicht die Schule vor?</summary>
 <p>Den Weg zur Schule schlägt sie vor, wenn du an einem Schultag zu Hause bist. An Wochenenden, Feiertagen und in den Ferien geht es immer nach Hause. Zur Schule kommst du trotzdem mit einem Tipp auf ihren Knopf.</p>
@@ -111,7 +134,7 @@
 <p>Tipp in der Schulliste auf das Zahnrad neben der Schule und dann auf „Oben in der Liste zeigen“.</p>
 </details>
 <details><summary>Wie warnt mich die App, wenn ich zu spät komme?</summary>
-<p>Wähle deine Schule als Ziel und trag unten den Schulbeginn ein. Dann markiert die App an Schultagen jeden Weg, der zu spät ankommt, von drei Stunden vor bis 30 Minuten nach Schulbeginn.</p>
+<p>Wähle deine Schule als Ziel und trag unten den Schulbeginn ein, im Browser für jeden Wochentag einzeln. Dann markiert die App an Schultagen jeden Weg, der zu spät ankommt, von drei Stunden vor bis 30 Minuten nach Schulbeginn.</p>
 </details>
 <details><summary>Die App warnt, obwohl ich frei habe</summary>
 <p>Ferien und Feiertage der fünf Bundesländer sind bis Sommer 2030 eingebaut. Bewegliche Ferientage legt jede Schule selbst fest, die kennt die App nicht.</p>

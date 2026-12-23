@@ -5,7 +5,8 @@
 <script>if (location.hostname === 'andreasheyden.github.io') location.replace('https://www.busoderlaufen.de/' + location.pathname.split('/').pop() + location.hash);</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/png" href="icon.png">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1d2f" media="(prefers-color-scheme: dark)">
 <title>Bus oder laufen? für iPhone</title>
 <meta name="description" content="Sagt dir, womit du am schnellsten in der Schule bist und wann du losgehen musst.">
 <link rel="canonical" href="https://www.busoderlaufen.de/app.html">
@@ -16,12 +17,15 @@
 <meta property="og:image" content="https://www.busoderlaufen.de/app-vorschau.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Zeichnung: Ein Kind mit Rucksack ist zu Fuß um 08:12 da, der Bus erst um 08:19.">
+<meta name="twitter:card" content="summary_large_image">
 <style>
-  :root { --navy:#000040; --gold:#c49922; --goldhell:#e3b93f; --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; color-scheme:light; }
+  :root { color-scheme:light dark; --navy:#000040; --grau:#e6ebed; --karte:#fff; --text:#505050; --knopf:#000040;--gold:#c49922; --goldhell:#e3b93f; --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; }
+  @media (prefers-color-scheme:dark) { :root { --navy:#e8ebff; --grau:#0d0f1c; --karte:#1a1d2f; --text:#c4c8d8; --knopf:#4a57cc; } }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
-  body { margin:0; min-height:100dvh; background:#e6ebed; color:#505050; font:16px/1.5 Helvetica,Arial,sans-serif; display:flex; flex-direction:column; overflow-wrap:break-word; }
-  header { position:relative; z-index:1; background:#fff; box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(6px + env(safe-area-inset-top)) 20px 6px; }
+  body { margin:0; min-height:100dvh; background:var(--grau); color:var(--text); font:16px/1.5 Helvetica,Arial,sans-serif; display:flex; flex-direction:column; overflow-wrap:break-word; }
+  header { position:relative; z-index:1; background:var(--karte); box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(6px + env(safe-area-inset-top)) 20px 6px; }
   header a { display:block; max-width:1040px; margin:auto; padding:10px 0; color:var(--navy); font:500 24px/1.2 var(--schmal); text-decoration:none; }
   main { flex:1; }
   .innen { width:100%; max-width:1080px; margin:0 auto; padding:0 20px; }
@@ -30,7 +34,7 @@
   h3 { font-size:22px; }
   p { margin:0; text-wrap:pretty; }
   a:focus-visible, .streifen:focus-visible { outline:3px solid var(--gold); outline-offset:3px; }
-  .kopf { overflow:hidden; background:linear-gradient(var(--navy),#14145e 80%); color:#fff; }
+  .kopf { overflow:hidden; background:linear-gradient(#000040,#14145e 80%); color:#fff; }
   .kopf .innen { display:flex; justify-content:space-between; align-items:center; gap:40px; padding-top:32px; }
   .kopf h1 { color:#fff; font-size:44px; font-weight:600; line-height:1.12; }
   .kopf h1 span { display:block; color:var(--goldhell); }
@@ -40,18 +44,18 @@
   .qr { flex:none; width:196px; margin:0; padding:6px 6px 12px; background:#fff; color:#505050; font-size:14px; line-height:1.35; text-align:center; }
   .qr svg { display:block; width:184px; height:184px; margin-bottom:2px; }
   .gruende { display:grid; gap:16px; }
-  .gruende article { background:#fff; padding-bottom:20px; }
+  .gruende article { background:var(--karte); padding-bottom:20px; }
   .gruende h3 { margin:16px 20px 4px; }
   .gruende article > p { margin:0 20px; }
   .gruende img, .siri { display:block; width:100%; height:auto; aspect-ratio:16/9; object-fit:cover; }
-  .gruende .siri { display:flex; align-items:center; justify-content:center; margin:0; padding:20px; background:var(--navy); color:#fff; font:500 27px/1.3 var(--schmal); text-align:center; text-wrap:balance; }
+  .gruende .siri { display:flex; align-items:center; justify-content:center; margin:0; padding:20px; background:#000040; color:#fff; font:500 27px/1.3 var(--schmal); text-align:center; text-wrap:balance; }
   .streifen { display:flex; gap:12px; margin:0 -20px; padding:0 20px 8px; overflow-x:auto; scroll-snap-type:x proximity; scroll-padding:0 20px; }
   .streifen img { flex:none; display:block; width:min(62vw,250px); height:auto; scroll-snap-align:start; }
   .staedte { margin-top:24px; }
   .ohne { margin-bottom:44px; }
-  .knopf { display:flex; align-items:center; justify-content:center; max-width:340px; min-height:60px; margin-top:16px; border-bottom:5px solid var(--gold); background:var(--navy); color:#fff; font:500 20px var(--schmal); text-decoration:none; text-transform:uppercase; letter-spacing:.04em; }
-  .kopf .knopf { background:#fff; color:var(--navy); }
-  footer { padding:10px 20px calc(14px + env(safe-area-inset-bottom)); background:#fff; font-size:14px; }
+  .knopf { display:flex; align-items:center; justify-content:center; max-width:340px; min-height:60px; margin-top:16px; border-bottom:5px solid var(--gold); background:var(--knopf); color:#fff; font:500 20px var(--schmal); text-decoration:none; text-transform:uppercase; letter-spacing:.04em; }
+  .kopf .knopf { background:#fff; color:#000040; }
+  footer { padding:10px 20px calc(14px + env(safe-area-inset-bottom)); background:var(--karte); font-size:14px; }
   footer nav, footer nav span { display:flex; flex-wrap:wrap; justify-content:center; column-gap:14px; }
   footer a { padding:8px 4px; color:var(--navy); }
   @media (max-width:759px) { .qr { display:none; } }

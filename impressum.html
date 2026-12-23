@@ -6,13 +6,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="icon.png">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1d2f" media="(prefers-color-scheme: dark)">
 <title>Impressum · Bus oder laufen?</title>
 <style>
-  :root { --navy:#000040; --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; color-scheme:light; }
+  :root { color-scheme:light dark; --navy:#000040; --grau:#e6ebed; --karte:#fff; --text:#505050; --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; }
+  @media (prefers-color-scheme:dark) { :root { --navy:#e8ebff; --grau:#0d0f1c; --karte:#1a1d2f; --text:#c4c8d8; } }
   * { box-sizing:border-box; }
-  body { margin:0; min-height:100dvh; background:#e6ebed; color:#505050; font:16px/1.55 Helvetica,Arial,sans-serif; display:flex; flex-direction:column; }
-  header { background:#fff; box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(16px + env(safe-area-inset-top)) 20px 14px; }
+  body { margin:0; min-height:100dvh; background:var(--grau); color:var(--text); font:16px/1.55 Helvetica,Arial,sans-serif; display:flex; flex-direction:column; }
+  header { background:var(--karte); box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(16px + env(safe-area-inset-top)) 20px 14px; }
   header a { display:block; width:100%; max-width:600px; margin:auto; color:var(--navy); font:500 24px/1.3 var(--schmal); text-decoration:none; }
   main { flex:1; width:100%; max-width:640px; margin:0 auto; padding:24px 20px; overflow-wrap:break-word; }
   h1, h2 { color:var(--navy); font-family:var(--schmal); font-weight:500; line-height:1.25; }
@@ -21,7 +23,7 @@
   p, ul { margin:0 0 12px; }
   ul { padding-left:20px; }
   a { color:var(--navy); }
-  footer { padding:10px 20px calc(14px + env(safe-area-inset-bottom)); background:#fff; font-size:14px; }
+  footer { padding:10px 20px calc(14px + env(safe-area-inset-bottom)); background:var(--karte); font-size:14px; }
   footer nav, footer nav span { display:flex; flex-wrap:wrap; justify-content:center; column-gap:14px; }
   footer a { padding:8px 4px; }
 </style>
@@ -42,6 +44,8 @@ Robert-Blum-Str. 6<br>
 <p>Handelsregister: Amtsgericht Köln<br>
 Registernummer: HRB 61511<br>
 EUID: DER3306.HRB61511</p>
+<h2>Umsatzsteuer</h2>
+<p>Umsatzsteuer-Identifikationsnummer nach § 27a Umsatzsteuergesetz: DE257478784</p>
 <h2>Nicht kommerzielles Angebot</h2>
 <p>„Bus oder laufen?“ ist kostenlos und enthält weder Werbung noch Abos oder Käufe. Es ist nicht auf Gewinn ausgerichtet. Freiwillige Beiträge helfen, die laufenden Kosten zu decken. Alle Funktionen gibt es auch ohne Beitrag.</p>
 <h2>Marken</h2>
