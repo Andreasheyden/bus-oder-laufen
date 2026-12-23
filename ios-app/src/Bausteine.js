@@ -1,7 +1,19 @@
 // Was Startseite und Einführung gemeinsam haben
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, useColorScheme, useWindowDimensions } from 'react-native';
+import { EINGABE, GOLD_HELL, KARTE, LINIE, NAVY, RAHMEN, TEXT } from './farben';
 import { sucheAdresse } from './logik';
+
+// Große Überschriften und Knöpfe wachsen bei großer Schrift nur bis hierhin mit, sonst brechen sie mitten im Wort um.
+export const GROSS = 1.6;
+// Bei sehr großer Schrift stehen Dinge untereinander, die sonst nebeneinander passen.
+export const useSehrGross = () => useWindowDimensions().fontScale > 1.5;
+
+// 🚲 ist auf dunklem Grund kaum zu sehen.
+export function useZeichen() {
+  const dunkel = useColorScheme() === 'dark';
+  return symbol => (dunkel && symbol === '🚲' ? '🚴' : symbol);
+}
 
 // Vorschläge beim Tippen. gewaehlt: bereits bekannte Adresse, die nicht noch einmal gesucht werden muss
 export function useVorschlaege(adresse, gewaehlt, offen, stadt) {
@@ -27,7 +39,7 @@ export function useVorschlaege(adresse, gewaehlt, offen, stadt) {
 
 export const Adressfeld = props => (
   <TextInput
-    style={b.feld} selectTextOnFocus placeholder="Straße, Hausnummer, Ort" placeholderTextColor="#666"
+    style={b.feld} selectTextOnFocus placeholder="Straße, Hausnummer, Ort" placeholderTextColor={TEXT}
     autoCorrect={false} clearButtonMode="while-editing" {...props}
   />
 );
@@ -45,16 +57,14 @@ export const Nebenknopf = ({ text, tun, style, ...rest }) => (
   </Pressable>
 );
 
-const RAHMEN = '#7d878c';
-const LINIE = '#d3dadd';
 const b = StyleSheet.create({
-  feld: { minHeight: 50, paddingHorizontal: 14, borderWidth: 1, borderColor: RAHMEN, backgroundColor: '#fff', color: '#222', fontSize: 16 },
+  feld: { minHeight: 50, paddingHorizontal: 14, borderWidth: 1, borderColor: RAHMEN, backgroundColor: KARTE, color: EINGABE, fontSize: 16 },
   eintrag: { minHeight: 46, justifyContent: 'center', paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: 1, borderTopColor: LINIE },
-  eintragText: { fontSize: 15, color: '#222' },
-  aktiv: { backgroundColor: '#f3ebd3' },
+  eintragText: { fontSize: 15, color: EINGABE },
+  aktiv: { backgroundColor: GOLD_HELL },
   knopf: {
     minHeight: 46, paddingHorizontal: 14, paddingVertical: 8, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: RAHMEN, backgroundColor: '#fff',
+    borderWidth: 1, borderColor: RAHMEN, backgroundColor: KARTE,
   },
-  knopfText: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: '#000040', textAlign: 'center' },
+  knopfText: { fontSize: 15, lineHeight: 20, fontWeight: '700', color: NAVY, textAlign: 'center' },
 });

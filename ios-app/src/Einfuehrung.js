@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Schulen, schulenIn, Zeile } from './Auswahl';
-import { Adressfeld, Eintrag, Nebenknopf, useVorschlaege } from './Bausteine';
+import { Adressfeld, Eintrag, GROSS, Nebenknopf, useVorschlaege } from './Bausteine';
 import { erlaube, erlaubnisOffen } from './erinnerung';
+import { GOLD, KARTE, KNOPF, LINIE, NAVY, RAHMEN, TEXT as SCHRIFT } from './farben';
 import { adresseHier, alsZiel, bestimmeZiel, PRUEFE_ADRESSE, schulname, STAEDTE } from './logik';
 import { ladeZiele } from './speicher';
 import { freigabe, standort } from './standort';
@@ -16,14 +17,15 @@ const TEXT = [
   'Auf Wunsch erinnert dich die App, wenn es Zeit ist.',
 ];
 const NUTZEN = [
-  ['🚋', 'Bus und Bahn live', 'Echte Abfahrten mit Verspätungen für Berlin, Frankfurt, Köln und Stuttgart.'],
-  ['🚶', 'Lohnt sich das Warten?', 'Die App vergleicht mit dem Fußweg und warnt dich bei Regen. Hast du dein Fahrrad dabei, schalte es einfach dazu.'],
+  ['🚋', 'Bus und Bahn live', 'Echte Abfahrten mit Verspätungen für Berlin, Frankfurt, Köln, München und Stuttgart.'],
+  ['🚶', 'Lohnt sich das Warten?', 'Die App vergleicht mit dem Fußweg und warnt dich bei Regen. Hast du dein Fahrrad dabei, wähle es einfach dazu.'],
   ['🏠', 'Nach Hause und zur Schule', 'Beides liegt einen Tipp entfernt. Beim Öffnen schlägt die App das passende Ziel vor.'],
-  ['⏱️', 'Rechtzeitig los', 'Ein Countdown zeigt, wann du losgehen musst. Mit einem Tipp sagst du per WhatsApp Bescheid, wann du ankommst.'],
+  ['⏱️', 'Rechtzeitig los', 'Ein Countdown zeigt, wann du losgehen musst. Trägst du deinen Schulbeginn ein, siehst du auch, wann du spätestens losmusst.'],
   ['🔒', 'Kostenlos und ohne Konto', 'Keine Werbung. Deine Ziele werden nur auf diesem iPhone gespeichert.'],
 ];
 const ERINNERUNG = [
-  ['🔔', 'Du entscheidest', 'Tippe bei Bus oder Bahn auf „Ans Losgehen erinnern“. Die Mitteilung kommt auch, wenn die App geschlossen ist.'],
+  ['🔔', 'Für die nächste Bahn', 'Tippe auf „Ans Losgehen erinnern“. Du bekommst eine Mitteilung, und auf dem Sperrbildschirm läuft ein Countdown.'],
+  ['🏫', 'An jedem Schultag', 'Trägst du deinen Schulbeginn ein, erinnert dich die App auf Wunsch jeden Morgen, bevor du losmusst.'],
   ['🤫', 'Sonst bleibt es still', 'Keine Werbung und keine anderen Mitteilungen.'],
 ];
 
@@ -121,7 +123,7 @@ export default function Einfuehrung({ anfangsStadt, oben, fertig, abbrechen }) {
         {abbrechen && <Taste name="Einführung schließen" zeichen="×" tun={abbrechen} />}
       </View>
       <View style={e.oben}>
-        <Text style={e.titel} accessibilityRole="header">{schulliste ? 'Deine Schule' : TITEL[nr - 1]}</Text>
+        <Text style={e.titel} maxFontSizeMultiplier={GROSS} accessibilityRole="header">{schulliste ? 'Deine Schule' : TITEL[nr - 1]}</Text>
         <Text style={e.text}>{schulliste ? `Wähle deine Schule in ${stadt.name}.` : TEXT[nr - 1]}</Text>
       </View>
 
@@ -197,7 +199,7 @@ export default function Einfuehrung({ anfangsStadt, oben, fertig, abbrechen }) {
             accessibilityRole="button" accessibilityState={{ disabled: beschaeftigt }} disabled={beschaeftigt} onPress={weiter}
             style={({ pressed }) => [e.knopf, (pressed || beschaeftigt) && e.blass]}
           >
-            <Text style={e.knopfText}>
+            <Text style={e.knopfText} maxFontSizeMultiplier={GROSS}>
               {nr === 4 ? 'Erinnerungen erlauben' : nr === schritte ? 'Fertig' : abgelehnt ? 'Trotzdem weiter' : 'Weiter'}
             </Text>
           </Pressable>
@@ -210,7 +212,7 @@ export default function Einfuehrung({ anfangsStadt, oben, fertig, abbrechen }) {
 
 const Taste = ({ name, zeichen, tun }) => (
   <Pressable accessibilityRole="button" accessibilityLabel={name} onPress={tun} style={e.taste}>
-    <Text style={e.zeichen}>{zeichen}</Text>
+    <Text style={e.zeichen} maxFontSizeMultiplier={1.1}>{zeichen}</Text>
   </Pressable>
 );
 const Verweis = ({ text, tun }) => (
@@ -220,7 +222,7 @@ const Verweis = ({ text, tun }) => (
 );
 const Punkt = ({ zeichen, titel, text }) => (
   <View style={e.punkt} accessible accessibilityLabel={`${titel}${/[?!.]$/.test(titel) ? '' : '.'} ${text}`}>
-    <Text style={e.symbol}>{zeichen}</Text>
+    <Text style={e.symbol} maxFontSizeMultiplier={1.1}>{zeichen}</Text>
     <View style={e.flex}>
       <Text style={e.punktTitel}>{titel}</Text>
       <Text style={e.text}>{text}</Text>
@@ -228,29 +230,27 @@ const Punkt = ({ zeichen, titel, text }) => (
   </View>
 );
 
-const NAVY = '#000040';
-const LINIE = '#d3dadd';
 const schmal = { fontFamily: 'Oswald_500Medium', color: NAVY };
 const e = StyleSheet.create({
   flex: { flex: 1 },
-  seite: { flex: 1, backgroundColor: '#fff' },
+  seite: { flex: 1, backgroundColor: KARTE },
   kopf: { flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingHorizontal: 16 },
-  klein: { fontSize: 14, lineHeight: 20, color: '#505050' },
+  klein: { fontSize: 14, lineHeight: 20, color: SCHRIFT },
   taste: { width: 44, height: 48, marginHorizontal: -10, alignItems: 'center', justifyContent: 'center' },
   zeichen: { fontSize: 30, lineHeight: 36, color: NAVY },
   oben: { paddingHorizontal: 16, paddingBottom: 14 },
   titel: { ...schmal, fontSize: 30, lineHeight: 42 },
-  text: { fontSize: 16, lineHeight: 23, color: '#505050' },
+  text: { fontSize: 16, lineHeight: 23, color: SCHRIFT },
   inhalt: { flex: 1, borderTopWidth: 1, borderTopColor: LINIE },
   abschnitt: { gap: 10, padding: 16, borderBottomWidth: 1, borderBottomColor: LINIE },
-  liste: { borderWidth: 1, borderTopWidth: 0, borderColor: '#7d878c' },
+  liste: { borderWidth: 1, borderTopWidth: 0, borderColor: RAHMEN },
   schulzeile: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   punkt: { flexDirection: 'row', gap: 14, paddingHorizontal: 16, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: LINIE },
   symbol: { width: 34, fontSize: 26, lineHeight: 32, textAlign: 'center' },
   punktTitel: { fontSize: 16, lineHeight: 23, fontWeight: '700', color: NAVY },
   fuss: { paddingHorizontal: 16, paddingVertical: 12, borderTopWidth: 1, borderTopColor: LINIE },
   meldung: { marginBottom: 10 },
-  knopf: { minHeight: 62, alignItems: 'center', justifyContent: 'center', backgroundColor: NAVY, borderBottomWidth: 5, borderBottomColor: '#c49922' },
+  knopf: { minHeight: 62, alignItems: 'center', justifyContent: 'center', backgroundColor: KNOPF, borderBottomWidth: 5, borderBottomColor: GOLD },
   blass: { opacity: 0.45 },
   knopfText: { ...schmal, color: '#fff', fontSize: 21, lineHeight: 31 },
   verweis: { minHeight: 44, marginTop: 4, alignItems: 'center', justifyContent: 'center' },
