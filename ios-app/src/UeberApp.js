@@ -1,5 +1,6 @@
 import { Linking, ScrollView, StyleSheet, Text } from 'react-native';
 import { Absatz, Aktion } from './Auswahl';
+import { NAVY } from './farben';
 
 const oeffne = url => () => Linking.openURL(url);
 const MIT = `Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
@@ -13,7 +14,7 @@ export default function UeberApp({ einfuehrung }) {
     <ScrollView>
       <Absatz
         titel="Bus oder laufen?"
-        text="Vergleicht Bus und Bahn mit dem Fußweg und auf Wunsch mit dem Fahrrad und sagt dir, womit du am schnellsten in der Schule oder zu Hause bist. Für Berlin, Frankfurt, Köln und Stuttgart, kostenlos und ohne Werbung."
+        text="Vergleicht Bus und Bahn mit dem Fußweg und auf Wunsch mit dem Fahrrad und sagt dir, womit du am schnellsten in der Schule oder zu Hause bist. Für Berlin, Frankfurt, Köln, München und Stuttgart, kostenlos und ohne Werbung."
       />
       <Aktion text="Einführung neu starten" tun={einfuehrung} />
       <Absatz
@@ -25,12 +26,20 @@ export default function UeberApp({ einfuehrung }) {
         text="Beim Öffnen schlägt die App das passende Ziel vor: Bist du an einem Schultag zu Hause, geht es zur Schule, sonst nach Hause. Trägst du den Schulbeginn ein, siehst du an Schultagen, ob du pünktlich bist. Jeder Weg, der zu spät ankommt, ist markiert. Die Ferien deines Bundeslands sind bis Sommer 2030 eingebaut. Bewegliche Ferientage deiner Schule kennt die App nicht."
       />
       <Absatz
+        titel="Rechtzeitig losgehen"
+        text="Mit eingetragenem Schulbeginn siehst du, wann du spätestens losmusst, abends zu Hause schon für den nächsten Morgen. Unter „Schulbeginn“ stellst du auch ein, ob dich die App an jedem Schultag erinnern soll. Diese Erinnerungen richten sich nach dem Fahrplan."
+      />
+      <Absatz
         titel="Erinnerung"
-        text="„Ans Losgehen erinnern“ schickt dir eine Mitteilung, auch wenn die App geschlossen ist. Neue Verspätungen berücksichtigt sie nur, solange die App offen ist."
+        text="„Ans Losgehen erinnern“ schickt dir eine Mitteilung und zeigt einen Countdown auf dem Sperrbildschirm, auch wenn die App geschlossen ist. Neue Verspätungen berücksichtigt beides nur, solange die App offen ist."
+      />
+      <Absatz
+        titel="Mit dem Fahrrad"
+        text="Hast du dein Fahrrad dabei, vergleicht die App auch damit. In Köln geht das auch mit dem nächsten freien KVB-Rad, samt Weg zum Rad, Ausleihen und Abgeben. Ausleihen kannst du es ab 16 Jahren bei nextbike."
       />
       <Absatz
         titel="Bescheid geben"
-        text="„Per WhatsApp Bescheid geben“ öffnet WhatsApp mit einem fertigen Text: womit du unterwegs bist und wann du etwa ankommst. Du wählst aus, wer ihn bekommt, und schickst ihn selbst ab. Deine Adresse steht nie darin. Verspätest du dich danach, schickt die App nichts nach."
+        text="Bei den Ankunftszeiten tippst du auf den Weg, den du nimmst, anfangs ist die Empfehlung gewählt. Der WhatsApp-Knopf in der Sprechblase öffnet WhatsApp mit einem fertigen Text für diesen Weg: womit du unterwegs bist und wann du etwa ankommst. Du wählst aus, wer ihn bekommt, und schickst ihn selbst ab. Deine Adresse steht nie darin. Verspätest du dich danach, schickt die App nichts nach."
       />
       <Absatz
         titel="Siri"
@@ -44,12 +53,15 @@ export default function UeberApp({ einfuehrung }) {
       <Absatz titel="Wetter" text="Open-Meteo, Lizenz CC BY 4.0" />
       <Aktion text="Open-Meteo" tun={oeffne('https://open-meteo.com/')} />
       <Aktion text="Lizenz CC BY 4.0" tun={oeffne('https://creativecommons.org/licenses/by/4.0/deed.de')} />
+      <Absatz titel="Leihräder in Köln" text="nextbike, Lizenz CC0" />
+      <Aktion text="KVB-Rad" tun={oeffne('https://www.kvb-rad.de/')} />
+      <Aktion text="Lizenz CC0" tun={oeffne('https://creativecommons.org/publicdomain/zero/1.0/deed.de')} />
       <Absatz
         titel="Schulen"
-        text="Amtliche Schulverzeichnisse von Berlin, Baden-Württemberg, Hessen und Nordrhein-Westfalen, zusammengeführt von JedeSchule, Auswahl und Schreibweise angepasst"
+        text="Amtliche Schulverzeichnisse von Berlin, Baden-Württemberg, Bayern, Hessen und Nordrhein-Westfalen, zusammengeführt von JedeSchule, Auswahl und Schreibweise angepasst"
       />
       <Aktion text="JedeSchule" tun={oeffne('https://jedeschule.codefor.de/')} />
-      <Absatz titel="Schulferien" text="Ferienordnungen von Berlin, Baden-Württemberg, Hessen und Nordrhein-Westfalen, alle Länder im Überblick bei der Kultusministerkonferenz" />
+      <Absatz titel="Schulferien" text="Ferienordnungen von Berlin, Baden-Württemberg, Bayern, Hessen und Nordrhein-Westfalen, alle Länder im Überblick bei der Kultusministerkonferenz" />
       <Aktion text="Ferienkalender der Kultusministerkonferenz" tun={oeffne('https://www.kmk.org/service/ferienregelung/ferienkalender.html')} />
       <Text style={u.titel} accessibilityRole="header">Open-Source-Lizenz</Text>
       <Absatz
@@ -73,5 +85,5 @@ export default function UeberApp({ einfuehrung }) {
 }
 
 const u = StyleSheet.create({
-  titel: { paddingHorizontal: 16, paddingTop: 22, paddingBottom: 6, fontFamily: 'Oswald_500Medium', fontSize: 21, lineHeight: 31, color: '#000040' },
+  titel: { paddingHorizontal: 16, paddingTop: 22, paddingBottom: 6, fontFamily: 'Oswald_500Medium', fontSize: 21, lineHeight: 31, color: NAVY },
 });

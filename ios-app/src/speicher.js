@@ -1,5 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
-import { angeheftete, trenne } from './logik';
+import { angeheftete, beginnzeiten, trenne } from './logik';
 
 // Ziele liegen nur im Schlüsselbund dieses iPhones, nicht im Code und nicht in iCloud.
 const OPTIONEN = { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY };
@@ -35,14 +35,24 @@ export async function ladeZiele(stadt) {
   return ziele;
 }
 
-export const ladeBeginn = () => lade('beginn').then(b => (/^\d\d?:\d\d$/.test(b) ? b : null));
-export const speichereBeginn = beginn => nebenbei('beginn', beginn);
+// Schulbeginn je Wochentag, Montag zuerst. Bis 1.1.0 gab es nur eine Zeit („beginn“). Sie gilt weiter für alle Tage, bis man etwas ändert.
+export const ladeBeginne = () => Promise.all([lade('beginnzeiten'), lade('beginn')]).then(zeiten => beginnzeiten(...zeiten));
+export const speichereBeginne = beginne => nebenbei('beginnzeiten', beginne);
+
+// Womit die App an Schultagen ans Losgehen erinnert: 'fahrt', 'fuss', 'rad' oder null
+export const ladeSchultage = () => lade('schultage').then(w => (['fahrt', 'fuss', 'rad'].includes(w) ? w : null));
+export const speichereSchultage = womit => nebenbei('schultage', womit);
+// Wofür und wann zuletzt geplant wurde: { schluessel, stand, zeiten }, siehe schultagsplan.js
+export const ladeSchultagsplan = () => lade('schultagsplan').then(p => (Array.isArray(p?.zeiten) ? p : null));
+export const speichereSchultagsplan = plan => nebenbei('schultagsplan', plan);
 
 export const ladeLetzte = stadt => lade(fuer('letzte', stadt)).then(l => (Array.isArray(l) ? l.filter(gueltig).slice(0, 3) : []));
 export const speichereLetzte = (liste, stadt) => nebenbei(fuer('letzte', stadt), liste);
 
-export const ladeRad = () => lade('rad').then(w => w === 1 || w === true);
-export const speichereRad = an => nebenbei('rad', an ? 1 : 0);
+// Fahrrad: 'nein', 'dabei' (das eigene) oder 'leihrad'. Bis 1.1.0 gab es nur an und aus („rad“).
+export const ladeFahrrad = () => Promise.all([lade('fahrrad'), lade('rad')]).then(([wahl, rad]) =>
+  (['nein', 'dabei', 'leihrad'].includes(wahl) ? wahl : rad === 1 || rad === true ? 'dabei' : 'nein'));
+export const speichereFahrrad = wahl => nebenbei('fahrrad', wahl);
 
 export const ladeStadt = () => lade('stadt');
 export const speichereStadt = id => nebenbei('stadt', id);

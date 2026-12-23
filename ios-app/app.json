@@ -3,12 +3,12 @@
     "name": "Bus oder laufen?",
     "slug": "bus-oder-laufen",
     "scheme": "busoderlaufen",
-    "version": "1.1.0",
+    "version": "1.2.0",
     "platforms": [
       "ios"
     ],
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "backgroundColor": "#e6ebed",
     "ios": {

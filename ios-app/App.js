@@ -1,24 +1,30 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, AppState, Image, Keyboard, Linking, Pressable, ScrollView, StyleSheet, Switch, Text, useWindowDimensions, View,
+  ActivityIndicator, Alert, AppState, Image, Keyboard, Linking, Pressable, ScrollView, StyleSheet, Text, View,
 } from 'react-native';
 import { Oswald_500Medium, useFonts } from '@expo-google-fonts/oswald';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { version } from './package.json';
 import Auswahl, { schulenIn } from './src/Auswahl';
-import { Adressfeld, Eintrag, Nebenknopf, useVorschlaege } from './src/Bausteine';
+import { Adressfeld, Eintrag, GROSS, Nebenknopf, useSehrGross, useVorschlaege, useZeichen } from './src/Bausteine';
 import Einfuehrung from './src/Einfuehrung';
-import { loescheErinnerung, offeneErinnerung, stelleErinnerung } from './src/erinnerung';
+import { AUSGESCHALTET, erlaube, loescheErinnerung, offeneErinnerung, stelleErinnerung } from './src/erinnerung';
 import {
-  adresseHier, alsVeraltet, alsZiel, bestimmeZiel, countdown, hinweis, merkeZiel, nachricht, naechsterVersuch, protokolliere, PRUEFE_ADRESSE,
-  route, schulfrei, schulname, schulzeit, stadtMit, uhr, vergleiche, vorschlag, whatsapp,
+  BLAU, BLAU_HELL, GELB, GELB_HELL, GOLD, GOLD_HELL, GRAU, GRUEN, GRUEN_HELL, KARTE, KNOPF, LINIE, LOGOGRUND, MARKE, NAVY, RAHMEN, ROT, ROT_HELL, ROT_TEXT,
+  SCHLEIER, STREIFEN, TEXT,
+} from './src/farben';
+import {
+  adresseHier, alsVeraltet, alsZiel, beginnAm, bestimmeZiel, countdown, hinweis, merkeZiel, nachricht, naechsterBeginn, naechsterVersuch, protokolliere,
+  PRUEFE_ADRESSE, route, schulfrei, schulname, schulzeit, stadtMit, uhr, vergleiche, vorschlag, whatsapp, zuHause,
 } from './src/logik';
 import { LOGOS } from './src/logos';
+import useSchultagsplan from './src/schultagsplan';
 import {
-  ladeBeginn, ladeGesehen, ladeLetzte, ladeOben, ladeProtokoll, ladeRad, ladeStadt, ladeZiele, loescheZiel, speichereBeginn,
-  speichereGesehen, speichereLetzte, speichereOben, speichereProtokoll, speichereRad, speichereSchule, speichereStadt, speichereZiel,
+  ladeBeginne, ladeFahrrad, ladeGesehen, ladeLetzte, ladeOben, ladeProtokoll, ladeSchultage, ladeStadt, ladeZiele, loescheZiel, speichereBeginne, speichereFahrrad,
+  speichereGesehen, speichereLetzte, speichereOben, speichereProtokoll, speichereSchule, speichereSchultage, speichereStadt, speichereZiel,
 } from './src/speicher';
+import { loescheCountdown, verschiebeCountdown, zeigeCountdown } from './src/sperrbildschirm';
 import { standort } from './src/standort';
 import { zeigeImWidget } from './src/widget';
 
@@ -35,10 +41,10 @@ export default function App() {
   const [bereit, setBereit] = useState(false);
   const verweis = useRef(null); // womit Widget oder Siri die App geöffnet haben: 'zuhause', 'schule', 'start' oder null
   const oeffne = async stadt => {
-    const [{ zuhause, schule }, letzte, rad, oben, protokoll, beginn] = await Promise.all([
-      ladeZiele(stadt), ladeLetzte(stadt.id), ladeRad(), ladeOben(), ladeProtokoll(), ladeBeginn(),
+    const [{ zuhause, schule }, letzte, fahrrad, oben, protokoll, beginne, schultage] = await Promise.all([
+      ladeZiele(stadt), ladeLetzte(stadt.id), ladeFahrrad(), ladeOben(), ladeProtokoll(), ladeBeginne(), ladeSchultage(),
     ]);
-    setDaten(alt => ({ zuhause, schule, letzte, rad, oben, protokoll, beginn, stadt, nr: (alt?.nr ?? 0) + 1 }));
+    setDaten(alt => ({ zuhause, schule, letzte, fahrrad, oben, protokoll, beginne, schultage, stadt, nr: (alt?.nr ?? 0) + 1 }));
     return zuhause ?? schule;
   };
   useEffect(() => {
@@ -60,7 +66,7 @@ export default function App() {
   if ((!schriftDa && !schriftFehler) || !bereit) return null;
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
+      <StatusBar style="auto" />
       {einfuehrung ? (
         <Einfuehrung
           anfangsStadt={daten.stadt} oben={daten.oben} fertig={schliesse}
@@ -82,6 +88,17 @@ export default function App() {
 
 const ausVerweis = url => url?.match(/:\/\/(zuhause|schule|start)\b/)?.[1] ?? null;
 
+// Welchen Weg man nimmt, tippt man bei den Ankunftszeiten an, anfangs ist es die Empfehlung.
+// Beim Auffrischen bleibt die Wahl, bei einem anderen Ziel und nach langer Pause nicht. Alte Zeiten lassen sich nicht wählen.
+const gewaehlterWeg = (e, wahl) => {
+  const empfohlen = !e || e.veraltet ? null : e.karten.find(k => k.empfohlen);
+  return (empfohlen && wahl?.ziel === e.ziel && e.karten.find(k => k.art === wahl.art && k.ankunft)) || empfohlen || null;
+};
+// Weiche Trennstelle in langen Straßennamen, damit sie neben dem Stadtnamen in zwei Zeilen passen: „Marien-platz 8“
+const trennbar = ort => ort.replace(/(\p{L}{3})(str(?:aße|\.)|platz|allee|gasse|markt|damm|ufer|chaussee|weg|ring)(?!\p{L})/iu, '$1\u00AD$2');
+const RADTEXT = { nein: () => 'Vergleicht nur Bus, Bahn und Fußweg', dabei: () => 'Vergleicht auch den Weg mit deinem Rad', leihrad: name => `Vergleicht auch mit dem nächsten freien ${name}, ab 16 Jahren` };
+const tagUndZeit = (um, weekday, month) => `${new Date(um).toLocaleDateString('de-DE', { weekday, day: 'numeric', month, timeZone: 'Europe/Berlin' })}, ${uhr(um)} Uhr`;
+
 function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
   const { stadt } = anfang;
   const anfangsZiel = anfang.zuhause ?? anfang.schule;
@@ -91,10 +108,11 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
   const zuTimer = useRef(null);
   const [zuhause, setZuhause] = useState(anfang.zuhause);
   const [schule, setSchule] = useState(anfang.schule);
-  const [beginn, setBeginn] = useState(anfang.beginn); // Schulbeginn wie '8:00' oder null
+  const [beginne, setBeginne] = useState(anfang.beginne); // Schulbeginn je Wochentag, Montag zuerst, '8:00' oder null
+  const [schultage, setSchultage] = useState(anfang.schultage); // womit an Schultagen erinnert wird: 'fahrt', 'fuss', 'rad' oder null
   const [ziel, setZiel] = useState(anfangsZiel); // womit gerade gerechnet wird
   const [letzte, setLetzte] = useState(anfang.letzte);
-  const [rad, setRad] = useState(anfang.rad);
+  const [fahrrad, setFahrrad] = useState(anfang.fahrrad); // 'nein', 'dabei' oder 'leihrad'
   const [einrichten, setEinrichten] = useState(!anfangsZiel); // Adresse von zu Hause eingeben
   const [adresse, setAdresse] = useState(anfangsZiel?.name ?? '');
   const [gewaehlt, setGewaehlt] = useState(anfangsZiel);
@@ -105,6 +123,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
   const [status, setStatus] = useState('');
   const [schritt, setSchritt] = useState(''); // Text der Softbox, leer: keine Softbox
   const [ergebnis, setErgebnis] = useState(null);
+  const [wegwahl, setWegwahl] = useState(null); // { ziel, art }, wenn man nicht den empfohlenen Weg nimmt
   const [stoerung, setStoerung] = useState(null); // { art, ziel } oder null
   const [ansicht, setAnsicht] = useState(null); // offene Auswahl von Stadt oder Schule
   const [oben, setOben] = useState(anfang.oben);
@@ -116,11 +135,14 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
   const istSchule = !einrichten && Boolean(schule) && ziel.name === schule.name;
   const istZuhause = !einrichten && Boolean(zuhause) && ziel.name === zuhause.name;
   const feldDa = einrichten || anders || (!ergebnis && !istSchule && !istZuhause);
+  const radwahl = fahrrad === 'leihrad' && !stadt.leihrad ? 'nein' : fahrrad;
+  const zeichen = useZeichen();
+  const gross = useSehrGross();
 
   // Für Timer und App-Wechsel: immer der aktuelle Stand, ohne neu zu zeichnen.
   const lauf = useRef({ nr: 0, aktiv: false, laedt: false, letzter: 0, runden: 0, fehlschlaege: 0, protokoll: anfang.protokoll }).current;
   const aktuell = useRef({});
-  aktuell.current = { ergebnis, ziel, rad, einrichten, geaendert: geaendert || anders, zuhause, schule, erinnerung, eigenes: istSchule || istZuhause };
+  aktuell.current = { ergebnis, ziel, radwahl, einrichten, geaendert: geaendert || anders, zuhause, schule, beginne, erinnerung, eigenes: istSchule || istZuhause };
 
   // Merkt sich eine Störung oder ihr Ende. Ohne Ziel ist die Adresssuche gescheitert.
   const melde = (art, betroffen) => {
@@ -137,6 +159,17 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
     setAdresse(z ? z.name : '');
   };
 
+  // Der nächste Schulbeginn, wenn es zur eigenen Schule geht. Der von morgen zählt nur zu Hause, denn anderswo stimmt der Startort nicht.
+  const schulplan = (position, wohin = aktuell.current.schule) => {
+    const { schule: eigene, zuhause: daheim, beginne: zeiten } = aktuell.current;
+    const plan = eigene && wohin?.name === eigene.name ? naechsterBeginn(zeiten, stadt.land) : null;
+    return plan?.morgen && !zuHause(position, daheim) ? null : plan;
+  };
+  const schlageVor = position => vorschlag(position, aktuell.current.zuhause, aktuell.current.schule, stadt.land, schulplan(position));
+  const rechne = (position, wohin) => vergleiche(position, wohin, stadt, {
+    mitRad: aktuell.current.radwahl === 'dabei', leihrad: aktuell.current.radwahl === 'leihrad', beginn: schulplan(position, wohin),
+  });
+
   useEffect(() => {
     const auffrischen = async () => {
       if (lauf.aktiv || aktuell.current.einrichten || (!aktuell.current.ergebnis && !lauf.fehlschlaege)) return;
@@ -148,7 +181,10 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
       const { nr } = lauf;
       // Nach langer Pause ist man meist woanders, dann gilt wieder der Vorschlag.
       const neuVorschlagen = Date.now() - lauf.letzter > PAUSE_MS && aktuell.current.eigenes && !aktuell.current.geaendert;
-      if (neuVorschlagen) setErgebnis(alt => alt && alsVeraltet(alt));
+      if (neuVorschlagen) {
+        setWegwahl(null);
+        setErgebnis(alt => alt && alsVeraltet(alt));
+      }
       lauf.aktiv = true;
       lauf.letzter = Date.now();
       lauf.runden += 1;
@@ -156,8 +192,8 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
       try {
         const position = await standort();
         if (nr !== lauf.nr) return;
-        if (neuVorschlagen) wohin = vorschlag(position, aktuell.current.zuhause, aktuell.current.schule, stadt.land);
-        const neu = await vergleiche(position, wohin, aktuell.current.rad, stadt);
+        if (neuVorschlagen) wohin = schlageVor(position);
+        const neu = await rechne(position, wohin);
         if (nr !== lauf.nr) return;
         if (wohin !== aktuell.current.ziel) {
           setZiel(wohin);
@@ -180,6 +216,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
         if (nr === lauf.nr) lauf.aktiv = false;
       }
     };
+    lauf.auffrischen = auffrischen;
     const takt = setInterval(() => {
       if (AppState.currentState !== 'active') return;
       if (aktuell.current.erinnerung?.um <= Date.now()) setErinnerung(null);
@@ -230,7 +267,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
 
   // eingabe: angetipptes Ziel, sonst zählt das Adressfeld. automatisch: Vorschlag nach Standort.
   // einzurichten: Das Ziel wird als Adresse von zu Hause gespeichert.
-  const absenden = async ({ eingabe, automatisch = false, mitRad = rad, einzurichten = einrichten } = {}) => {
+  const absenden = async ({ eingabe, automatisch = false, einzurichten = einrichten } = {}) => {
     if (lauf.laedt) return;
     lauf.nr += 1; // ein laufendes Auffrischen ist damit überholt
     const { nr } = lauf;
@@ -259,10 +296,10 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
       }
       const position = await standort();
       if (nr !== lauf.nr) return;
-      if (automatisch) neuesZiel = vorschlag(position, zuhause, schule, stadt.land);
+      if (automatisch) neuesZiel = schlageVor(position);
       setSchritt('Verbindungen werden verglichen …');
       gesucht = neuesZiel;
-      const neu = await vergleiche(position, neuesZiel, mitRad, stadt);
+      const neu = await rechne(position, neuesZiel);
       if (nr !== lauf.nr) return;
       Object.assign(lauf, { aktiv: false, laedt: false, letzter: Date.now(), runden: 0 });
       setSchritt('');
@@ -298,17 +335,19 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
   };
 
   // ---- Erinnerung ans Losgehen ----
-  const erinnere = async karte => {
+  const erinnere = async (karte, erstmals = true) => {
     const neu = { um: karte.zeiten.losgehen, id: karte.fahrtId, fahrt: `${karte.linie} ab ${karte.haltestelle}` };
     try {
       await stelleErinnerung({ ...neu, text: `${karte.linie} fährt um ${uhr(karte.zeiten.abfahrt)} ab ${karte.haltestelle}. Stand ${uhr(Date.now())} Uhr.` });
       setErinnerung(neu);
+      (erstmals ? zeigeCountdown : verschiebeCountdown)(karte);
     } catch (fehler) {
       setStatus(fehler.message);
     }
   };
   const vergissErinnerung = () => {
     loescheErinnerung();
+    loescheCountdown();
     setErinnerung(null);
   };
   useEffect(() => {
@@ -317,9 +356,22 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
   // Verspätet sich die Fahrt, wandert die Erinnerung mit, solange die App offen ist.
   useEffect(() => {
     const karte = erinnerung && ergebnis?.karten.find(k => k.zeiten && k.fahrtId === erinnerung.id);
-    if (karte && karte.zeiten.losgehen > Date.now() && Math.abs(karte.zeiten.losgehen - erinnerung.um) >= 1000) erinnere(karte);
+    if (karte && karte.zeiten.losgehen > Date.now() && Math.abs(karte.zeiten.losgehen - erinnerung.um) >= 1000) erinnere(karte, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ergebnis]);
+
+  // ---- Schulbeginn und Erinnerungen an Schultagen ----
+  const schultagsplan = useSchultagsplan({ womit: schultage, zuhause, schule, beginne, stadt });
+  const beginnNeu = useRef(false); // im Fenster geändert, nach dem Schließen neu rechnen
+  useEffect(() => {
+    if (ansicht || !beginnNeu.current) return;
+    beginnNeu.current = false;
+    if (!ergebnis) return;
+    setErgebnis({ ...ergebnis, spaetestens: null }); // die alten Zeiten gelten nicht mehr
+    lauf.runden = 0;
+    lauf.auffrischen();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ansicht]);
 
   // Das Widget zeigt die jeweils letzte Empfehlung. Ist sie veraltet, bleibt es dabei: Nach der Abfahrt verschwindet sie dort von selbst.
   const imWidget = useRef(false);
@@ -331,10 +383,12 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
   }, [ergebnis]);
   useEffect(() => () => zeigeImWidget(null), []); // andere Stadt, gelöschtes Ziel oder Einführung
 
-  const schalteRad = an => {
-    setRad(an);
-    speichereRad(an);
-    if (!geaendert) absenden({ mitRad: an });
+  const waehleRad = wahl => {
+    if (lauf.laedt || wahl === radwahl) return;
+    setFahrrad(wahl);
+    aktuell.current.radwahl = wahl; // gleich für die Berechnung, die sonst noch die alte Wahl sähe
+    speichereFahrrad(wahl);
+    if (!geaendert) absenden();
   };
   // Adressfeld zeigen, wenn es noch fehlt, und hineinspringen
   const insFeld = () => {
@@ -469,10 +523,24 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
       if (einrichten) setZiel(neu);
       absenden({ eingabe: neu, einzurichten: false });
     },
-    waehleBeginn: zeit => {
+    // Die erste Zeit gilt gleich für alle Tage, danach ändert man jeden Tag einzeln.
+    waehleBeginn: (tag, zeit) => {
+      const neu = beginne.some(Boolean) ? beginne.map((z, i) => (i === tag ? zeit : z)) : beginne.map(() => zeit);
+      setBeginne(neu);
+      speichereBeginne(neu);
+      beginnNeu.current = true;
+      setAnsicht({ art: 'beginn' });
+    },
+    adresse: () => {
       setAnsicht(null);
-      setBeginn(zeit);
-      speichereBeginn(zeit);
+      zuhauseAendern();
+    },
+    // Liefert einen Hinweis, wenn iOS keine Mitteilungen erlaubt.
+    waehleSchultage: async womit => {
+      if (womit && !await erlaube()) return AUSGESCHALTET;
+      setSchultage(womit);
+      speichereSchultage(womit);
+      return '';
     },
     hefte: ({ n }) => {
       const liste = oben[stadt.id] ?? [];
@@ -482,7 +550,15 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
     },
   };
   const eigeneSchule = schule && schulenIn(stadt).find(x => alsZiel(x).name === schule.name);
-  const zurSchule = ankunft => (istSchule && beginn && ankunft ? schulzeit(ankunft, beginn, stadt.land) : null);
+  const eingetragen = beginne.some(Boolean);
+  const heute = beginnAm(beginne);
+  const frei = eingetragen && schulfrei(stadt.land);
+  const zurSchule = ankunft => (istSchule && heute && ankunft ? schulzeit(ankunft, heute, stadt.land) : null);
+  const weg = gewaehlterWeg(ergebnis, wegwahl);
+  // Die Erinnerung steht immer beim Countdown: oben bei der Empfehlung, in der Sprechblase beim gewählten Weg, sonst in der Karte.
+  const erinnerungZu = k => k.zeiten && (
+    <Erinnerung zeiten={k.zeiten} erinnerung={k.fahrtId === erinnerung?.id ? erinnerung : null} erinnere={() => erinnere(k)} vergiss={vergissErinnerung} />
+  );
 
   const weitere = letzte.filter(z => z.name !== zuhause?.name && z.name !== schule?.name);
   const zieleZeigen = offen && weitere.length > 0 && !einrichten && (!geaendert || !adresse.trim());
@@ -516,7 +592,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
             onPress={() => absenden({ eingabe: ziel, einzurichten: false })}
             style={({ pressed }) => [s.neu, pressed && s.knopfAktiv]}
           >
-            {ergebnis?.ort && <Text style={s.standort} numberOfLines={2} maxFontSizeMultiplier={1.1}>📍 {ergebnis.ort}</Text>}
+            {ergebnis?.ort && <Text style={s.standort} numberOfLines={2} maxFontSizeMultiplier={1.1}>📍 {trennbar(ergebnis.ort)}</Text>}
             <Text style={s.neuText} maxFontSizeMultiplier={1.1}>↻</Text>
           </Pressable>
         )}
@@ -577,7 +653,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
 
           {(einrichten || geaendert || !ergebnis) && (
             <Pressable accessibilityRole="button" onPress={() => absenden()} style={({ pressed }) => [s.knopf, pressed && s.knopfAktiv]}>
-              <Text style={s.knopfText}>{einrichten ? 'Adresse speichern' : 'Verbindung prüfen'}</Text>
+              <Text style={s.knopfText} maxFontSizeMultiplier={GROSS}>{einrichten ? 'Adresse speichern' : 'Verbindung prüfen'}</Text>
             </Pressable>
           )}
 
@@ -596,11 +672,14 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
 
           {ergebnis && (
             <Antwort
-              {...ergebnis} ziel={istZuhause ? 'Nach Hause' : `Ziel: ${ziel.schule ? schulname(ziel) : ziel.name}`} puffer={zurSchule(ergebnis.ankunft)} zuSpaet={k => zurSchule(k.ankunft)?.art === 'spaet'}
-              bescheid={nachricht(ergebnis, ziel, zuhause)}
+              {...ergebnis} ziel={istZuhause ? 'Nach Hause' : `Ziel: ${ziel.schule ? schulname(ziel) : ziel.name}`}
+              puffer={zurSchule(ergebnis.ankunft)} zuSpaet={k => zurSchule(k.ankunft)?.art === 'spaet'}
+              weg={weg} waehle={art => setWegwahl({ ziel: ergebnis.ziel, art })} text={weg && nachricht(ergebnis, ziel, zuhause, weg.art)}
+              erinnerungZu={erinnerungZu} erinnereAnSchultagen={zuhause && !schultage ? () => setAnsicht({ art: 'beginn' }) : null}
             />
           )}
 
+          {/* Unter jedem Knopf steht der Link, der zu ihm gehört. */}
           <View>
             <View style={s.ziele}>
               {!einrichten && <Ziel name={zuhause ? 'Nach Hause' : 'Zuhause eingeben'} symbol="🏠" gewaehlt={istZuhause} gehe={() => gehe('zuhause')} />}
@@ -609,11 +688,18 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
                 gewaehlt={istSchule} gehe={() => gehe('schule')}
               />
             </View>
-            <View style={s.ziellinks}>
-              {!einrichten && zuhause && <Ziellink text="Adresse ändern" tun={zuhauseAendern} />}
-              {schule && <Ziellink text="Schule ändern" tun={() => setAnsicht({ art: 'schulen' })} />}
-              {!einrichten && <Ziellink text="Anderes Ziel" tun={anderesZiel} />}
+            <View style={s.ziele}>
+              {!einrichten && <View style={s.flex}>{zuhause && <Ziellink text="Zuhause ändern" tun={zuhauseAendern} />}</View>}
+              <View style={s.flex}>{schule && <Ziellink text="Schule ändern" tun={() => setAnsicht({ art: 'schulen' })} />}</View>
             </View>
+            {!einrichten && (
+              <Pressable
+                accessibilityRole="button" accessibilityState={{ selected: !istZuhause && !istSchule }} onPress={anderesZiel}
+                style={({ pressed }) => [s.zielkasten, s.anderes, !zuhause && !schule && s.anderesOben, !istZuhause && !istSchule && s.gold, pressed && s.eintragAktiv]}
+              >
+                <Text style={s.zielname}>Anderes Ziel <Text style={s.beispiel}>z. B. Sportverein</Text></Text>
+              </Pressable>
+            )}
           </View>
 
           {erinnerung && !erinnerungInKarte && (
@@ -626,10 +712,7 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
           {ergebnis && !ergebnis.da && (
             <View style={s.karten}>
               {ergebnis.karten.map(k => (
-                <Karte
-                  key={k.art} {...k} veraltet={ergebnis.veraltet} erinnerung={k.zeiten && k.fahrtId === erinnerung?.id ? erinnerung : null}
-                  erinnere={() => erinnere(k)} vergiss={vergissErinnerung}
-                />
+                <Karte key={k.art} {...k} veraltet={ergebnis.veraltet} erinnerung={k.empfohlen || k === weg ? null : erinnerungZu(k)} />
               ))}
             </View>
           )}
@@ -640,21 +723,34 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
           )}
 
           {!einrichten && (
-            <View style={s.radzeile}>
-              <View style={s.flex}>
-                <Text style={s.text}>🚲 Fahrrad dabei</Text>
-                <Text style={s.listenText}>Vergleicht auch den Weg mit dem Rad</Text>
+            <View>
+              <Text style={s.text}>{zeichen('🚲')} Fahrrad</Text>
+              <View style={[s.radwahl, gross && s.untereinander]}>
+                {[['nein', 'Nein'], ['dabei', 'Dabei'], ...(stadt.leihrad ? [['leihrad', 'Leihrad']] : [])].map(([wahl, name]) => (
+                  <Pressable
+                    key={wahl} accessibilityRole="button" accessibilityLabel={`Fahrrad: ${name}`} accessibilityHint={RADTEXT[wahl](stadt.leihrad?.name)}
+                    accessibilityState={{ selected: wahl === radwahl }} onPress={() => waehleRad(wahl)}
+                    style={({ pressed }) => [s.radfeld, wahl === radwahl && s.radfeldAn, gross && s.radfeldGross, pressed && s.eintragAktiv]}
+                  >
+                    <View style={[s.punkt, wahl === radwahl && s.punktAn]} />
+                    <Text style={s.text} numberOfLines={1} adjustsFontSizeToFit>{name}</Text>
+                  </Pressable>
+                ))}
               </View>
-              <Switch value={rad} onValueChange={schalteRad} trackColor={{ true: NAVY }} accessibilityLabel="Fahrrad dabei" accessibilityHint="Vergleicht auch den Weg mit dem Rad" />
+              <Text style={s.listenText}>{RADTEXT[radwahl](stadt.leihrad?.name)}</Text>
             </View>
           )}
           {istSchule && (
-            <Pressable accessibilityRole="button" onPress={() => setAnsicht({ art: 'beginn' })} style={s.radzeile}>
-              <View style={s.flex}>
+            <Pressable accessibilityRole="button" onPress={() => setAnsicht({ art: 'beginn' })} style={[s.radzeile, gross && s.untereinander]}>
+              <View style={!gross && s.flex}>
                 <Text style={s.text}>⏰ Schulbeginn</Text>
-                {beginn && schulfrei(stadt.land) && <Text style={s.listenText}>Heute ist schulfrei</Text>}
+                {frei && <Text style={s.listenText}>Heute ist schulfrei</Text>}
+                {schultagsplan.naechste && <Text style={s.listenText}>🔔 Nächste Erinnerung: {tagUndZeit(schultagsplan.naechste, 'short', 'numeric')}</Text>}
+                {schultagsplan.fehler !== '' && <Text style={s.listenText}>🔕 {schultagsplan.fehler}</Text>}
               </View>
-              <Text style={[s.text, s.link]}>{beginn ? `${beginn} Uhr` : 'Eintragen'}</Text>
+              <Text style={[s.text, s.link]}>
+                {!eingetragen ? 'Eintragen' : beginne.every(z => z === beginne[0]) ? `${beginne[0]} Uhr` : heute && !frei ? `Heute ${heute} Uhr` : 'Je Wochentag'}
+              </Text>
             </Pressable>
           )}
 
@@ -668,7 +764,8 @@ function Startseite({ anfang, oeffne, starteEinfuehrung, verweis }) {
       </ScrollView>
 
       <Auswahl
-        ansicht={ansicht} setAnsicht={setAnsicht} stadt={stadt} oben={oben[stadt.id] ?? []} eigene={eigeneSchule} beginn={beginn}
+        ansicht={ansicht} setAnsicht={setAnsicht} stadt={stadt} oben={oben[stadt.id] ?? []} eigene={eigeneSchule} beginne={beginne}
+        schultage={{ womit: schultage, zuhause, naechste: schultagsplan.naechste && tagUndZeit(schultagsplan.naechste, 'long', 'long'), fehler: schultagsplan.fehler }}
         protokoll={protokoll} rand={rand} aktionen={aktionen}
       />
 
@@ -696,7 +793,7 @@ const feedback = () => {
 function Fuss({ unten, ueber }) {
   const zeilen = [
     [['Hilfe', oeffne(`${SEITE}/hilfe.html`)], ['Feedback', feedback], ['Über die App', ueber]],
-    [['Impressum', oeffne(`${SEITE}/impressum.html`)], ['Datenschutz', oeffne(`${SEITE}/datenschutz.html`)]],
+    [['Instagram', oeffne('https://www.instagram.com/busoderlaufen/')], ['Impressum', oeffne(`${SEITE}/impressum.html`)], ['Datenschutz', oeffne(`${SEITE}/datenschutz.html`)]],
   ];
   return (
     <View style={[s.fuss, { paddingBottom: unten + 12 }]}>
@@ -704,6 +801,7 @@ function Fuss({ unten, ueber }) {
         Daten: <Link url="https://transitous.org/sources/">Transitous</Link>
         {' · '}<Link url="https://www.openstreetmap.org/copyright">© OpenStreetMap</Link>
         {' · '}<Link url="https://open-meteo.com/">Open-Meteo</Link>
+        {' · '}<Link url="https://www.nextbike.de/">nextbike</Link>
       </Text>
       <Text style={[s.fussText, s.fussHinweis]}>Nicht kommerziell, kostenlos und ohne Werbung</Text>
       {zeilen.map(zeile => (
@@ -732,8 +830,8 @@ function Ziel({ name, symbol, logo, gewaehlt, gehe }) {
     >
       {logo ? <Image source={logo} style={s.schulLogo} resizeMode="contain" /> : (
         <>
-          {symbol && <Text style={s.schulSymbol}>{symbol}</Text>}
-          <Text style={s.zielname} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
+          {symbol && <Text style={s.schulSymbol} maxFontSizeMultiplier={1.3}>{symbol}</Text>}
+          <Text style={s.zielname} maxFontSizeMultiplier={GROSS} numberOfLines={3} adjustsFontSizeToFit minimumFontScale={0.75}>{name}</Text>
         </>
       )}
     </Pressable>
@@ -750,62 +848,97 @@ const ErinnerungAus = ({ tun }) => (
   </Pressable>
 );
 
-// Das Wichtigste zuerst: Empfehlung, Countdown und alle Ankunftszeiten nebeneinander
-function Antwort({ ziel, titel, grund, karten, da, veraltet, puffer, zuSpaet, bescheid }) {
-  const { zeiten } = karten.find(k => k.empfohlen) ?? {};
-  const gross = useWindowDimensions().fontScale > 1.5; // bei sehr großer Schrift stehen die Ankunftszeiten untereinander
+// Das Wichtigste zuerst: Empfehlung, Countdown, dann alle Wege mit Ankunftszeit untereinander und der gewählte Weg als fertiger Text
+function Antwort({ ziel, titel, grund, karten, da, veraltet, puffer, zuSpaet, spaetestens, weg, waehle, text, erinnerungZu, erinnereAnSchultagen }) {
+  const empfohlen = karten.find(k => k.empfohlen);
   return (
     <View>
-      <Empfehlung ziel={ziel} titel={titel} grund={grund} bescheid={bescheid} />
+      <Text style={s.klein}>{ziel}</Text>
+      <Text style={s.titel} maxFontSizeMultiplier={GROSS} accessibilityRole="header">{titel}</Text>
+      <Text style={s.text}>{grund}</Text>
       {puffer?.titel ? (
         <View style={s.warnung} accessible accessibilityRole="alert" accessibilityLabel={`Achtung: ${puffer.titel}. ${puffer.text}`}>
           <Text style={[s.stoerungText, s.fett]}>⚠️ {puffer.titel}</Text>
           <Text style={s.stoerungText}>{puffer.text}</Text>
         </View>
       ) : puffer && <Text style={[s.live, s[puffer.art]]}>{puffer.text}</Text>}
-      {zeiten && <Countdown zeiten={zeiten} />}
+      {spaetestens && <Plan {...spaetestens} erinnere={erinnereAnSchultagen} />}
+      {/* Der Countdown oben gehört zur Empfehlung und bleibt beim Umwählen stehen, damit nichts springt. */}
+      {empfohlen?.zeiten && <Countdown zeiten={empfohlen.zeiten} weg={weg && weg !== empfohlen ? empfohlen.kurz : null} />}
+      {empfohlen && erinnerungZu(empfohlen)}
+      {!da && weg && <Text style={s.wahlfrage} accessibilityRole="header">Welchen Weg nimmst du?</Text>}
       {!da && (
-        <View style={[s.vergleich, gross && s.untereinander]}>
+        <View style={[s.vergleich, !weg && s.vergleichOhneFrage]}>
           {karten.map(k => ( // schon sortiert: Empfehlung zuerst, dann nach Ankunft
-            <View
-              key={k.art} style={[s.feld, gross && s.feldBreit, k.empfohlen && s.gold]} accessible
-              accessibilityLabel={`${k.kurz}: ${k.eta === '–' ? k.info : `Ankunft ${k.eta}`}${k.empfohlen ? ', Empfehlung' : ''}${zuSpaet(k) ? ', zu spät zur Schule' : ''}`}
-            >
-              <Text style={s.klein}>{k.symbol} {k.kurz}</Text>
-              <Text style={[s.eta, veraltet && s.alt]} numberOfLines={1} adjustsFontSizeToFit>{k.eta}</Text>
-              {zuSpaet(k) && <Text style={s.zuSpaet}>Zu spät</Text>}
-            </View>
+            <Weg key={k.art} {...k} an={k === weg} waehle={weg && k.ankunft ? () => waehle(k.art) : null} spaet={zuSpaet(k)} veraltet={veraltet} />
           ))}
         </View>
       )}
+      {!da && weg && <Blase weg={weg} text={text} erinnerungZu={erinnerungZu} />}
     </View>
   );
 }
 
-// Der Knopf für WhatsApp steht rechts neben der Empfehlung, solange die Überschrift dort in eine Zeile passt, sonst darunter.
-// Verschickt wird der Text erst in WhatsApp, dort wählt man auch, wer ihn bekommt.
-function Empfehlung({ ziel, titel, grund, bescheid }) {
-  const [daneben, setDaneben] = useState(true);
-  const zeile = useRef(null);
-  const probe = useRef(null); // unsichtbar: So breit ist die Überschrift in einer Zeile
-  useLayoutEffect(() => {
-    setDaneben(probe.current.getBoundingClientRect().width + NEBEN + 10 <= zeile.current.getBoundingClientRect().width);
-  });
+// Eine Zeile je Weg, wählbar wie ein Auswahlfeld. Ohne Ankunftszeit oder mit alten Zeiten gibt es nichts zu wählen.
+function Weg({ symbol, kurz, eta, info, empfohlen, an, waehle, spaet, veraltet }) {
+  const zeichen = useZeichen();
+  const gross = useSehrGross();
   return (
-    <View ref={zeile} style={daneben && s.empfehlung}>
-      <Text ref={probe} style={[s.titel, s.probe]} numberOfLines={1} accessible={false} accessibilityElementsHidden>{titel}</Text>
-      <View style={daneben && s.flex}>
-        <Text style={s.klein}>{ziel}</Text>
-        <Text style={s.titel} accessibilityRole="header">{titel}</Text>
-        <Text style={s.text}>{grund}</Text>
+    <Pressable
+      accessible accessibilityRole={waehle ? 'button' : 'text'} accessibilityState={waehle ? { selected: an } : undefined} disabled={!waehle} onPress={waehle}
+      accessibilityLabel={`${kurz}: ${eta === '–' ? info : `Ankunft ${eta}`}${empfohlen ? ', Empfehlung' : ''}${spaet ? ', zu spät zur Schule' : ''}`}
+      style={({ pressed }) => [s.weg, empfohlen && s.gold, an && s.an, pressed && s.eintragAktiv]}
+    >
+      <View style={[s.wegname, gross && s.wegnameGross]}>
+        {waehle && <View style={[s.punkt, an && s.punktAn]} />}
+        <Text style={[s.klein, s.schrumpft]}>{zeichen(symbol)} {kurz}</Text>
+        {waehle && empfohlen && <Text style={s.empfehlung} maxFontSizeMultiplier={GROSS}>Empfehlung</Text>}
+        {spaet && <Text style={s.zuSpaet} maxFontSizeMultiplier={GROSS}>Zu spät</Text>}
       </View>
-      {bescheid && (
-        <Pressable
-          accessibilityRole="button" accessibilityLabel="Per WhatsApp Bescheid geben" accessibilityHint="Öffnet WhatsApp mit einem fertigen Text"
-          onPress={oeffne(whatsapp(bescheid))} style={({ pressed }) => [s.bescheid, daneben ? s.bescheidNeben : s.bescheidUnten, pressed && s.eintragAktiv]}
-        >
-          <Text style={s.bescheidSymbol} maxFontSizeMultiplier={1.15}>💬</Text>
-          <Text style={s.bescheidText} maxFontSizeMultiplier={daneben ? 1.15 : undefined}>Per WhatsApp Bescheid geben</Text>
+      <Text style={[s.eta, veraltet && s.alt]}>{eta}</Text>
+    </Pressable>
+  );
+}
+
+// Die Sprechblase zeigt wörtlich, was rausgeht. Verschickt wird der Text erst in WhatsApp. Dort wählt man auch, wer ihn bekommt.
+function Blase({ weg, text, erinnerungZu }) {
+  return (
+    <View style={s.blase}>
+      <View style={s.spitze} />
+      {/* in der Blase, damit oben beim Umwählen nichts springt */}
+      {weg.zeiten && !weg.empfohlen && <View style={s.blasenzeit}><Countdown zeiten={weg.zeiten} />{erinnerungZu(weg)}</View>}
+      <Text style={s.vorschau}>„{text}“</Text>
+      <Pressable
+        accessibilityRole="button" accessibilityLabel={`${weg.kurz} per WhatsApp senden`} accessibilityHint="Öffnet WhatsApp mit einem fertigen Text"
+        onPress={oeffne(whatsapp(text))} style={({ pressed }) => [s.bescheid, pressed && s.eintragAktiv]}
+      >
+        <Text style={s.bescheidSymbol}>💬</Text>
+        <Text style={s.bescheidText}>{weg.kurz} per WhatsApp senden</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+// Wann man spätestens losmuss, damit es bis zum Schulbeginn reicht: je Weg eine Spalte, bei sehr großer Schrift untereinander
+function Plan({ titel, text, wege, erinnere }) {
+  const zeichen = useZeichen();
+  const gross = useSehrGross();
+  return (
+    <View style={s.plan}>
+      <Text style={s.plantitel} accessibilityRole="header">⏰ {titel}</Text>
+      <Text style={s.plantext}>{text}</Text>
+      <View style={[s.planwege, gross && s.untereinander]}>
+        {wege.map(w => (
+          <View key={w.name} style={[s.planweg, gross && s.planwegGross]} accessible accessibilityLabel={`${w.name}: ${w.los} Uhr${w.zusatz ? `, ${w.zusatz}` : ''}`}>
+            <Text style={s.planname}>{zeichen(w.symbol)} {w.name}</Text>
+            <Text style={s.planzeit}>{w.los}</Text>
+            {w.zusatz && <Text style={s.planzusatz}>{w.zusatz}</Text>}
+          </View>
+        ))}
+      </View>
+      {erinnere && (
+        <Pressable accessibilityRole="button" onPress={erinnere} style={s.erinnerungZeile}>
+          <Text style={s.mapsText}>🔔 An jedem Schultag erinnern</Text>
         </Pressable>
       )}
     </View>
@@ -820,12 +953,13 @@ function useSekunde() {
   }, []);
   return jetzt;
 }
-function Countdown({ zeiten }) {
+// weg nennt die Empfehlung, wenn man einen anderen Weg gewählt hat
+function Countdown({ zeiten, weg }) {
   const stand = countdown(zeiten, useSekunde());
   return (
     <View style={s.zeit}>
-      <Text style={s.zeitWas}>{stand ? stand.was : 'Abgefahren'}</Text>
-      <Text style={s.zeitWert}>{stand?.wert}</Text>
+      <Text style={[s.zeitWas, s.schrumpft]} maxFontSizeMultiplier={GROSS}>{weg ? `${weg}: ` : ''}{stand ? stand.was : 'Abgefahren'}</Text>
+      <Text style={s.zeitWert} maxFontSizeMultiplier={GROSS}>{stand?.wert}</Text>
     </View>
   );
 }
@@ -840,7 +974,7 @@ function Erinnerung({ zeiten, erinnerung, erinnere, vergiss }) {
     );
   }
   return jetzt < zeiten.losgehen && (
-    <Pressable accessibilityRole="button" onPress={erinnere} style={s.erinnerungZeile}>
+    <Pressable accessibilityRole="button" accessibilityHint="Mit Mitteilung und Countdown auf dem Sperrbildschirm" onPress={erinnere} style={s.erinnerungZeile}>
       <Text style={s.mapsText}>🔔 Ans Losgehen erinnern</Text>
     </Pressable>
   );
@@ -848,8 +982,10 @@ function Erinnerung({ zeiten, erinnerung, erinnere, vergiss }) {
 
 // Eingeklappt bleibt alles Wichtige sichtbar: Verspätung, Regen und Erinnerung. Ein Tipp zeigt den genauen Weg.
 // Ob die Karte offen ist, steht im accessibilityValue: Über accessibilityState würde VoiceOver das englische „expanded“ vorlesen.
-function Karte({ veraltet, symbol, titel, linien, info, empfohlen, zeilen, live, zeiten, naechste, maps, wetter, erinnerung, erinnere, vergiss }) {
+// erinnerung fehlt, wenn sie samt Countdown schon oben oder in der Sprechblase steht.
+function Karte({ veraltet, symbol, titel, linien, info, empfohlen, zeilen, live, zeiten, naechste, hinweis: dazu, leihen, maps, wetter, erinnerung }) {
   const [auf, setAuf] = useState(false);
+  const zeichen = useZeichen();
   const mehr = zeilen.length > 0 || Boolean(maps);
   return (
     <View style={[s.karte, empfohlen && s.karteEmpfohlen]}>
@@ -858,12 +994,12 @@ function Karte({ veraltet, symbol, titel, linien, info, empfohlen, zeilen, live,
         onPress={() => setAuf(!auf)} style={s.karteKopf}
       >
         <View style={s.flex}>
-          <Text style={s.karteTitel}><Text style={s.symbol}>{symbol}</Text> {linien ?? titel}</Text>
+          <Text style={s.karteTitel}><Text style={s.symbol}>{zeichen(symbol)}</Text> {linien ?? titel}</Text>
           <Text style={s.klein}>{zeiten ? `Abfahrt ${uhr(zeiten.abfahrt)}, ${info}` : info}</Text>
           {wetter && !wetter.symbol && <Text style={s.klein}>{wetter.text}</Text>}
           {live && <Text style={[s.live, s[live.art]]}>{live.text}</Text>}
         </View>
-        {mehr && <Text style={s.pfeil} accessibilityElementsHidden>{auf ? '▴' : '▾'}</Text>}
+        {mehr && <Text style={s.pfeil} maxFontSizeMultiplier={GROSS} accessibilityElementsHidden>{auf ? '▴' : '▾'}</Text>}
       </Pressable>
       {wetter?.symbol && (
         <View style={[s.wetterkasten, s[wetter.art]]} accessible accessibilityLabel={wetter.text}>
@@ -871,21 +1007,25 @@ function Karte({ veraltet, symbol, titel, linien, info, empfohlen, zeilen, live,
           <Text style={[s.klein, s.flex, s.fett, s[`${wetter.art}Text`]]}>{wetter.text}</Text>
         </View>
       )}
-      {zeiten && <Erinnerung zeiten={zeiten} erinnerung={erinnerung} erinnere={erinnere} vergiss={vergiss} />}
+      {erinnerung}
       {auf && (
         <View style={s.zeilen}>
-          {zeiten && !empfohlen && <Countdown zeiten={zeiten} />}
+          {erinnerung && <Countdown zeiten={zeiten} />}
           {zeilen.map(([was, wert]) => (
             <View key={was} style={[s.zeile, veraltet && s.alt]}>
               <Text style={[s.klein, s.flex]}>{was}</Text>
               <Text style={s.wert}>{wert}</Text>
             </View>
           ))}
-          {naechste && <Text style={s.klein}>{naechste}</Text>}
-          {maps && (
-            <Pressable accessibilityRole="link" onPress={() => Linking.openURL(maps.url)} style={s.maps}>
-              <Text style={s.mapsText}>{maps.text}</Text>
-            </Pressable>
+          {[naechste, dazu].map(text => text && <Text key={text} style={s.klein}>{text}</Text>)}
+          {(leihen || maps) && (
+            <View style={s.maps}>
+              {[leihen, maps].map(link => link && (
+                <Pressable key={link.url} accessibilityRole="link" onPress={oeffne(link.url)} style={s.mapsZeile}>
+                  <Text style={s.mapsText}>{link.text}</Text>
+                </Pressable>
+              ))}
+            </View>
           )}
         </View>
       )}
@@ -893,14 +1033,6 @@ function Karte({ veraltet, symbol, titel, linien, info, empfohlen, zeilen, live,
   );
 }
 
-const NAVY = '#000040';
-const GOLD = '#c49922';
-const GOLD_HELL = '#f3ebd3';
-const GRAU = '#e6ebed';
-const TEXT = '#505050';
-const LINIE = '#d3dadd';
-const RAHMEN = '#7d878c';
-const NEBEN = 88; // Breite des Knopfs neben der Empfehlung
 const schmal = { fontFamily: 'Oswald_500Medium', color: NAVY };
 
 const s = StyleSheet.create({
@@ -908,18 +1040,18 @@ const s = StyleSheet.create({
   seite: { flex: 1, backgroundColor: GRAU },
   kopf: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    backgroundColor: '#fff', paddingHorizontal: 20, paddingBottom: 4, zIndex: 1,
-    shadowColor: NAVY, shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: 2 },
+    backgroundColor: KARTE, paddingHorizontal: 20, paddingBottom: 4, zIndex: 1,
+    shadowColor: '#000040', shadowOpacity: 0.14, shadowRadius: 8, shadowOffset: { width: 0, height: 2 },
   },
   marke: { ...schmal, flexShrink: 0, fontSize: 24, lineHeight: 36 },
   markenzeile: { flexShrink: 0, flexDirection: 'row', alignItems: 'center' },
   stadt: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 6 },
   ort: { ...schmal, fontSize: 17, lineHeight: 26, textDecorationLine: 'underline' },
   alt: { opacity: 0.5 },
-  stoerung: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4, borderLeftWidth: 5, borderLeftColor: '#9c1c10', backgroundColor: '#fbe5e2' },
-  warnung: { marginTop: 10, paddingHorizontal: 14, paddingVertical: 10, borderLeftWidth: 5, borderLeftColor: '#9c1c10', backgroundColor: '#fbe5e2' },
-  zuSpaet: { fontSize: 14, lineHeight: 19, fontWeight: '700', color: '#9c1c10' },
-  stoerungText: { fontSize: 15, lineHeight: 21, color: '#6d140b' },
+  stoerung: { paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4, borderLeftWidth: 5, borderLeftColor: ROT, backgroundColor: ROT_HELL },
+  warnung: { marginTop: 10, paddingHorizontal: 14, paddingVertical: 10, borderLeftWidth: 5, borderLeftColor: ROT, backgroundColor: ROT_HELL },
+  zuSpaet: { fontSize: 14, lineHeight: 19, fontWeight: '700', color: ROT },
+  stoerungText: { fontSize: 15, lineHeight: 21, color: ROT_TEXT },
   stoerungLink: { minHeight: 44, justifyContent: 'center' },
   unterstrichen: { textDecorationLine: 'underline' },
   neu: { flexShrink: 1, flexDirection: 'row', gap: 8, minWidth: 44, height: 44, marginLeft: 14, marginRight: -2, alignItems: 'center', justifyContent: 'flex-end' },
@@ -933,60 +1065,97 @@ const s = StyleSheet.create({
   wetterkasten: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 10, paddingHorizontal: 12, paddingVertical: 8 },
   wettersymbol: { fontSize: 24, lineHeight: 30 },
   fett: { fontWeight: '700' },
-  nass: { backgroundColor: '#cfe3f8' },
-  nassText: { color: '#0b3a66' },
-  bald: { backgroundColor: '#fff0bd' },
-  baldText: { color: '#5c4300' },
+  nass: { backgroundColor: BLAU_HELL },
+  nassText: { color: BLAU },
+  bald: { backgroundColor: GELB_HELL },
+  baldText: { color: GELB },
   symbol: { fontFamily: undefined, fontSize: 22 },
-  liste: { backgroundColor: '#fff', borderWidth: 1, borderTopWidth: 0, borderColor: RAHMEN },
+  liste: { backgroundColor: KARTE, borderWidth: 1, borderTopWidth: 0, borderColor: RAHMEN },
   listenKopf: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 36, paddingHorizontal: 14,
-    backgroundColor: '#f4f6f7', borderTopWidth: 1, borderTopColor: LINIE,
+    backgroundColor: STREIFEN, borderTopWidth: 1, borderTopColor: LINIE,
   },
   listenText: { fontSize: 13, color: TEXT },
   vergessen: { minHeight: 44, paddingLeft: 14, justifyContent: 'center' },
   eintragAktiv: { backgroundColor: GOLD_HELL },
+  radwahl: { flexDirection: 'row', gap: 8, marginVertical: 6 },
+  radfeld: {
+    flex: 1, flexDirection: 'row', gap: 6, minHeight: 48, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center',
+    borderWidth: 1, borderColor: LINIE, backgroundColor: KARTE,
+  },
+  radfeldAn: { borderWidth: 3, borderColor: NAVY, paddingHorizontal: 4 },
+  radfeldGross: { flex: 0, justifyContent: 'flex-start', paddingHorizontal: 12 },
+  untereinander: { flexDirection: 'column', alignItems: 'stretch' },
   radzeile: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, marginVertical: -6 },
   schleier: {
     position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 2,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,64,0.35)',
+    alignItems: 'center', justifyContent: 'center', backgroundColor: SCHLEIER,
   },
-  softbox: { width: 300, maxWidth: '88%', paddingTop: 26, paddingHorizontal: 22, paddingBottom: 12, alignItems: 'center', backgroundColor: '#fff', borderBottomWidth: 5, borderBottomColor: GOLD },
+  softbox: { width: 300, maxWidth: '88%', paddingTop: 26, paddingHorizontal: 22, paddingBottom: 12, alignItems: 'center', backgroundColor: KARTE, borderBottomWidth: 5, borderBottomColor: GOLD },
   schritt: { marginTop: 16, marginBottom: 6, fontSize: 16, lineHeight: 23, color: TEXT, textAlign: 'center' },
   abbrechen: { minHeight: 44, paddingHorizontal: 20, justifyContent: 'center' },
   status: { fontSize: 16, lineHeight: 23, color: TEXT, textAlign: 'center' },
   klein: { fontSize: 15, lineHeight: 21, color: TEXT },
-  karte: { backgroundColor: '#fff', paddingVertical: 12, paddingHorizontal: 16, borderLeftWidth: 5, borderLeftColor: '#fff' },
+  karte: { backgroundColor: KARTE, paddingVertical: 12, paddingHorizontal: 16, borderLeftWidth: 5, borderLeftColor: KARTE },
   karteEmpfohlen: { borderLeftColor: GOLD },
   karteKopf: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   pfeil: { width: 24, fontSize: 22, lineHeight: 28, color: NAVY, textAlign: 'center' },
   karteTitel: { ...schmal, fontSize: 21, lineHeight: 31 },
-  eta: { ...schmal, fontSize: 30, lineHeight: 42, fontVariant: ['tabular-nums'] },
+  eta: { ...schmal, marginLeft: 'auto', fontSize: 26, lineHeight: 36, fontVariant: ['tabular-nums'] },
   live: { alignSelf: 'flex-start', marginTop: 8, paddingHorizontal: 9, paddingVertical: 3, fontSize: 14, fontWeight: '700' },
-  gut: { backgroundColor: '#e0f0e5', color: '#1d5c34' },
-  spaet: { backgroundColor: '#fbe5e2', color: '#9c1c10' },
-  knapp: { backgroundColor: '#fff0bd', color: '#5c4300' },
+  gut: { backgroundColor: GRUEN_HELL, color: GRUEN },
+  spaet: { backgroundColor: ROT_HELL, color: ROT },
+  knapp: { backgroundColor: GELB_HELL, color: GELB },
   offen: { backgroundColor: GRAU, color: TEXT, fontWeight: '400' },
   zeit: {
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12,
-    marginTop: 12, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: NAVY,
+    marginTop: 12, paddingHorizontal: 12, paddingVertical: 4, backgroundColor: KNOPF,
   },
   zeitWas: { ...schmal, color: '#fff', fontSize: 20, lineHeight: 30 },
   zeitWert: { ...schmal, color: '#fff', fontSize: 28, lineHeight: 40, fontVariant: ['tabular-nums'] },
-  maps: { minHeight: 44, marginBottom: -8, justifyContent: 'center' },
+  maps: { marginBottom: -8 },
+  mapsZeile: { minHeight: 44, justifyContent: 'center' },
   mapsText: { fontSize: 15, color: NAVY, textDecorationLine: 'underline' },
-  vergleich: { flexDirection: 'row', gap: 8, marginTop: 12 },
-  feld: { flex: 1, paddingHorizontal: 12, paddingVertical: 8, borderWidth: 1, borderColor: LINIE, backgroundColor: '#fff' },
+  schrumpft: { flexShrink: 1 },
   untereinander: { flexDirection: 'column' },
-  feldBreit: { flex: 0, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 },
+  // Spätestens losgehen
+  plan: { marginTop: 12, paddingHorizontal: 12, paddingTop: 10, paddingBottom: 12, borderWidth: 1, borderColor: GOLD, backgroundColor: KARTE },
+  plantitel: { ...schmal, fontSize: 20, lineHeight: 28 },
+  plantext: { marginTop: 2, marginBottom: 8, fontSize: 14, lineHeight: 20, color: TEXT },
+  planwege: { flexDirection: 'row', gap: 8 },
+  planweg: { flex: 1, alignItems: 'center', paddingHorizontal: 4, paddingVertical: 6, backgroundColor: GRAU },
+  planwegGross: { flex: 0 },
+  planname: { fontSize: 13, lineHeight: 18, color: TEXT, textAlign: 'center' },
+  planzeit: { ...schmal, fontSize: 26, lineHeight: 34, fontVariant: ['tabular-nums'] },
+  planzusatz: { fontSize: 12, lineHeight: 16, color: TEXT, textAlign: 'center' },
+  // Die Wege stehen untereinander wie eine Auswahlliste, die Ankunftszeiten rechts in einer Linie.
+  wahlfrage: { ...schmal, marginTop: 14, marginBottom: 6, fontSize: 18, lineHeight: 26 },
+  vergleich: { gap: 8 },
+  vergleichOhneFrage: { marginTop: 12 },
+  weg: {
+    flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 10, minHeight: 50, paddingHorizontal: 11, paddingVertical: 6,
+    borderWidth: 1, borderColor: LINIE, backgroundColor: KARTE,
+  },
   gold: { backgroundColor: GOLD_HELL, borderColor: GOLD },
-  empfehlung: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  probe: { position: 'absolute', opacity: 0 },
-  bescheid: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: RAHMEN, backgroundColor: '#fff' },
-  bescheidNeben: { width: NEBEN, minHeight: 104, paddingHorizontal: 4, paddingVertical: 6 },
-  bescheidUnten: { flexDirection: 'row', gap: 8, minHeight: 46, marginTop: 12, paddingHorizontal: 14, paddingVertical: 8 },
-  bescheidSymbol: { fontSize: 19, lineHeight: 24 },
-  bescheidText: { flexShrink: 1, fontSize: 13, lineHeight: 17, fontWeight: '700', color: NAVY, textAlign: 'center' },
+  an: { borderWidth: 3, borderColor: NAVY, paddingHorizontal: 9, paddingVertical: 4 }, // Innenabstand gleicht den dickeren Rand aus
+  wegname: { flexShrink: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2 },
+  wegnameGross: { flexShrink: 0, width: '100%' },
+  punkt: { width: 16, height: 16, borderWidth: 2, borderColor: RAHMEN, borderRadius: 8, backgroundColor: KARTE },
+  punktAn: { borderWidth: 5, borderColor: NAVY },
+  empfehlung: { paddingHorizontal: 6, paddingVertical: 1, fontSize: 12, lineHeight: 17, fontWeight: '700', color: GELB, backgroundColor: MARKE },
+  blase: { marginTop: 14, padding: 12, borderWidth: 1, borderColor: RAHMEN, borderRadius: 14, backgroundColor: KARTE },
+  spitze: {
+    position: 'absolute', top: -8, left: 20, width: 14, height: 14, borderLeftWidth: 1, borderTopWidth: 1, borderColor: RAHMEN, backgroundColor: KARTE,
+    transform: [{ rotate: '45deg' }],
+  },
+  blasenzeit: { marginTop: -12, marginBottom: 12 },
+  vorschau: { marginBottom: 10, fontSize: 15, lineHeight: 21, color: NAVY },
+  bescheid: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 46, paddingHorizontal: 14, paddingVertical: 8,
+    borderWidth: 1, borderColor: RAHMEN, backgroundColor: KARTE,
+  },
+  bescheidSymbol: { fontSize: 20, lineHeight: 25 },
+  bescheidText: { flexShrink: 1, fontSize: 15, lineHeight: 20, fontWeight: '700', color: NAVY, textAlign: 'center' },
   stand: { marginTop: -8, fontSize: 13, color: TEXT, textAlign: 'center' },
   zeilen: { marginTop: 12, paddingTop: 12, gap: 6, borderTopWidth: 1, borderTopColor: LINIE },
   zeile: { flexDirection: 'row', gap: 16 },
@@ -995,24 +1164,26 @@ const s = StyleSheet.create({
   feldkopf: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   hier: { marginTop: 10 },
   ziele: { flexDirection: 'row', gap: 10 },
-  ziellinks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 18, marginBottom: -10 },
-  ziellink: { minHeight: 44, justifyContent: 'center' },
+  ziellink: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   zielkasten: {
     flex: 1, flexDirection: 'row', gap: 8, minHeight: 62, paddingHorizontal: 10, paddingVertical: 8, alignItems: 'center', justifyContent: 'center',
-    borderWidth: 1, borderColor: RAHMEN, backgroundColor: '#fff',
+    borderWidth: 1, borderColor: RAHMEN, backgroundColor: KARTE,
   },
+  anderes: { flex: 0, minHeight: 46 },
+  anderesOben: { marginTop: 10 }, // ohne Links darüber
+  beispiel: { fontSize: 13, fontWeight: '400', color: TEXT },
   zielname: { flexShrink: 1, fontSize: 15, lineHeight: 19, fontWeight: '700', color: NAVY, textAlign: 'center' },
   schulSymbol: { fontSize: 21, lineHeight: 26 },
   erinnerung: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: GOLD_HELL },
   erinnerungZeile: { flexDirection: 'row', alignItems: 'center', minHeight: 44, marginBottom: -6 },
-  schulLogo: { width: 68, height: 46 },
+  schulLogo: { width: 68, height: 46, backgroundColor: LOGOGRUND },
   hinweis: { marginTop: 6, fontSize: 14, lineHeight: 20, color: TEXT },
   aendern: { minHeight: 44, marginVertical: -8, alignItems: 'center', justifyContent: 'center' },
   aendernText: { fontSize: 15, color: NAVY, textDecorationLine: 'underline' },
-  knopf: { minHeight: 72, alignItems: 'center', justifyContent: 'center', backgroundColor: NAVY, borderBottomWidth: 5, borderBottomColor: GOLD },
+  knopf: { minHeight: 72, alignItems: 'center', justifyContent: 'center', backgroundColor: KNOPF, borderBottomWidth: 5, borderBottomColor: GOLD },
   knopfAktiv: { opacity: 0.7 },
   knopfText: { ...schmal, color: '#fff', fontSize: 22, lineHeight: 32, letterSpacing: 0.9, textTransform: 'uppercase' },
-  fuss: { backgroundColor: '#fff', paddingTop: 12, paddingHorizontal: 20 },
+  fuss: { backgroundColor: KARTE, paddingTop: 12, paddingHorizontal: 20 },
   fussHinweis: { marginTop: 4 },
   recht: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 12 },
   rechtLink: { minHeight: 38, paddingHorizontal: 6, justifyContent: 'center' },

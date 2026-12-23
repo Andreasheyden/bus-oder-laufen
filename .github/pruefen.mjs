@@ -19,7 +19,7 @@ async function hole(adresse, kopf = {}) {
 async function dienste() {
   const probleme = {};
   try {
-    const e = await vergleiche({ latitude: 50.9364, longitude: 6.948, accuracy: 10 }, { name: 'Ebertplatz', pos: '50.9502,6.9589' }, false, stadtMit('koeln'));
+    const e = await vergleiche({ latitude: 50.9364, longitude: 6.948, accuracy: 10 }, { name: 'Ebertplatz', pos: '50.9502,6.9589' }, stadtMit('koeln'));
     if (e.stoerung === 'echtzeit') probleme['Live-Daten der KVB fehlen'] = 'Es gibt nur Zeiten aus dem Fahrplan.';
     else if (e.stoerung) probleme['Fahrplan fällt aus (Transitous)'] = `Störung: ${e.stoerung}`;
     else if (!e.karten.find(k => k.art === 'fahrt')?.ankunft) probleme['Fahrplan fällt aus (Transitous)'] = 'Keine Verbindung gefunden';
