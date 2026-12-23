@@ -570,6 +570,8 @@ const WETTER = [
 ];
 
 const REGEN_MM = 0.1; // so viel in 15 Minuten zählt als Regen
+const istSchnee = code => (code >= 71 && code <= 77) || code === 85 || code === 86;
+const EISREGEN = [56, 57, 66, 67];
 // Das Wetter ist Beiwerk: Klappt es nicht, erscheint einfach keins.
 async function wetter(latitude, longitude) {
   const abbruch = new AbortController();
@@ -577,9 +579,11 @@ async function wetter(latitude, longitude) {
   try {
     // Auf etwa 1 km gerundet, genauer muss der Wetterdienst den Standort nicht kennen.
     const antwort = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(2)}&longitude=${longitude.toFixed(2)}`
-      + '&current=temperature_2m,precipitation,weather_code&minutely_15=precipitation,snowfall&forecast_minutely_15=24&timeformat=unixtime', { signal: abbruch.signal });
+      + '&current=temperature_2m,precipitation,weather_code&minutely_15=precipitation,snowfall,temperature_2m'
+      + '&past_minutely_15=48&forecast_minutely_15=24&timeformat=unixtime', { signal: abbruch.signal });
     if (!antwort.ok) return null;
     const { current, minutely_15: bald } = await antwort.json();
+    if (!Number.isFinite(current.temperature_2m)) return null; // sonst stünden dort 0 °C und Glätte
     return {
       grad: Math.round(current.temperature_2m) || 0,
       code: current.weather_code,
@@ -587,6 +591,8 @@ async function wetter(latitude, longitude) {
       // Jeder Wert gilt für die 15 Minuten vor seiner Uhrzeit.
       regen: bald.time.map((t, i) => ({ von: (t - 900) * 1000, bis: t * 1000, menge: bald.precipitation[i], schnee: bald.snowfall[i] > 0 }))
         .filter(r => r.menge >= REGEN_MM),
+      // Gab es in den letzten zwölf Stunden Frost? Gerundet wie in der Anzeige.
+      frost: bald.temperature_2m.some((grad, i) => grad !== null && grad < 0.5 && bald.time[i] * 1000 <= Date.now()),
     };
   } catch {
     return null;
@@ -595,23 +601,37 @@ async function wetter(latitude, longitude) {
   }
 }
 
-// Wetter für einen Weg: Gewarnt wird vor Regen bis zur Ankunft, nicht danach. Ohne Ankunft zählt die nächste Stunde.
+// Kann es unterwegs glatt sein? Bei Frost, Schnee und Eisregen, dazu bei Nässe nach einer Frostnacht. Denn der Boden ist länger
+// kalt als die Luft: Am 12.01.2026 fiel in Köln morgens Nieselregen bei 1 °C, davor lag die Nacht unter null.
+const NASS_MS = 3 * 3600000; // so lange nach dem letzten Regen gilt der Boden noch als nass
+function kannGlattSein(lage, jetzt, ankunft = jetzt + 3600000) {
+  if (!lage) return false;
+  const { grad, code, nass, regen, frost } = lage;
+  return grad <= 0 || istSchnee(code) || EISREGEN.includes(code)
+    || regen.some(r => r.schnee && r.bis > jetzt && r.von < ankunft)
+    || (frost && grad <= 2 && (nass || regen.some(r => r.bis > jetzt - NASS_MS && r.von < ankunft)));
+}
+
+// Wetter für einen Weg: Gewarnt wird vor Regen und Glätte bis zur Ankunft, nicht danach. Ohne Ankunft zählt die nächste Stunde.
 function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000, mitRad = false) {
   if (!lage) return null;
-  const { grad, code, nass } = lage;
-  const kommt = lage.regen.find(r => r.bis > jetzt);
+  const { grad, code, nass, regen } = lage;
+  const glatt = kannGlattSein(lage, jetzt, ankunft);
+  const kommt = regen.find(r => r.bis > jetzt);
   const bald = !nass && kommt?.von < ankunft;
   const danach = !nass && !bald && kommt?.von < ankunft + 3600000;
-  const schnee = nass ? (code >= 71 && code <= 77) || code === 85 || code === 86 : kommt?.schnee;
+  // Leichter Schnee steht nicht in jeder Viertelstunde als Schnee, deshalb zählt die erste Stunde.
+  const schnee = nass ? istSchnee(code) : regen.some(r => r.schnee && r.bis > jetzt && r.von < kommt.von + 3600000);
   const wann = bald && (kommt.von > jetzt ? `Ab etwa ${uhr(kommt.von)} Uhr` : 'Gleich');
-  const schutz = mitRad ? 'Denk an eine Regenjacke.' : 'Denk an Schirm oder Jacke.';
-  const hinweis = nass ? ` ${schutz}`
-    : bald ? ` ${wann} kann es ${schnee ? 'schneien' : 'regnen'}. ${schutz}`
-      : danach ? ` Du bist vor dem ${schnee ? 'Schnee' : 'Regen'} da.` : '';
+  const kleidung = mitRad ? ' Denk an eine Regenjacke.' : ' Denk an Schirm oder Jacke.';
+  const hinweis = (bald ? ` ${wann} kann es ${schnee ? 'schneien' : 'regnen'}.` : '')
+    + (glatt ? ` Es kann glatt sein${mitRad ? ', lass das Rad besser stehen' : ''}.` : '')
+    + ((nass || bald) && !(glatt && mitRad) ? kleidung : '')
+    + (danach && !glatt ? ` Du bist vor dem ${schnee ? 'Schnee' : 'Regen'} da.` : '');
   return {
     text: `Wetter: ${grad} °C, ${WETTER.find(([bis]) => code <= bis)?.[1] ?? 'wechselhaft'}.${hinweis}`,
-    art: nass ? 'nass' : bald ? 'bald' : 'trocken',
-    symbol: nass ? (code >= 95 ? '⛈️' : schnee ? '🌨️' : '🌧️') : bald ? (schnee ? '🌨️' : '🌦️') : '',
+    art: nass ? 'nass' : bald || glatt ? 'bald' : 'trocken',
+    symbol: nass ? (code >= 95 ? '⛈️' : schnee ? '🌨️' : '🌧️') : bald ? (schnee ? '🌨️' : '🌦️') : glatt ? '❄️' : '',
   };
 }
 
@@ -976,14 +996,22 @@ const versuche = async p => {
   try { return [await p]; } catch (f) { return [null, f.art ? f : unlesbar()]; }
 };
 
+const gross = satz => satz[0].toUpperCase() + satz.slice(1);
 function begruende(art, etas, ohneFussweg) {
   const andere = Object.keys(etas).filter(a => a !== art).sort((a, b) => etas[a] - etas[b]);
   if (ohneFussweg) return 'Der Fußweg ließ sich gerade nicht berechnen und fehlt im Vergleich.';
   if (!andere.length) return etas.fahrt ? 'Einen Fußweg habe ich nicht gefunden.' : 'Gerade passt weder Bus noch Bahn.';
   const zweiter = etas[andere[0]];
   if (zweiter - etas[art] > GLEICHSTAND_S * 1000) return `Du bist ${spanne(etas[art], zweiter)} früher da als ${WEGE[andere[0]]}.`;
-  const satz = `${WEGE[art][0].toUpperCase()}${WEGE[art].slice(1)} bist du etwa so schnell wie ${WEGE[andere[0]]}`;
+  const satz = `${gross(WEGE[art])} bist du etwa so schnell wie ${WEGE[andere[0]]}`;
   return andere[0] === 'fahrt' ? `${satz} und musst auf nichts warten.` : `${satz}.`;
+}
+
+// gemieden: das Rad, das die App wegen Glätte nicht empfiehlt. Wäre es schneller, ist das die Begründung.
+function mitGlaette(grund, art, gemieden, etas) {
+  return gemieden && etas[art] - etas[gemieden] > GLEICHSTAND_S * 1000
+    ? `${gross(WEGE[gemieden])} wärst du ${spanne(etas[gemieden], etas[art])} früher da, aber es kann glatt sein. Plane mehr Zeit ein.`
+    : `${grund} Es kann glatt sein, plane mehr Zeit ein.`;
 }
 
 // Liefert alles, was die Oberfläche anzeigt, fertig formuliert. leihrad: true oder false, beginn: aus naechsterBeginn() oder null
@@ -1011,9 +1039,14 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt, { mitR
   if (rad) etas.rad = jetzt + (rad.s + RAD_ZUSCHLAG_S) * 1000;
   if (fahrt) etas.fahrt = fahrt.eta;
   if (leih?.s) etas.leihrad = jetzt + leih.s * 1000;
-  const frueheste = Math.min(...Object.values(etas));
-  const art = Object.keys(WEGE).find(a => etas[a] <= frueheste + GLEICHSTAND_S * 1000);
+  // Kann es glatt sein, empfiehlt die App kein Rad, solange es einen anderen Weg gibt. In der Liste bleibt es stehen.
+  const raeder = ['rad', 'leihrad'].filter(a => etas[a] && kannGlattSein(lage, jetzt, etas[a])).sort((a, b) => etas[a] - etas[b]);
+  const ohneRaeder = Object.fromEntries(Object.entries(etas).filter(([a]) => !raeder.includes(a)));
+  const zurWahl = Object.keys(ohneRaeder).length ? ohneRaeder : etas;
+  const frueheste = Math.min(...Object.values(zurWahl));
+  const art = Object.keys(WEGE).find(a => zurWahl[a] <= frueheste + GLEICHSTAND_S * 1000);
   const da = Boolean(fuss && fuss.m < SCHON_DA_M && !(accuracy > 200));
+  const glatt = !da && kannGlattSein(lage, jetzt, etas[art]);
 
   const karte = (welche, symbol, titel, rest) => ({
     art: welche, symbol, titel, kurz: titel,
@@ -1037,7 +1070,7 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt, { mitR
   })];
 
   let titel = 'Lauf los';
-  let grund = begruende(art, etas, fussFehler);
+  let grund = begruende(art, zurWahl, fussFehler);
   if (da) {
     titel = 'Du bist schon da';
     grund = 'Dein Ziel ist weniger als 100 m entfernt. Wähle unten ein anderes.';
@@ -1084,11 +1117,12 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt, { mitR
       }));
     }
   }
+  if (glatt) grund = mitGlaette(grund, art, fehler ? null : raeder.find(a => a !== art), etas);
   if (accuracy > 200) grund += ` Achtung: Dein Standort ist nur auf etwa ${Math.round(accuracy)} m genau.`;
 
   const stoerung = da ? null : fehler ? fehler.art : fahrt?.ohneLive ? 'echtzeit' : null;
-  return { ziel: ziel.name, ort, da, stoerung, wetterFehlt: !lage, stand: uhr(jetzt), titel, grund, ankunft: da || fehler ? null : etas[art],
-    spaetestens: beginn && !da ? spaetestens(beginn, { fuss, rad, fahrt: planFahrt, fehler: planFehler }, jetzt) : null, karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
+  return { ziel: ziel.name, ort, da, stoerung, wetterFehlt: !lage, glatt, stand: uhr(jetzt), titel, grund, ankunft: da || fehler ? null : etas[art],
+    spaetestens: beginn && !da ? spaetestens(beginn, { fuss, rad: raeder.includes('rad') && !beginn.morgen ? null : rad, fahrt: planFahrt, fehler: planFehler }, jetzt) : null, karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
 }
 
 // ---- Speicher (nur im Browser dieses Geräts) ----
