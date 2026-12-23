@@ -14,8 +14,8 @@ if [ "${#DATEIEN[@]}" -lt 5 ]; then
   echo "::error::Die Dateiliste aus hochladen.sh fehlt."
   exit 1
 fi
-# Seiten nur für die Testseite, jede in einem eigenen Ordner (zurzeit keine)
-NUR_TEST=()
+# Seiten nur für die Testseite. probemail.php ist nur vorübergehend dabei, siehe dort.
+NUR_TEST=(probemail.php)
 
 # Die Testfassung entsteht in einem eigenen Ordner, die Dateien im Repo bleiben, wie sie sind.
 T=$(mktemp -d)
@@ -88,7 +88,7 @@ gleich() {
 }
 fehler=0
 for datei in "${TEST[@]}"; do
-  case $datei in .htaccess) continue ;; esac
+  case $datei in .htaccess | *.php) continue ;; esac # PHP liefert sein Ergebnis, nicht den Quelltext
   if ! antwort=$(gleich "$datei"); then
     echo "::error::$datei ist auf der Testseite nicht auf dem neuen Stand. $antwort"
     fehler=1
