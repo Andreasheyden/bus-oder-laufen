@@ -68,9 +68,6 @@ online() { curl -fsS --compressed --retry 3 --retry-delay 3 --max-time 20 "$SEIT
   echo "ls index.html"
   echo "-mkdir dev"
   echo "cd dev"
-  echo "-rm alarmprobe.php"
-  for rest in tage.json alarm.json sperre .htaccess; do echo "-rm probe-daten/$rest"; done
-  echo "-rmdir probe-daten"
   echo "lcd $T"
   # Immer mit Ziel, denn ohne legt sftp eine Datei aus einem Unterordner direkt in den Ordner dev.
   for datei in "${TEST[@]}"; do
@@ -91,7 +88,7 @@ gleich() {
 }
 fehler=0
 for datei in "${TEST[@]}"; do
-  case $datei in .htaccess | *.php) continue ;; esac # PHP liefert sein Ergebnis, nicht den Quelltext
+  case $datei in .htaccess) continue ;; esac
   if ! antwort=$(gleich "$datei"); then
     echo "::error::$datei ist auf der Testseite nicht auf dem neuen Stand. $antwort"
     fehler=1
