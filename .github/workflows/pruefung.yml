@@ -1,6 +1,7 @@
 name: Prüfung
 
-# Fragt tagsüber jede halbe Stunde ab, was die App braucht. Fällt etwas aus, schlägt der Lauf fehl
+# Soll tagsüber jede halbe Stunde abfragen, was die App braucht. GitHub lässt viele geplante Läufe aus, deshalb
+# verschickt zahlen.php bei gehäuften Ausfällen selbst eine E-Mail. Fällt hier etwas aus, schlägt der Lauf fehl
 # und GitHub schickt eine E-Mail. Zum Testen: Actions › Prüfung › Run workflow › Probealarm.
 on:
   schedule:
