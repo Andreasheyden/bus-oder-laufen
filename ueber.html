@@ -12,6 +12,7 @@
 <style>
   :root { --navy:#000040; --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; color-scheme:light; }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
   body { margin:0; min-height:100dvh; background:#e6ebed; color:#505050; font:16px/1.55 Helvetica,Arial,sans-serif; display:flex; flex-direction:column; }
   header { background:#fff; box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(16px + env(safe-area-inset-top)) 20px 14px; }
   header a { display:block; width:100%; max-width:600px; margin:auto; color:var(--navy); font:500 24px/1.3 var(--schmal); text-decoration:none; }
@@ -19,7 +20,7 @@
   h1, h2 { color:var(--navy); font-family:var(--schmal); font-weight:500; line-height:1.25; }
   h1 { margin:0 0 16px; font-size:32px; }
   h2 { margin:28px 0 6px; font-size:21px; }
-  p, ul { margin:0 0 12px; }
+  p, ul { margin:0 0 12px; text-wrap:pretty; }
   ul { padding-left:20px; }
   a { color:var(--navy); }
   footer { padding:10px 20px calc(14px + env(safe-area-inset-bottom)); background:#fff; font-size:14px; }
@@ -28,6 +29,24 @@
   .knopf { display:flex; align-items:center; justify-content:center; min-height:60px; margin:16px 0 8px; border-bottom:5px solid #c49922; background:var(--navy); color:#fff; font:500 20px var(--schmal); text-decoration:none; text-transform:uppercase; letter-spacing:.04em; }
   details { margin:0 0 12px; } summary { min-height:44px; padding:10px 0; color:var(--navy); cursor:pointer; }
   pre { white-space:pre-wrap; margin:0; font:13px/1.5 Helvetica,Arial,sans-serif; }
+  .promo { margin:0 0 24px; padding:20px 20px 0; border-bottom:5px solid #c49922; background:var(--navy); color:#fff; }
+  .promo h2 { display:flex; align-items:center; gap:14px; margin:0 0 12px; color:#fff; font-size:27px; line-height:1.15; }
+  .promo h2 img { flex:none; border-radius:14px; box-shadow:0 0 0 1px rgba(255,255,255,.45); }
+  .promo h2 b { display:block; color:#e3b93f; font-weight:500; }
+  .promo .knopf { margin:16px 0 0; background:#fff; color:var(--navy); }
+  /* Vom App-Store-Bild nur das Telefon: Die Überschrift darüber rutscht aus dem Ausschnitt. */
+  .telefon { position:relative; width:min(100%,270px); margin:12px auto 0; aspect-ratio:603/490; overflow:hidden; }
+  .telefon img { position:absolute; top:0; left:0; width:100%; height:auto; margin-top:-65.5%; }
+  .teil > img { display:block; width:min(62vw,250px); height:auto; margin:18px auto 32px; }
+  @media (min-width:600px) {
+    .promo { display:flex; gap:20px; padding:0 0 0 28px; }
+    .promo > div { flex:1; padding:28px 0; }
+    .telefon { flex:none; width:250px; margin:20px 8px 0 0; aspect-ratio:auto; }
+    .teil { display:flex; align-items:center; gap:36px; margin:36px 0; }
+    .teil:nth-of-type(odd) { flex-direction:row-reverse; }
+    .teil > div { flex:1; }
+    .teil > img { flex:none; width:220px; margin:0; }
+  }
   .kaffee { display:flex; gap:10px; margin:28px 0 0; padding-top:16px; border-top:1px solid #c9d2d6; font-size:14px; }
   .kaffee svg { flex:none; color:var(--navy); }
 </style>
@@ -36,16 +55,55 @@
 <header><a href="./">‹ Bus oder laufen?</a></header>
 <main>
 <h1>Über die App</h1>
+<section class="promo" id="promo" aria-labelledby="laden">
+<div>
+<h2 id="laden"><img src="icon.png" width="62" height="62" alt=""><span>Hol dir die App <b>aufs iPhone</b></span></h2>
+<p>Mit Widget, Erinnerung ans Losgehen und Siri. Kostenlos und ohne Anmeldung.</p>
+<a class="knopf" href="https://apps.apple.com/de/app/bus-oder-laufen/id6849192961">Im App Store laden</a>
+</div>
+<div class="telefon"><img src="app-1-bus-oder-laufen.webp?v=1.1" width="603" height="1311" alt="Empfehlung in der App: Nimm die Bahn 18, du bist 10 min früher da als zu Fuß. Losgehen in 4:13."></div>
+</section>
+<script>if (/Android/i.test(navigator.userAgent)) document.getElementById('promo').hidden = true; // Für Android gibt es keine App</script>
 <p>„Bus oder laufen?“ vergleicht Bus und Bahn mit dem Fußweg und auf Wunsch mit dem Fahrrad und sagt dir, womit du am schnellsten in der Schule oder zu Hause bist. Für Berlin, Frankfurt, Köln und Stuttgart, im Browser auch für München und für Bielefeld nach Fahrplan. Kostenlos und ohne Werbung.</p>
+<section class="teil">
+<div>
 <h2>Einführung</h2>
-<p>In drei Schritten wählst du Stadt, Zuhause und Schule und gibst deinen Standort frei. Was schon gespeichert ist, bleibt erhalten, solange du es nicht änderst.</p>
+<p>In wenigen Schritten wählst du Stadt, Zuhause und Schule und gibst deinen Standort frei. Was schon gespeichert ist, bleibt erhalten, solange du es nicht änderst.</p>
 <a class="knopf" href="./#einfuehrung">Einführung neu starten</a>
+</div>
+<img src="app-5-staedte.webp?v=1.1" width="603" height="1311" loading="lazy" alt="Einführung in der App: Stadt wählen, zum Beispiel Köln, und den Standort freigeben.">
+</section>
+<section class="teil">
+<div>
 <h2>Nach Hause und zur Schule</h2>
 <p>Beim Öffnen schlägt die App das passende Ziel vor: Bist du an einem Schultag zu Hause, geht es zur Schule, sonst nach Hause. Trägst du den Schulbeginn ein, siehst du an Schultagen, ob du pünktlich bist. Jeder Weg, der zu spät ankommt, ist markiert. Die Ferien deines Bundeslands sind bis Sommer 2030 eingebaut. Bewegliche Ferientage deiner Schule kennt die App nicht.</p>
+</div>
+<img src="app-2-schule.webp?v=1.1" width="603" height="1311" loading="lazy" alt="Pünktlich zur Schule: Mit dem Rad bist du 12 min vor Schulbeginn da, die anderen Wege sind als zu spät markiert.">
+</section>
+<section class="teil">
+<div>
+<h2>Rechtzeitig losgehen</h2>
+<p>Ist die Fahrt am schnellsten, zählt „Losgehen in“ herunter, bis du zur Haltestelle aufbrechen musst. Klappst du Bus oder Bahn auf, siehst du jeden Schritt in Minuten: zur Haltestelle, warten, fahren, umsteigen und zu Fuß zum Ziel. Die iPhone-App erinnert dich auf Wunsch ans Losgehen.</p>
+</div>
+<img src="app-4-losgehen.webp?v=1.1" width="603" height="1311" loading="lazy" alt="Jeder Schritt in Minuten: zur Haltestelle, Warten, Bahnfahrt und Fußweg zum Ziel.">
+</section>
+<section class="teil">
+<div>
+<h2>Wetter auf dem Weg</h2>
+<p>Regnet es, bevor du ankommst, erinnert dich die App an Schirm oder Jacke, mit dem Rad an eine Regenjacke. Fängt es erst in der Stunde danach an, steht da: „Du bist vor dem Regen da.“</p>
+</div>
+<img src="app-3-regen.webp?v=1.1" width="603" height="1311" loading="lazy" alt="Regen unterwegs: Die App rät zu Schirm oder Jacke, bevor du losläufst.">
+</section>
 <h2>Bescheid geben</h2>
 <p>Bei den Ankunftszeiten tippst du auf den Weg, den du nimmst, anfangs ist die Empfehlung gewählt. Der WhatsApp-Knopf in der Sprechblase öffnet WhatsApp mit einem fertigen Text für diesen Weg: womit du unterwegs bist und wann du etwa ankommst. Du wählst aus, wer ihn bekommt, und schickst ihn selbst ab. Deine Adresse steht nie darin. Verspätest du dich danach, schickt die App nichts nach.</p>
+<section class="teil">
+<div>
 <h2>Die App für iPhone</h2>
-<p>Mit Widget, Erinnerung ans Losgehen und Siri: <a href="app.html">Bus oder laufen? für iPhone</a></p>
+<p>Das Widget zeigt deine letzte Empfehlung und zählt herunter, bis du losgehen musst, auch auf dem Sperrbildschirm. Dazu kommen die Erinnerung ans Losgehen und Siri.</p>
+<p><a href="app.html">Mehr zur App für iPhone</a></p>
+</div>
+<img src="app-6-widget.webp?v=1.1" width="603" height="1311" loading="lazy" alt="Widget auf dem Home-Bildschirm und auf dem Sperrbildschirm: Bahn 18, Losgehen in 5:02, 09:25 ab Neumarkt.">
+</section>
 <h2>Quellen</h2>
 <ul>
 <li>Fahrplan, Echtzeit und Adresssuche: <a href="https://transitous.org/sources/">Transitous</a> mit den Daten der dort genannten Verkehrsbetriebe</li>
