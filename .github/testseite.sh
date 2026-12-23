@@ -14,8 +14,9 @@ if [ "${#DATEIEN[@]}" -lt 5 ]; then
   echo "::error::Die Dateiliste aus hochladen.sh fehlt."
   exit 1
 fi
-# Seiten nur für die Testseite. probemail.php ist nur vorübergehend dabei, siehe dort.
-NUR_TEST=(probemail.php)
+# Seiten nur für die Testseite. alarmprobe.php ist nur vorübergehend dabei: eine Kopie von zahlen.php mit eigenem
+# Datenordner, um den Mail-Alarm einmal echt auszulösen.
+NUR_TEST=(alarmprobe.php)
 
 # Die Testfassung entsteht in einem eigenen Ordner, die Dateien im Repo bleiben, wie sie sind.
 T=$(mktemp -d)
@@ -68,6 +69,8 @@ online() { curl -fsS --compressed --retry 3 --retry-delay 3 --max-time 20 "$SEIT
   echo "ls index.html"
   echo "-mkdir dev"
   echo "cd dev"
+  echo "-rm probemail.php"
+  echo "-rm probemail.txt"
   echo "lcd $T"
   # Immer mit Ziel, denn ohne legt sftp eine Datei aus einem Unterordner direkt in den Ordner dev.
   for datei in "${TEST[@]}"; do
