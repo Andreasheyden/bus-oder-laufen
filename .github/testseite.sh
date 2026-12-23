@@ -44,12 +44,18 @@ label.debug.debug input:focus-visible { outline:2px solid #fff; outline-offset:3
 <script>{ const MITTE = { MITTEN_DER_APP}, RATHAUS = { berlin: [52.51857, 13.40816], frankfurt: [50.1105, 8.68144], koeln: [50.93836, 6.95927], muenchen: [48.13739, 11.57606], stuttgart: [48.77482, 9.17749] };
 const lies = was => { try { return localStorage.getItem(was); } catch { return null; } };
 const an = lies("debug") === "an";
+const rathaus = () => { const stadt = (lies("stadt") ?? "").replaceAll("\"", ""); return RATHAUS[stadt] ?? MITTE[stadt] ?? RATHAUS.koeln; };
 if (an) {
   const melde = ok => setTimeout(() => {
-    const stadt = (lies("stadt") ?? "").replaceAll("\"", ""), [latitude, longitude] = RATHAUS[stadt] ?? MITTE[stadt] ?? RATHAUS.koeln;
+    const [latitude, longitude] = rathaus();
     ok({ coords: { latitude, longitude, accuracy: 10 }, timestamp: Date.now() });
   });
   Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: melde } });
+  // Ohne Start beginnt Google Maps am echten Standort.
+  addEventListener("click", e => {
+    const link = e.target.closest("a[href*=\"/maps/dir/\"]");
+    if (link) { const url = new URL(link.href); url.searchParams.set("origin", rathaus().join()); link.href = url; }
+  }, true);
 }
 addEventListener("DOMContentLoaded", () => {
   const zeile = document.createElement("label"), schalter = document.createElement("input");
