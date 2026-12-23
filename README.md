@@ -22,5 +22,6 @@ Der Programmcode steht unter der [MIT-Lizenz](LICENSE). Davon ausgenommen sind d
 - Fahrplan, Echtzeit und Adresssuche: [Transitous](https://transitous.org/sources/) mit den Daten der dort genannten Verkehrsbetriebe
 - Karte und Wege: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL
 - Wetter: [Open-Meteo](https://open-meteo.com/), CC BY 4.0
+- Leihräder in Köln (KVB-Rad): [GBFS-Daten von nextbike](https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_kg/gbfs.json), CC0 1.0
 - Schulen (`schulen.json`): amtliche Schulverzeichnisse von Berlin, Baden-Württemberg, Bayern, Hessen und Nordrhein-Westfalen, zusammengeführt von [JedeSchule](https://jedeschule.codefor.de/), Auswahl und Schreibweise angepasst
 - Schulferien: Ferienordnungen derselben fünf Länder, im Überblick bei der [Kultusministerkonferenz](https://www.kmk.org/service/ferienregelung/ferienkalender.html)

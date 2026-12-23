@@ -204,30 +204,32 @@ foreach (STAEDTE as $stadt => $name) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/png" href="icon.png">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1d2f" media="(prefers-color-scheme: dark)">
 <title>Nutzung der Web-App · Bus oder laufen?</title>
 <style>
-  :root { --navy:#000040; --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; color-scheme:light; }
+  :root { color-scheme:light dark; --navy:#000040; --grau:#e6ebed; --karte:#fff; --text:#505050; --linie:#b8c2c8; --rot:#9b1c1c; --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; }
+  @media (prefers-color-scheme:dark) { :root { --navy:#e8ebff; --grau:#0d0f1c; --karte:#1a1d2f; --text:#c4c8d8; --linie:#4d5370; --rot:#ffa196; } }
   * { box-sizing:border-box; }
-  body { margin:0; min-height:100dvh; background:#e6ebed; color:#505050; font:16px/1.55 Helvetica,Arial,sans-serif; }
-  header { background:#fff; box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(16px + env(safe-area-inset-top)) 20px 14px; }
+  body { margin:0; min-height:100dvh; background:var(--grau); color:var(--text); font:16px/1.55 Helvetica,Arial,sans-serif; }
+  header { background:var(--karte); box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(16px + env(safe-area-inset-top)) 20px 14px; }
   header a { display:block; width:100%; max-width:600px; margin:auto; color:var(--navy); font:500 24px/1.3 var(--schmal); text-decoration:none; }
   main { max-width:640px; margin:0 auto; padding:24px 20px; }
   h1 { margin:0 0 16px; color:var(--navy); font:500 32px/1.25 var(--schmal); }
   dl { display:flex; gap:8px; margin:0 0 20px; }
-  dl div { flex:1; display:flex; flex-direction:column; justify-content:space-between; padding:10px; background:#fff; }
+  dl div { flex:1; display:flex; flex-direction:column; justify-content:space-between; padding:10px; background:var(--karte); }
   dt { font-size:13px; }
   dd { margin:0; color:var(--navy); font:500 28px/1.3 var(--schmal); }
-  .breit { overflow-x:auto; background:#fff; }
+  .breit { overflow-x:auto; background:var(--karte); }
   table { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
-  th, td { padding:7px 2px; border-top:1px solid #e6ebed; text-align:right; white-space:nowrap; }
+  th, td { padding:7px 2px; border-top:1px solid var(--grau); text-align:right; white-space:nowrap; }
   th:first-child { padding-left:10px; text-align:left; } td:last-child, thead th:last-child { padding-right:10px; }
   thead th { padding-block:0; border:0; color:var(--navy); font-size:11px; vertical-align:bottom; }
   thead tr:first-child th { padding-top:8px; } thead tr:last-child th { padding-top:3px; padding-left:2px; text-align:right; }
   thead th[colspan] { padding-left:10px; text-align:center; }
-  thead th[colspan] span { display:block; padding-bottom:2px; border-bottom:1px solid #b8c2c8; }
+  thead th[colspan] span { display:block; padding-bottom:2px; border-bottom:1px solid var(--linie); }
   tbody th { font-weight:normal; }
-  .auffaellig { color:#9b1c1c; font-weight:bold; }
+  .auffaellig { color:var(--rot); font-weight:bold; }
   h2 { margin:28px 0 10px; color:var(--navy); font:500 22px/1.3 var(--schmal); }
   p { margin:16px 0 0; font-size:14px; }
 </style>
@@ -261,7 +263,7 @@ foreach (STAEDTE as $stadt => $name) {
 </tbody>
 </table></div>
 <p><b>Aufrufe:</b> So oft wurde die Web-App geöffnet oder nach einer halben Stunde Pause wieder hervorgeholt. Wie viele verschiedene Menschen das sind, wird nicht erfasst.</p>
-<p><b>Vergleiche und Routen:</b> Eine offene App rechnet etwa alle zwei Minuten neu. Dafür fragt sie jedes Mal ein bis drei Routen bei Transitous ab. Ab 720 am Tag bittet Transitous um Absprache.</p>
+<p><b>Vergleiche und Routen:</b> Eine offene App rechnet etwa alle zwei Minuten neu. Beim Öffnen fragt sie dafür bis zu sechs Routen bei Transitous ab, danach meist nur eine. Ab 720 am Tag bittet Transitous um Absprache.</p>
 <p><b>Ausfälle:</b> Bei „Fahrplan“ war die Fahrplanauskunft Transitous nicht erreichbar, meldete einen Fehler oder lieferte fehlerhafte Daten. Bei „Live“ kamen zwar Abfahrten, aber keine der nächsten hatte Live-Daten. Beides sind Ausfälle beim Verkehr. Bei „Wetter“ antwortete Open-Meteo nicht. Hatte das Gerät selbst kein Internet, zählt das nicht. Ab <?= ALARM_AB ?> Ausfällen einer Art in einer Stunde verschickt die Website eine Mail an den Betreiber.</p>
 <p><b>Nach Stadt:</b> Gezählt wird die Stadt, die in der App gewählt ist, seit dem <?= STAEDTE_SEIT ?>. Ältere Ausfälle stehen nur oben in den Tagessummen.</p>
 <p>Die iPhone-App zählt hier nicht mit. Ihre Zahlen stehen in App Store Connect unter „Analytics“.</p>

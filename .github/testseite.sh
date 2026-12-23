@@ -4,6 +4,8 @@
 # Dieselben Dateien wie in hochladen.sh, aber ohne Zähler, robots.txt und sitemap.xml. Jede Seite bekommt
 # noindex und oben eine Leiste „Testversion“. Die .htaccess der Testseite sperrt sie zusätzlich für Suchmaschinen.
 # Dazu kommen Seiten, die es nur hier gibt (NUR_TEST), auch in Unterordnern.
+# Die Startseite lässt sich dort auf eine andere Zeit stellen, zum Beispiel auf einen Schultag in den Ferien:
+# https://www.busoderlaufen.de/dev/?jetzt=2027-01-11T07:05
 # Ausprobieren ohne Hochladen: TROCKEN=1 .github/testseite.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,6 +24,12 @@ T=$(mktemp -d)
 STAND=$(TZ=Europe/Berlin git log -1 --date=format-local:'%d.%m. %H:%M' --format='%cd, %h')
 # Die Leiste steht ganz oben im Fluss der Seite und verdeckt deshalb nichts.
 BAND="<div style=\"padding:calc(2px + env(safe-area-inset-top)) 8px 2px;background:#9c1c10;color:#fff;text-align:center;font:700 12px/1.5 Helvetica,Arial,sans-serif\">Testversion · $STAND</div>"
+# Läuft vor allem anderen und verschiebt die Uhr der Seite um den Abstand zur gewünschten Zeit.
+UHR='<script>{ const zeit = Date.parse(new URLSearchParams(location.search).get("jetzt")), D = Date, mehr = zeit - D.now();
+if (zeit) {
+  window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + mehr); } static now() { return D.now() + mehr; } };
+  addEventListener("DOMContentLoaded", () => document.body.firstElementChild.append(" · Uhr gestellt auf " + new D(zeit).toLocaleString("de-DE", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })));
+} }</script>'
 TEST=()
 for datei in "${DATEIEN[@]}" ${NUR_TEST[@]+"${NUR_TEST[@]}"}; do
   case $datei in zahlen.php | robots.txt | sitemap.xml | .htaccess) continue ;; esac
@@ -38,6 +46,7 @@ for datei in "${TEST[@]}"; do
     exit 1
   fi
 done
+UHR=$UHR perl -0pi -e 's{<head>}{<head>\n$ENV{UHR}}' "$T/index.html"
 cp .github/testseite.htaccess "$T/.htaccess"
 TEST+=(.htaccess)
 

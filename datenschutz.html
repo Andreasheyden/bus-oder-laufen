@@ -6,13 +6,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <link rel="icon" type="image/png" href="icon.png">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1d2f" media="(prefers-color-scheme: dark)">
 <title>Datenschutzerklärung · Bus oder laufen?</title>
 <style>
-  :root { --navy:#000040; --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; color-scheme:light; }
+  :root { color-scheme:light dark; --navy:#000040; --grau:#e6ebed; --karte:#fff; --text:#505050; --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; }
+  @media (prefers-color-scheme:dark) { :root { --navy:#e8ebff; --grau:#0d0f1c; --karte:#1a1d2f; --text:#c4c8d8; } }
   * { box-sizing:border-box; }
-  body { margin:0; min-height:100dvh; background:#e6ebed; color:#505050; font:16px/1.55 Helvetica,Arial,sans-serif; display:flex; flex-direction:column; }
-  header { background:#fff; box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(16px + env(safe-area-inset-top)) 20px 14px; }
+  body { margin:0; min-height:100dvh; background:var(--grau); color:var(--text); font:16px/1.55 Helvetica,Arial,sans-serif; display:flex; flex-direction:column; }
+  header { background:var(--karte); box-shadow:0 0 12px rgba(0,0,64,.14); padding:calc(16px + env(safe-area-inset-top)) 20px 14px; }
   header a { display:block; width:100%; max-width:600px; margin:auto; color:var(--navy); font:500 24px/1.3 var(--schmal); text-decoration:none; }
   main { flex:1; width:100%; max-width:640px; margin:0 auto; padding:24px 20px; overflow-wrap:break-word; }
   h1, h2 { color:var(--navy); font-family:var(--schmal); font-weight:500; line-height:1.25; }
@@ -21,7 +23,7 @@
   p, ul { margin:0 0 12px; }
   ul { padding-left:20px; }
   a { color:var(--navy); }
-  footer { padding:10px 20px calc(14px + env(safe-area-inset-bottom)); background:#fff; font-size:14px; }
+  footer { padding:10px 20px calc(14px + env(safe-area-inset-bottom)); background:var(--karte); font-size:14px; }
   footer nav, footer nav span { display:flex; flex-wrap:wrap; justify-content:center; column-gap:14px; }
   footer a { padding:8px 4px; }
 </style>
@@ -44,7 +46,7 @@ E-Mail: <a href="mailto:andreasheyden%2B2@gmail.com">andreasheyden+2@gmail.com</
 <p>Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Du kannst sie jederzeit für die Zukunft widerrufen, indem du die Standortfreigabe in den Einstellungen deines Browsers oder iPhones entziehst. Ohne Standort kann die App keine Verbindung berechnen.</p>
 
 <h2>Gespeicherte Adressen</h2>
-<p>Deine Adresse zu Hause, deine Schule und bis zu drei letzte Ziele je Stadt werden samt Koordinaten nur auf deinem Gerät gespeichert: auf der Website im lokalen Speicher des Browsers, in der iOS-App im Schlüsselbund dieses iPhones, ohne Übertragung in die iCloud. Dort merkt sich die App auch, ob du „Fahrrad dabei“ eingeschaltet hast, wann deine Schule beginnt, welche Stadt du gewählt und welche Schulen du angeheftet hast und dass du die Einführung gesehen hast.</p>
+<p>Deine Adresse zu Hause, deine Schule und bis zu drei letzte Ziele je Stadt werden samt Koordinaten nur auf deinem Gerät gespeichert: auf der Website im lokalen Speicher des Browsers, in der iOS-App im Schlüsselbund dieses iPhones, ohne Übertragung in die iCloud. Dort merkt sich die App auch, ob du auch mit dem Fahrrad oder einem Leihrad vergleichst, wann deine Schule beginnt, welche Stadt du gewählt und welche Schulen du angeheftet hast und dass du die Einführung gesehen hast.</p>
 <p>Fällt eine Fahrplanauskunft aus, hält die App die letzten 15 Störungen mit Uhrzeit, Stadt und Art des Fehlers fest, ohne Standort und Ziel. Auch dieses Protokoll bleibt auf deinem Gerät. Die Schullisten sind in der App enthalten, beim Öffnen wird nichts an andere Dienste übertragen.</p>
 <p>Für das Widget der iOS-App legt die App deine letzte Empfehlung in einem gemeinsamen Speicher von App und Widget auf deinem iPhone ab: Verkehrsmittel und Linie, Haltestelle, Abfahrt, Ankunft und Uhrzeit der Abfrage, dazu den Namen der Schule oder „Nach Hause“, aber nie eine Adresse. Dieser Speicher kann in Backups deines iPhones enthalten sein und wird mit der App gelöscht. Legst du das Widget auf den Sperrbildschirm, sind die Angaben dort auch ohne Entsperren zu sehen. Das Widget selbst fragt keine Dienste ab.</p>
 <p>Lässt du dich in der iOS-App ans Losgehen erinnern, legt sie die Mitteilung mit Linie, Haltestelle und Abfahrt auf deinem iPhone an. Sie läuft nicht über einen Server. Dafür fragt dich iOS einmal um Erlaubnis, die du in den Einstellungen jederzeit zurücknehmen kannst.</p>
@@ -61,7 +63,10 @@ E-Mail: <a href="mailto:andreasheyden%2B2@gmail.com">andreasheyden+2@gmail.com</
 <h2>Wetter: Open-Meteo</h2>
 <p>Für die Wetteranzeige fragt dein Gerät die OpenMeteo GmbH ab. Übertragen werden dein Standort, auf etwa einen Kilometer gerundet, und technisch bedingt deine IP-Adresse. Dein Ziel wird nicht übertragen. Nach eigenen Angaben löscht Open-Meteo Protokolldateien nach 90 Tagen. Mehr dazu: <a href="https://open-meteo.com/en/terms">Datenschutz bei Open-Meteo</a>.</p>
 
-<h2>Rechtsgrundlage für Transitous und Open-Meteo</h2>
+<h2>Leihräder in Köln: nextbike</h2>
+<p>Nur wenn du auf der Website bei „Fahrrad“ den Punkt „Leihrad“ wählst, lädt dein Gerät die Liste aller KVB-Räder und Stationen in Köln beim Betreiber, der nextbike GmbH (Karl-Heine-Straße 46, 04229 Leipzig). Dein Standort und dein Ziel werden dabei nicht übertragen, technisch bedingt aber deine IP-Adresse und Angaben zum Browser. Welches Rad am nächsten steht, ermittelt die App auf deinem Gerät. Den Weg dorthin und weiter zum Ziel berechnet Transitous. Tippst du auf „Dieses Rad bei nextbike öffnen“, erfährt nextbike außerdem, um welches Rad es geht. Mehr dazu: <a href="https://www.kvb-rad.de/koeln/de/datenschutz/">Datenschutz beim KVB-Rad</a>.</p>
+
+<h2>Rechtsgrundlage für Transitous, Open-Meteo und nextbike</h2>
 <p>Für die Übermittlung deines Standorts ist Rechtsgrundlage deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Im Übrigen ist es unser berechtigtes Interesse, dir die angeforderte Auskunft zu geben (Art. 6 Abs. 1 lit. f DSGVO).</p>
 
 <h2>Hosting der Website: STRATO und GitHub</h2>
