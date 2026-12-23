@@ -3,6 +3,7 @@
 //   POST  aufruf=1&vergleich=1&route=3   zählt mit, nur von der eigenen Seite
 //         fahrplan=1&fahrplan_koeln=1    Ausfälle beim Verkehr zusätzlich je Stadt, die in der App gewählt ist
 //   GET   zeigt die letzten 30 Tage, mit ?json als Daten für .github/pruefen.mjs
+// Häufen sich Ausfälle, geht eine Mail an die Adresse im Impressum.
 declare(strict_types=1);
 
 const AUSFAELLE = ['fahrplan', 'live', 'wetter'];
@@ -17,6 +18,15 @@ const TAGE = 400;         // so lange bleiben die Summen gespeichert, steht auch
 const VIELE_ROUTEN = 500; // ab 720 am Tag bittet Transitous um Absprache, siehe transitous.org/api
 const ORDNER = __DIR__ . '/zahlen-daten';
 const DATEI = ORDNER . '/tage.json';
+const ALARM = [
+    'fahrplan' => ['Fahrplan fällt aus', 'Transitous war nicht erreichbar, meldete einen Fehler oder lieferte fehlerhafte Daten.'],
+    'live' => ['Live-Daten fehlen', 'Es kamen zwar Abfahrten, aber keine der nächsten hatte Live-Daten.'],
+    'wetter' => ['Wetter fällt aus', 'Open-Meteo antwortete nicht.'],
+];
+const ALARM_AB = 5;          // so viele Ausfälle einer Art innerhalb einer Stunde lösen eine Mail aus
+const ALARM_RUHE = 6 * 3600; // so lange kommt danach zu dieser Art keine weitere, wie in .github/pruefen.mjs
+const ALARM_VON = 'alarm@busoderlaufen.de'; // muss auf die eigene Domain lauten, sonst kommt nichts an (DMARC)
+const ALARM_DATEI = ORDNER . '/alarm.json';
 
 date_default_timezone_set('Europe/Berlin');
 header('Cache-Control: no-store');
@@ -58,7 +68,62 @@ function zaehle(array $werte): void
     if (file_put_contents(DATEI . '.neu', $json) === strlen($json)) {
         rename(DATEI . '.neu', DATEI); // erst austauschen, wenn alles geschrieben ist
     }
+    alarmiere($werte, $tage[$heute]);
     flock($sperre, LOCK_UN);
+}
+
+// Zählt die Ausfälle je Art und Stunde und verschickt bei zu vielen eine Mail. Läuft unter der Sperre von zaehle().
+function alarmiere(array $werte, array $heute): void
+{
+    $arten = array_intersect(AUSFAELLE, array_keys($werte));
+    if (!$arten) {
+        return;
+    }
+    $stand = is_file(ALARM_DATEI) ? json_decode((string) file_get_contents(ALARM_DATEI), true) ?? [] : [];
+    foreach ($arten as $art) {
+        $lage = $stand[$art] ?? ['seit' => 0, 'anzahl' => 0, 'mail' => 0];
+        if (time() - $lage['seit'] >= 3600) {
+            $lage = ['seit' => time(), 'anzahl' => 0] + $lage; // eine neue Stunde beginnt
+        }
+        $lage['anzahl'] += $werte[$art];
+        if ($lage['anzahl'] >= ALARM_AB && time() - $lage['mail'] >= ALARM_RUHE && maile($art, $lage['anzahl'], $heute)) {
+            $lage['mail'] = time(); // klappt der Versand nicht, versucht es die nächste Meldung noch einmal
+        }
+        $stand[$art] = $lage;
+    }
+    file_put_contents(ALARM_DATEI, json_encode($stand));
+}
+
+function maile(string $art, int $anzahl, array $heute): bool
+{
+    preg_match('/mailto:([^"?]+)/', (string) file_get_contents(__DIR__ . '/impressum.html'), $treffer);
+    $an = rawurldecode($treffer[1] ?? '');
+    if (!filter_var($an, FILTER_VALIDATE_EMAIL)) {
+        error_log('Alarm: keine Adresse im Impressum gefunden');
+        return false;
+    }
+    [$titel, $grund] = ALARM[$art];
+    $orte = [];
+    foreach (STAEDTE as $stadt => $name) {
+        $zahl = $heute["{$art}_$stadt"] ?? 0;
+        if ($zahl) {
+            $orte[] = "$name $zahl";
+        }
+    }
+    $text = "$grund\n\nMeldungen aus der Web-App in der letzten Stunde: $anzahl\n"
+        . ($orte ? 'Heute nach Stadt: ' . implode(', ', $orte) . "\n" : '')
+        . "\nApp öffnen: https://www.busoderlaufen.de/\nZahlen ansehen: https://www.busoderlaufen.de/zahlen\n"
+        . "\nZu diesem Ausfall kommt frühestens in sechs Stunden wieder eine Mail. Antworten auf diese Mail kommen nicht an.\n";
+    $kodiert = fn(string $zeile) => '=?UTF-8?B?' . base64_encode($zeile) . '?=';
+    $kopf = [
+        'From: ' . $kodiert('Bus oder laufen?') . ' <' . ALARM_VON . '>',
+        'Auto-Submitted: auto-generated',
+        'MIME-Version: 1.0',
+        'Content-Type: text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding: base64',
+    ];
+    // Mit -f steht die eigene Domain auch im Umschlag. Bei der Probe am 23.12.2026 kam nur diese Fassung an.
+    return mail($an, $kodiert("Bus oder laufen? $titel"), chunk_split(base64_encode($text)), implode("\r\n", $kopf), '-f' . ALARM_VON);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -197,7 +262,7 @@ foreach (STAEDTE as $stadt => $name) {
 </table></div>
 <p><b>Aufrufe:</b> So oft wurde die Web-App geöffnet oder nach einer halben Stunde Pause wieder hervorgeholt. Wie viele verschiedene Menschen das sind, wird nicht erfasst.</p>
 <p><b>Vergleiche und Routen:</b> Eine offene App rechnet etwa alle zwei Minuten neu. Dafür fragt sie jedes Mal ein bis drei Routen bei Transitous ab. Ab 720 am Tag bittet Transitous um Absprache.</p>
-<p><b>Ausfälle:</b> Bei „Fahrplan“ war die Fahrplanauskunft Transitous nicht erreichbar, meldete einen Fehler oder lieferte fehlerhafte Daten. Bei „Live“ kamen zwar Abfahrten, aber keine der nächsten hatte Live-Daten. Beides sind Ausfälle beim Verkehr. Bei „Wetter“ antwortete Open-Meteo nicht. Hatte das Gerät selbst kein Internet, zählt das nicht.</p>
+<p><b>Ausfälle:</b> Bei „Fahrplan“ war die Fahrplanauskunft Transitous nicht erreichbar, meldete einen Fehler oder lieferte fehlerhafte Daten. Bei „Live“ kamen zwar Abfahrten, aber keine der nächsten hatte Live-Daten. Beides sind Ausfälle beim Verkehr. Bei „Wetter“ antwortete Open-Meteo nicht. Hatte das Gerät selbst kein Internet, zählt das nicht. Ab <?= ALARM_AB ?> Ausfällen einer Art in einer Stunde verschickt die Website eine Mail an den Betreiber.</p>
 <p><b>Nach Stadt:</b> Gezählt wird die Stadt, die in der App gewählt ist, seit dem <?= STAEDTE_SEIT ?>. Ältere Ausfälle stehen nur oben in den Tagessummen.</p>
 <p>Die iPhone-App zählt hier nicht mit. Ihre Zahlen stehen in App Store Connect unter „Analytics“.</p>
 </main>

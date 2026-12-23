@@ -4,9 +4,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ordner=$(mktemp -d)
-cp zahlen.php "$ordner"
+cp zahlen.php impressum.html "$ordner"
+# Fängt die Mails des Alarms ab, statt sie zu verschicken
+cat > "$ordner/sendmail" <<'EOF'
+#!/bin/sh
+[ ! -e "$0.kaputt" ] || exit 1
+{ echo "Aufruf: $*"; cat; echo; } >> "$0.post"
+EOF
+chmod +x "$ordner/sendmail"
+touch "$ordner/sendmail.post"
 php -l zahlen.php
-PHP_CLI_SERVER_WORKERS=8 php -S 127.0.0.1:8123 -t "$ordner" 2> "$ordner/protokoll" &
+PHP_CLI_SERVER_WORKERS=8 php -d sendmail_path="$ordner/sendmail" -S 127.0.0.1:8123 -t "$ordner" 2> "$ordner/protokoll" &
 trap "kill $!" EXIT
 zahlen=http://127.0.0.1:8123/zahlen.php
 curl -s --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null "$zahlen"
@@ -46,3 +54,29 @@ erwarte "Seite zeigt München je Stadt" "$(grep -c '<th scope="row">München</th
 erwarte "Seite zeigt Köln je Stadt" "$(grep -c '<th scope="row">Köln</th><td>0</td><td>0</td><td>0</td><td class="auffaellig">1</td><td class="auffaellig">1</td><td class="auffaellig">1</td></tr>' <<< "$seite")" 1
 meldungen=$({ echo "$seite"; cat "$ordner/protokoll"; } | grep -c -i 'warning\|notice\|deprecated\|fatal' || true)
 erwarte "keine PHP-Meldungen" "$meldungen" 0
+
+# Alarm per Mail
+mails() { grep -c '^Aufruf:' "$ordner/sendmail.post" || true; }
+letzte() { tac "$ordner/sendmail.post" | sed '/^Aufruf:/q' | tac | sed '1,/^\r*$/d' | tr -d '\r\n' | base64 -d; }
+stand() { jq -c "$1" "$ordner/zahlen-daten/alarm.json" > "$ordner/stand" && cp "$ordner/stand" "$ordner/zahlen-daten/alarm.json"; }
+adresse=$(sed -n 's/.*href="mailto:\([^"?]*\)".*/\1/p' impressum.html | head -1 | sed 's/%2B/+/')
+erwarte "62 Ausfälle in kurzer Zeit lösen genau eine Mail aus" "$(mails)" 1
+erwarte "Mail geht an die Adresse im Impressum" "$(grep -cF "To: $adresse" "$ordner/sendmail.post")" 1
+erwarte "Absender hat die eigene Domain" "$(grep -c '^Aufruf:.* -falarm@busoderlaufen\.de' "$ordner/sendmail.post")" 1
+erwarte "Mail nennt die Zahl" "$(letzte | grep -c 'letzten Stunde: 5$')" 1
+melde 'live=4&live_koeln=4' > /dev/null
+erwarte "andere Art, eigene Mail mit Stadt" "$(mails) $(letzte | grep -c '^Heute nach Stadt: Köln 5$')" '2 1'
+melde 'wetter=4' > /dev/null
+melde 'fahrplan=9' > /dev/null
+erwarte "keine Mail bei wenigen Ausfällen und keine zweite vor sechs Stunden" "$(mails)" 2
+stand '.fahrplan.mail -= 21600 | .wetter.seit -= 3600'
+melde 'fahrplan=1' > /dev/null
+erwarte "nach sechs Stunden wieder eine Mail" "$(mails)" 3
+melde 'wetter=4' > /dev/null
+erwarte "Ausfälle von früher zählen nicht mit" "$(mails)" 3
+touch "$ordner/sendmail.kaputt"
+melde 'wetter=1' > /dev/null
+rm "$ordner/sendmail.kaputt"
+erwarte "Versand scheitert" "$(mails)" 3
+melde 'wetter=1' > /dev/null
+erwarte "und klappt bei der nächsten Meldung" "$(mails) $(letzte | grep -c '^Open-Meteo')" '4 1'
