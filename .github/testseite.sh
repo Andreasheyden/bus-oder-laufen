@@ -6,6 +6,7 @@
 # Dazu kommen Seiten, die es nur hier gibt (NUR_TEST), auch in Unterordnern.
 # Die Startseite lässt sich dort auf eine andere Zeit stellen, zum Beispiel auf einen Schultag in den Ferien:
 # https://www.busoderlaufen.de/dev/?jetzt=2027-01-11T07:05
+# Mit dem Schalter „Debug-Modus“ in der Leiste rechnet sie vom Rathaus der gewählten Stadt aus, egal wo das Gerät ist.
 # Ausprobieren ohne Hochladen: TROCKEN=1 .github/testseite.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -30,6 +31,34 @@ if (zeit) {
   window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + mehr); } static now() { return D.now() + mehr; } };
   addEventListener("DOMContentLoaded", () => document.body.firstElementChild.append(" · Uhr gestellt auf " + new D(zeit).toLocaleString("de-DE", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })));
 } }</script>'
+# Im Debug-Modus ist der Standort das Rathaus der gewählten Stadt. Fehlt es hier, gilt die Mitte aus der Städteliste der App.
+MITTEN=$(perl -ne 'print "$1: $2, " if /id: \x27(\w+)\x27.*?mitte: (\[[\d., ]+\])/' index.html)
+DEBUG='<style>
+label.debug.debug { display:flex; justify-content:center; align-items:center; gap:10px; min-height:40px; margin:0; color:#fff; font:inherit; text-transform:none; cursor:pointer; }
+label.debug.debug input { appearance:none; -webkit-appearance:none; box-sizing:border-box; position:relative; flex:none; width:46px; height:26px; min-height:0; margin:0; padding:0; border:2px solid #fff; border-radius:13px; background:transparent; cursor:pointer; }
+label.debug.debug input::after { content:""; position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; }
+label.debug.debug input:checked { background:#fff; }
+label.debug.debug input:checked::after { left:23px; background:#9c1c10; }
+label.debug.debug input:focus-visible { outline:2px solid #fff; outline-offset:3px; }
+</style>
+<script>{ const MITTE = { MITTEN_DER_APP}, RATHAUS = { berlin: [52.51857, 13.40816], frankfurt: [50.1105, 8.68144], koeln: [50.93836, 6.95927], muenchen: [48.13739, 11.57606], stuttgart: [48.77482, 9.17749] };
+const lies = was => { try { return localStorage.getItem(was); } catch { return null; } };
+const an = lies("debug") === "an";
+if (an) {
+  const melde = ok => setTimeout(() => {
+    const stadt = (lies("stadt") ?? "").replaceAll("\"", ""), [latitude, longitude] = RATHAUS[stadt] ?? MITTE[stadt] ?? RATHAUS.koeln;
+    ok({ coords: { latitude, longitude, accuracy: 10 }, timestamp: Date.now() });
+  });
+  Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: melde } });
+}
+addEventListener("DOMContentLoaded", () => {
+  const zeile = document.createElement("label"), schalter = document.createElement("input");
+  zeile.className = "debug"; schalter.type = "checkbox"; schalter.setAttribute("role", "switch"); schalter.checked = an;
+  schalter.onchange = () => { try { localStorage.setItem("debug", schalter.checked ? "an" : "aus"); } catch {} location.reload(); };
+  zeile.append("Debug-Modus: Standort Rathaus", schalter);
+  document.body.firstElementChild.append(zeile);
+}); }</script>'
+DEBUG=${DEBUG/MITTEN_DER_APP/"$MITTEN"}
 TEST=()
 for datei in "${DATEIEN[@]}" ${NUR_TEST[@]+"${NUR_TEST[@]}"}; do
   case $datei in zahlen.php | robots.txt | sitemap.xml | .htaccess) continue ;; esac
@@ -46,7 +75,8 @@ for datei in "${TEST[@]}"; do
     exit 1
   fi
 done
-UHR=$UHR perl -0pi -e 's{<head>}{<head>\n$ENV{UHR}}' "$T/index.html"
+ZUSATZ="$UHR
+$DEBUG" perl -0pi -e 's{<head>}{<head>\n$ENV{ZUSATZ}}' "$T/index.html"
 cp .github/testseite.htaccess "$T/.htaccess"
 TEST+=(.htaccess)
 
