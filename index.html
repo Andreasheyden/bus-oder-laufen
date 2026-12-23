@@ -1244,7 +1244,7 @@ function stelle() {
   }[radwahl()];
   $('beginnzeile').hidden = !istZiel(schule);
   const eingetragen = beginne.some(Boolean), heute = beginnAm(beginne);
-  $('beginn').textContent = !eingetragen ? 'Eintragen' : beginne.every(z => z === beginne[0]) ? `${beginne[0]} Uhr` : heute ? `Heute ${heute} Uhr` : 'Je Wochentag';
+  $('beginn').textContent = !eingetragen ? 'Eintragen' : beginne.every(z => z === beginne[0]) ? `${beginne[0]} Uhr` : heute && !schulfrei(stadt.land) ? `Heute ${heute} Uhr` : 'Je Wochentag';
   $('beginn').setAttribute('aria-label', `Schulbeginn ${eingetragen ? `ändern, ${$('beginn').textContent}` : 'eintragen'}`);
   $('freitext').hidden = !eingetragen || !schulfrei(stadt.land);
   const puffer = ergebnis && zurSchule(ergebnis.ankunft);
