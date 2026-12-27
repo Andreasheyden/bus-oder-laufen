@@ -329,7 +329,7 @@
   </div>
   <div class="efuss" id="efuss"><p id="emeldung" role="status"></p><button type="button" id="eweiter"></button></div>
 </dialog>
-<footer>Daten: <a href="https://transitous.org/sources/">Transitous</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <a href="https://open-meteo.com/">Open-Meteo</a> · <a href="https://www.nextbike.de/">nextbike</a>
+<footer>Daten: <a href="https://transitous.org/sources/">Transitous</a>&nbsp;· <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>&nbsp;· <a href="https://open-meteo.com/">Open-Meteo</a>&nbsp;· <a href="https://www.nextbike.de/">nextbike</a>&nbsp;· <a href="https://mobidata-bw.de/">MobiData BW</a>
   <div>Nicht kommerziell, kostenlos und ohne Werbung</div>
   <p id="appseite"><a href="app.html">Die App für iPhone</a></p>
   <nav aria-label="Weitere Seiten"><span><a href="hilfe.html">Hilfe</a><a href="mailto:andreasheyden%2B2@gmail.com?subject=Feedback%20zu%20Bus%20oder%20laufen%3F%20(Web-App)">Feedback</a><a href="ueber.html">Über die App</a><a href="https://www.instagram.com/busoderlaufen/">Instagram</a></span><span><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></span></nav></footer>
@@ -385,16 +385,30 @@ function haltestelle(name) {
 
 // Städte, für die Transitous nachweislich Echtzeitdaten liefert (geprüft am 19.12.2026, München am 22.12.2026).
 // Bielefeld läuft nur nach Fahrplan (live: false), weil moBiel kaum Live-Daten liefert (geprüft am 22.12.2026).
+// leihrad: ein Anbieter je Stadt, dessen Daten offen sind. liste ist die Adresse seiner Listen, * steht für ihren Namen.
+// Alter und Preis laut den Seiten der Anbieter (Stand 27.12.2026). In Stuttgart startet erst 2027 wieder einer.
+const NEXTBIKE = 'https://gbfs.nextbike.net/maps/gbfs/v2';
 const STAEDTE = [
-  { id: 'berlin', name: 'Berlin', betrieb: 'BVG', land: 'BE', mitte: [52.52, 13.405] },
-  { id: 'bielefeld', name: 'Bielefeld', betrieb: 'moBiel', land: 'NW', mitte: [52.022, 8.533], live: false },
-  { id: 'frankfurt', name: 'Frankfurt', betrieb: 'VGF', land: 'HE', mitte: [50.112, 8.683] },
+  {
+    id: 'berlin', name: 'Berlin', betrieb: 'BVG', land: 'BE', mitte: [52.52, 13.405],
+    leihrad: { name: 'nextbike', liste: `${NEXTBIKE}/nextbike_bn/de/*.json`, alter: 'ab 18\u00a0Jahren', preis: 'Ohne Abo kosten 15 Minuten 1,50\u00a0€.' },
+  },
+  {
+    id: 'bielefeld', name: 'Bielefeld', betrieb: 'moBiel', land: 'NW', mitte: [52.022, 8.533], live: false,
+    leihrad: { name: 'meinSiggi-Rad', liste: `${NEXTBIKE}/nextbike_dg/de/*.json`, alter: 'ab 16\u00a0Jahren', preis: 'Ohne Abo kosten 15 Minuten 1\u00a0€.' },
+  },
+  {
+    id: 'frankfurt', name: 'Frankfurt', betrieb: 'VGF', land: 'HE', mitte: [50.112, 8.683],
+    leihrad: { name: 'Call a Bike', liste: 'https://api.mobidata-bw.de/sharing/gbfs/v2/callabike/*', alter: 'ab 18\u00a0Jahren', preis: 'Ohne Abo kostet die Fahrt 1\u00a0€ und dazu 12\u00a0Cent je Minute.' },
+  },
   {
     id: 'koeln', name: 'Köln', betrieb: 'KVB', land: 'NW', mitte: [50.94, 6.96],
-    // Nur Leihräder des Verkehrsbetriebs. Regeln laut kvb-rad.de (Stand 23.12.2026).
-    leihrad: { name: 'KVB-Rad', netz: 'nextbike_kg', frei: 'Mit KVB-Abo oder Schülerticket sind ab 16 Jahren 30 Minuten je Fahrt frei.' },
+    leihrad: { name: 'KVB-Rad', liste: `${NEXTBIKE}/nextbike_kg/de/*.json`, alter: 'ab 16\u00a0Jahren', preis: 'Mit KVB-Abo oder Schülerticket sind ab 16 Jahren 30 Minuten je Fahrt frei.' },
   },
-  { id: 'muenchen', name: 'München', betrieb: 'MVG', land: 'BY', mitte: [48.137, 11.575] },
+  {
+    id: 'muenchen', name: 'München', betrieb: 'MVG', land: 'BY', mitte: [48.137, 11.575],
+    leihrad: { name: 'MyRadl', liste: `${NEXTBIKE}/nextbike_ml/de/*.json`, alter: 'unter\u00a018 nur mit Elternkonto', preis: 'Mit einem Abo von MVG oder MVV sind 30 Minuten je Fahrt frei, sonst kosten sie 1\u00a0€.' },
+  },
   { id: 'stuttgart', name: 'Stuttgart', betrieb: 'SSB', land: 'BW', mitte: [48.777, 9.18] },
 ];
 const stadtMit = id => STAEDTE.find(s => s.id === id) ?? STAEDTE.find(s => s.id === 'koeln');
@@ -777,20 +791,20 @@ async function direktweg(von, nach, modus, tempo, fach = modus) {
   return weg;
 }
 
-// Leihräder von nextbike: offene Daten (CC0) im Format GBFS, ohne Schlüssel. Geladen wird immer die Liste der ganzen Stadt.
-// So erfährt nextbike nicht, wo man ist und wohin man will.
+// Leihräder: offene Daten im Format GBFS, ohne Schlüssel. Geladen wird immer die Liste der ganzen Stadt, bei Call a Bike
+// die von ganz Deutschland. So erfährt der Anbieter nicht, wo man ist und wohin man will.
 const ZUM_LEIHRAD_M = 800; // Luftlinie. Weiter läuft niemand zum Rad oder von der Station zum Ziel.
 const leihdaten = {}; // je Liste { um, daten }
-async function leihliste(netz, teil, giltMs) {
-  const name = `${netz}/de/${teil}`, alt = leihdaten[name];
+async function leihliste(liste, teil, giltMs) {
+  const adresse = liste.replace('*', teil), alt = leihdaten[adresse];
   if (alt && Date.now() - alt.um < giltMs) return alt.daten;
   const abbruch = new AbortController();
   const timer = setTimeout(() => abbruch.abort(), 8000);
   try {
-    const antwort = await fetch(`https://gbfs.nextbike.net/maps/gbfs/v2/${name}.json`, { signal: abbruch.signal });
+    const antwort = await fetch(adresse, { signal: abbruch.signal });
     if (!antwort.ok) throw new Error(`Fehler ${antwort.status}`);
     const { data: daten } = await antwort.json();
-    leihdaten[name] = { um: Date.now(), daten };
+    leihdaten[adresse] = { um: Date.now(), daten };
     return daten;
   } finally {
     clearTimeout(timer);
@@ -812,16 +826,19 @@ function naechster(liste, [breite, laenge]) {
   }
   return bester;
 }
-const stationsname = s => s.name.replace(/\([HR]\)/g, '').replace(/\s+/g, ' ').trim(); // „(H) Weiden Zentrum“
+// Ohne Kürzel, die auf keinem Schild stehen: „(H) Weiden Zentrum“ in Köln, „Jelbi U Mierendorffplatz (CHA/MI)“ in Berlin
+const stationsname = s => s.name.replace(/\(([HRr] ?|Mobilitätsstation|Abstellfläche Mikromobilität|[A-Z]{3}\/[A-Z\d]+)\)/g, '').replace(/\s+/g, ' ').trim();
 
 // Mit dem nächsten freien Leihrad: hinlaufen, fahren, abgeben und von einer Station weiterlaufen.
 // In den Flexzonen darf man es am Ziel abstellen, überall sonst nur an Stationen. Es gilt die erste Zone, in der das Ziel liegt.
-async function leihweg(von, nach, { netz }, tempo) {
-  const [{ bikes }, { stations }, { geofencing_zones: zonen }] = await Promise.all([
-    leihliste(netz, 'free_bike_status', 60000), leihliste(netz, 'station_information', 86400000), leihliste(netz, 'geofencing_zones', 86400000),
+async function leihweg(von, nach, { liste }, tempo) {
+  const [{ vehicle_types: arten }, { bikes }, { stations }, { geofencing_zones: zonen }] = await Promise.all([
+    leihliste(liste, 'vehicle_types', 86400000), leihliste(liste, 'free_bike_status', 60000),
+    leihliste(liste, 'station_information', 86400000), leihliste(liste, 'geofencing_zones', 86400000),
   ]);
+  const normal = arten.filter(a => a.form_factor === 'bicycle' && a.propulsion_type === 'human').map(a => a.vehicle_type_id); // E-Bikes kosten mehr
   const pos = p => `${p.lat},${p.lon}`;
-  const rad = naechster(bikes.filter(b => !b.is_reserved && !b.is_disabled), punkt(von));
+  const rad = naechster(bikes.filter(b => normal.includes(b.vehicle_type_id) && !b.is_reserved && !b.is_disabled), punkt(von));
   if (!(rad?.m <= ZUM_LEIHRAD_M)) return { fehlt: 'Gerade steht kein freies Rad in der Nähe' };
   const zone = zonen.features.find(z => liegtIn(punkt(nach), z.geometry))?.properties;
   const amZiel = zone?.rules?.[0]?.station_parking === false;
@@ -836,7 +853,7 @@ async function leihweg(von, nach, { netz }, tempo) {
     station ? zuFuss(abgabe, nach, station.m, 'vom Leihrad') : { s: 0 },
   ]);
   if (!hin || !fahrt || !weiter) return null;
-  const an = stations.find(s => s.station_id === rad.station_id), ab = station && stationsname(station), link = rad.rental_uris?.web;
+  const an = stations.find(s => s.station_id === rad.station_id), ab = station && stationsname(station), link = rad.rental_uris?.web ?? rad.rental_uris?.ios;
   return {
     s: hin.s + fahrt.s + weiter.s + LEIH_ZUSCHLAG_S,
     zeilen: [
@@ -846,9 +863,11 @@ async function leihweg(von, nach, { netz }, tempo) {
       ...(weiter.s >= 30 ? [['Zu Fuß zum Ziel', min(weiter.s)]] : []),
     ],
     abgabe: station ? `Gib es an der Station ${ab} ab, woanders am Ziel kostet das extra.`
-      : /pink/i.test(zone.name) ? 'Gib es am Ziel an einer Hauptstraße ab, in Nebenstraßen kostet das extra.'
-        : 'Abgeben kannst du es am Ziel an der Straße, aber nicht im Park.',
-    leihen: /^https:\/\/(nxtb\.it|app\.nextbike\.net)\//.test(link) ? { text: 'Dieses Rad bei nextbike öffnen', url: link } : null,
+      : /pink/i.test(zone.name) ? 'Gib es am Ziel an einer Hauptstraße ab, in Nebenstraßen kostet das extra.' // Köln
+        : /charge/i.test(zone.name) ? 'Gib es am Ziel an der Straße ab, das kostet dort 1\u00a0€ extra, an einer Station nicht.' // Berlin
+          : 'Abgeben kannst du es am Ziel an der Straße, aber nicht im Park.',
+    leihen: /^https:\/\/(nxtb\.it|app\.nextbike\.net|www\.callabike\.de)\//.test(link)
+      ? { text: `Dieses Rad bei ${link.includes('callabike') ? 'Call a Bike' : 'nextbike'} öffnen`, url: link } : null,
     maps: { text: 'Weg zum Rad in Google Maps', url: route(pos(rad)) },
   };
 }
@@ -1116,7 +1135,7 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt, { mitR
       karten.push(karte('leihrad', '🚲', stadt.leihrad.name, {
         wetter: wetterUnterwegs(lage, jetzt, etas.leihrad, true),
         ...(leih?.fehlt && { info: leih.fehlt }),
-        ...(leih?.s && { zeilen: leih.zeilen, hinweis: `${leih.abgabe} ${stadt.leihrad.frei}`, leihen: leih.leihen, maps: leih.maps }),
+        ...(leih?.s && { zeilen: leih.zeilen, hinweis: `${leih.abgabe} ${stadt.leihrad.preis}`, leihen: leih.leihen, maps: leih.maps }),
       }));
     }
   }
@@ -1278,7 +1297,7 @@ function stelle() {
   }
   $('radtext').textContent = {
     nein: 'Vergleicht nur Bus, Bahn und Fußweg', dabei: 'Vergleicht auch den Weg mit deinem Rad',
-    leihrad: `Vergleicht auch mit dem nächsten freien ${stadt.leihrad?.name}, ab 16 Jahren`,
+    leihrad: `Vergleicht auch mit dem nächsten freien ${stadt.leihrad?.name}, ${stadt.leihrad?.alter}`,
   }[radwahl()];
   $('beginnzeile').hidden = !istZiel(schule);
   const eingetragen = beginne.some(Boolean), heute = beginnAm(beginne);

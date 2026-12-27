@@ -22,6 +22,7 @@ Der Programmcode steht unter der [MIT-Lizenz](LICENSE). Davon ausgenommen sind d
 - Fahrplan, Echtzeit und Adresssuche: [Transitous](https://transitous.org/sources/) mit den Daten der dort genannten Verkehrsbetriebe
 - Karte und Wege: © [OpenStreetMap-Mitwirkende](https://www.openstreetmap.org/copyright), ODbL
 - Wetter: [Open-Meteo](https://open-meteo.com/), CC BY 4.0
-- Leihräder in Köln (KVB-Rad): [GBFS-Daten von nextbike](https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_kg/gbfs.json), CC0 1.0
+- Leihräder in Berlin (nextbike), Bielefeld (meinSiggi-Rad), Köln (KVB-Rad) und München (MyRadl): [GBFS-Daten von nextbike](https://gbfs.nextbike.net/maps/gbfs/v2/nextbike_kg/gbfs.json), CC0 1.0
+- Leihräder in Frankfurt (Call a Bike): [GBFS-Daten von MobiData BW](https://mobidata-bw.de/dataset/bikesh), [Datenlizenz Deutschland Namensnennung 2.0](https://www.govdata.de/dl-de/by-2-0)
 - Schulen (`schulen.json`): amtliche Schulverzeichnisse von Berlin, Baden-Württemberg, Bayern, Hessen und Nordrhein-Westfalen, zusammengeführt von [JedeSchule](https://jedeschule.codefor.de/), Auswahl und Schreibweise angepasst
 - Schulferien: Ferienordnungen derselben fünf Länder, im Überblick bei der [Kultusministerkonferenz](https://www.kmk.org/service/ferienregelung/ferienkalender.html)
