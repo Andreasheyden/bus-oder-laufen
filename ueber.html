@@ -45,7 +45,9 @@
   .promo h2 { display:flex; align-items:center; gap:14px; margin:0 0 12px; color:#fff; font-size:27px; line-height:1.15; }
   .promo h2 img { flex:none; border-radius:14px; box-shadow:0 0 0 1px rgba(255,255,255,.45); }
   .promo h2 b { display:block; color:#e3b93f; font-weight:500; }
-  .promo .knopf { margin:16px 0 0; background:#fff; color:#000040; }
+  /* Zeichen von Apple: unverändert, mindestens 40 px hoch und ringsum ein Viertel der Höhe frei */
+  .laden { display:block; width:180px; margin:20px 0; }
+  .laden img { display:block; width:100%; height:auto; }
   /* Vom App-Store-Bild nur das Telefon: Die Überschrift darüber rutscht aus dem Ausschnitt. */
   .telefon { position:relative; width:min(100%,270px); margin:12px auto 0; aspect-ratio:603/490; overflow:hidden; }
   .telefon img { position:absolute; top:0; left:0; width:100%; height:auto; margin-top:-65.5%; }
@@ -59,9 +61,11 @@
     .teil > div { flex:1; }
     .teil > img { flex:none; width:220px; margin:0; }
   }
-  .danke { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); gap:14px 28px; margin:28px 0 0; padding-top:16px; border-top:1px solid var(--linie); font-size:14px; }
-  .danke p { display:flex; gap:10px; margin:0; }
-  .danke svg { flex:none; color:var(--navy); }
+  .danke { margin:28px 0 0; padding-top:24px; border-top:1px solid var(--linie); }
+  .danke h2 { margin-top:0; }
+  .danke p { display:flex; gap:12px; margin:12px 0 0; }
+  .danke svg { flex:none; margin-left:-3px; color:var(--navy); } /* Die Zeichnung beginnt erst nach 3 px. So steht sie bündig unter der Überschrift. */
+  .danke a { white-space:nowrap; }
 </style>
 </head>
 <body>
@@ -72,7 +76,7 @@
 <div>
 <h2 id="laden"><img src="icon.png" width="62" height="62" alt=""><span>Hol dir die App <b>aufs iPhone</b></span></h2>
 <p>Mit Widget, Erinnerung ans Losgehen und Siri. Kostenlos und ohne Anmeldung.</p>
-<a class="knopf" href="https://apps.apple.com/de/app/bus-oder-laufen/id6849192961">Im App Store laden</a>
+<a class="laden" href="https://apps.apple.com/de/app/bus-oder-laufen/id6849192961"><img src="app-store.svg" width="180" height="60" alt="Laden im App Store"></a>
 </div>
 <div class="telefon"><img src="app-1-bus-oder-laufen.webp?v=1.2" width="603" height="1311" alt="Empfehlung in der App: Nimm die Bahn 18, du bist 9 min früher da als zu Fuß. Losgehen in 4:11."></div>
 </section>
@@ -130,7 +134,7 @@
 <li>Schulferien: Ferienordnungen derselben fünf Länder, im Überblick bei der <a href="https://www.kmk.org/service/ferienregelung/ferienkalender.html">Kultusministerkonferenz</a></li>
 </ul>
 <h2>Open-Source-Lizenz</h2>
-<p>Der Programmcode ist quelloffen und steht unter der MIT-Lizenz: <a href="https://www.busoderlaufen.de/quellcode">Quellcode ansehen</a>. Ausgenommen sind die Daten der genannten Quellen und die Logos des Apostel-Gymnasiums und der Erzbischöflichen Liebfrauenschule Köln. Die Logos gehören den Schulen, wir zeigen sie mit ihrer Erlaubnis.</p>
+<p>Der Programmcode ist quelloffen und steht unter der MIT-Lizenz: <a href="https://www.busoderlaufen.de/quellcode">Quellcode ansehen</a>. Ausgenommen sind die Daten der genannten Quellen, das Zeichen „Laden im App Store“ von Apple und die Logos des Apostel-Gymnasiums und der Erzbischöflichen Liebfrauenschule Köln. Die Logos gehören den Schulen, wir zeigen sie mit ihrer Erlaubnis.</p>
 <p>Die iOS-App enthält außerdem React und React Native, Expo und react-native-safe-area-context (alle MIT-Lizenz) sowie die Schrift Oswald (SIL Open Font License 1.1).</p>
 <details><summary>Lizenztext anzeigen</summary>
 <pre>MIT License
@@ -141,10 +145,12 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED &quot;AS IS&quot;, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.</pre></details>
-<div class="danke">
-<p><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M16 11.5h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 6.5c0-1.2 1-1.3 1-2.5M12 6.5c0-1.2 1-1.3 1-2.5"/></svg><span>Die App ist kostenlos. Wenn sie dir hilft, kannst du einen Kaffee ausgeben. Das hält sie am Laufen: <a href="https://buymeacoffee.com/busoderlaufen">Buy Me a Coffee</a> (ab 18 Jahren)</span></p>
+<section class="danke" aria-labelledby="unterstuetzen">
+<h2 id="unterstuetzen">So kannst du uns unterstützen</h2>
+<p><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M16 11.5h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 6.5c0-1.2 1-1.3 1-2.5M12 6.5c0-1.2 1-1.3 1-2.5"/></svg><span>Die App ist kostenlos. Wenn sie dir hilft, kannst du einen Kaffee ausgeben. Das hält sie am Laufen: <a href="https://buymeacoffee.com/busoderlaufen">Buy Me a Coffee</a> (ab&nbsp;18&nbsp;Jahren)</span></p>
 <p><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.2 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z"/></svg><span>Fahrplan und Live-Zeiten kommen kostenlos von Transitous. Das freie Projekt braucht Spenden für seine Server: <a href="https://transitous.org/donate/">An Transitous spenden</a></span></p>
-</div>
+<p><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h2.6l1.5-2.5h5.8L16.4 8H19a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 8z"/><circle cx="12" cy="13.2" r="3.2"/></svg><span>Auf unserem Kanal siehst du, was neu ist. Teile ihn gern mit anderen Familien: <a href="https://www.instagram.com/busoderlaufen/">Folge uns auf Instagram</a></span></p>
+</section>
 </main>
 <footer><nav aria-label="Weitere Seiten"><span><a href="hilfe.html">Hilfe</a><a href="mailto:andreasheyden%2B2@gmail.com?subject=Feedback%20zu%20Bus%20oder%20laufen%3F%20(Web-App)">Feedback</a><a href="ueber.html">Über die App</a><a href="https://www.instagram.com/busoderlaufen/">Instagram</a></span><span><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a></span></nav></footer>
 </body>

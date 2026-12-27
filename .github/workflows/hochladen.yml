@@ -9,6 +9,7 @@ on:
       - '*.json'
       - '*.php'
       - '*.png'
+      - '*.svg'
       - '*.txt'
       - '*.webp'
       - '*.xml'
