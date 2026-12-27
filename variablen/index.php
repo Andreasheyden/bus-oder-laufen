@@ -1,14 +1,14 @@
+<?php require __DIR__ . '/../tuer.php'; tuer(); ?>
 <!DOCTYPE html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<script>if (location.hostname === 'andreasheyden.github.io') location.replace('https://www.busoderlaufen.de/variablen/');</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" type="image/png" href="../icon.png">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#1a1d2f" media="(prefers-color-scheme: dark)">
 <title>Eigenes Tempo · Bus oder laufen?</title>
-<!-- Absichtlich versteckt: nirgends verlinkt, nicht in der Sitemap, nicht in Suchmaschinen. Die App liest das Tempo aus demselben Speicher. -->
+<!-- Nur mit Passwort, nirgends verlinkt, nicht in der Sitemap, nicht in Suchmaschinen. Die App liest das Tempo aus demselben Speicher. -->
 <meta name="robots" content="noindex">
 <style>
   :root { color-scheme:light dark; --navy:#000040; --grau:#e6ebed; --karte:#fff; --text:#505050; --knopf:#000040; --gold:#c49922; --rand:#7d878c; --schmal:Oswald,"Avenir Next Condensed","Roboto Condensed","sans-serif-condensed","Arial Narrow",sans-serif; }

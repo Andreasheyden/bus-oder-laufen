@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Lädt den Zweig dev auf die Testseite https://www.busoderlaufen.de/dev/ (Ordner dev im Webspace).
 # Dort werden neue Fassungen abgenommen, bevor sie mit einem Push auf main für alle online gehen.
-# Dieselben Dateien wie in hochladen.sh, aber ohne Zähler, robots.txt und sitemap.xml. Jede Seite bekommt
+# Dieselben Dateien wie in hochladen.sh, aber ohne robots.txt und sitemap.xml. Gezählt wird auf der Testseite nicht,
+# dev/zahlen zeigt die Zahlen der echten Seite und fragt nach demselben Passwort (tuer.php). Jede Seite bekommt
 # noindex und oben eine Leiste „Testversion“. Die .htaccess der Testseite sperrt sie zusätzlich für Suchmaschinen.
 # Dazu kommen Seiten, die es nur hier gibt (NUR_TEST), auch in Unterordnern.
 # Die Startseite lässt sich dort auf eine andere Zeit stellen, zum Beispiel auf einen Schultag in den Ferien:
@@ -67,13 +68,13 @@ addEventListener("DOMContentLoaded", () => {
 DEBUG=${DEBUG/MITTEN_DER_APP/"$MITTEN"}
 TEST=()
 for datei in "${DATEIEN[@]}" ${NUR_TEST[@]+"${NUR_TEST[@]}"}; do
-  case $datei in zahlen.php | robots.txt | sitemap.xml | .htaccess) continue ;; esac
+  case $datei in robots.txt | sitemap.xml | .htaccess) continue ;; esac
   mkdir -p "$T/$(dirname "$datei")"
   cp "$datei" "$T/$datei"
   TEST+=("$datei")
 done
 for datei in "${TEST[@]}"; do
-  case $datei in *.html) ;; *) continue ;; esac
+  case $datei in *.html | *.php) ;; *) continue ;; esac
   seite=$T/$datei
   BAND=$BAND perl -0pi -e 's{<head>}{<head>\n<meta name="robots" content="noindex, nofollow">}; s{(<body[^>]*>)}{$1\n$ENV{BAND}}' "$seite"
   if ! grep -q 'content="noindex, nofollow"' "$seite" || ! grep -q 'Testversion · ' "$seite"; then
@@ -119,6 +120,7 @@ online() { curl -fsS --compressed --retry 3 --retry-delay 3 --max-time 20 "$SEIT
     case $datei in */*) echo "-mkdir ${datei%/*}" ;; esac
     echo "put $datei $datei"
   done
+  echo "-rm variablen/index.html" # die frühere Fassung ohne Passwort
 } | strato
 
 # Vergleicht eine Datei online mit der hochgeladenen. Hakt die Verbindung kurz, gibt es zwei weitere Versuche.
@@ -133,7 +135,7 @@ gleich() {
 }
 fehler=0
 for datei in "${TEST[@]}"; do
-  case $datei in .htaccess) continue ;; esac
+  case $datei in .htaccess | *.php) continue ;; esac
   if ! antwort=$(gleich "$datei"); then
     echo "::error::$datei ist auf der Testseite nicht auf dem neuen Stand. $antwort"
     fehler=1
@@ -144,6 +146,17 @@ kopf=$(curl -fsS -o /dev/null -D - --max-time 20 "$SEITE/?stand=${GITHUB_RUN_ID:
 if ! grep -qi '^x-robots-tag: *noindex' <<< "$kopf"; then
   echo "::error::Die Testseite ist nicht für Suchmaschinen gesperrt."
   fehler=1
+fi
+# Wie in hochladen.sh: Ohne Passwort zeigen die Seiten des Betreibers nur die Frage danach
+for seite in zahlen zahlen.php variablen/ variablen/index.php variablen/index.html; do
+  status=$(curl -sS -o "$T/.online" -w '%{http_code}' --max-time 20 "$SEITE/$seite?stand=${GITHUB_RUN_ID:-$$}" || true)
+  if [[ $status != 40[34] ]] || grep -q '<table\|type="range"' "$T/.online"; then
+    echo "::error::$seite ist ohne Passwort offen (Antwort $status)."
+    fehler=1
+  fi
+done
+if ! curl -fsS --max-time 20 "$SEITE/tuer.php" | jq -e .passwort > /dev/null; then
+  echo "::warning::Der Server kann das Passwort in tuer.php nicht lesen, zahlen und variablen/ bleiben zu. Neu setzen: .github/passwort.sh"
 fi
 [ $fehler = 0 ] && echo "Testseite auf dem neuen Stand: $SEITE/ ($STAND)"
 exit $fehler

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Probiert zahlen.php auf einem PHP-Testserver aus, bevor etwas hochgeladen wird.
+# Probiert zahlen.php und die Frage nach dem Passwort (tuer.php) auf einem PHP-Testserver aus, bevor etwas hochgeladen wird.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 ordner=$(mktemp -d)
-cp zahlen.php impressum.html "$ordner"
+cp -R tuer.php zahlen.php variablen impressum.html "$ordner"
 # Fängt die Mails des Alarms ab, statt sie zu verschicken
 cat > "$ordner/sendmail" <<'EOF'
 #!/bin/sh
@@ -13,25 +13,65 @@ cat > "$ordner/sendmail" <<'EOF'
 EOF
 chmod +x "$ordner/sendmail"
 touch "$ordner/sendmail.post"
-php -l zahlen.php
+for datei in tuer.php zahlen.php variablen/index.php; do php -l $datei; done
 PHP_CLI_SERVER_WORKERS=8 php -d sendmail_path="$ordner/sendmail" -S 127.0.0.1:8123 -t "$ordner" 2> "$ordner/protokoll" &
 trap "kill $!" EXIT
-zahlen=http://127.0.0.1:8123/zahlen.php
+start=http://127.0.0.1:8123
+zahlen=$start/zahlen.php
 curl -s --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null "$zahlen"
 
 # melde <Werte> [Herkunft] [Browser] gibt den Statuscode aus
 melde() {
   curl -s -o /dev/null -w '%{http_code}' -H "Origin: ${2:-http://127.0.0.1:8123}" -A "${3:-Mozilla/5.0 Safari/605}" -d "$1" "$zahlen"
 }
-heute() { curl -fsS "$zahlen?json" | jq -c '.tage[.heute] // {}'; }
+tag=$(TZ=Europe/Berlin date +%F)
+heute() { jq -c --arg tag "$tag" '.[$tag] // {}' "$ordner/zahlen-daten/tage.json" 2> /dev/null || echo '{}'; }
 erwarte() {
   if [ "$2" != "$3" ]; then
-    echo "::error::Zähler, $1: $2 statt $3"
+    echo "::error::$1: $2 statt $3"
     exit 1
   fi
   echo "In Ordnung: $1"
 }
 
+# Passwort: eines nur für diesen Lauf, gesetzt auf demselben Weg wie das echte
+wort=probe-$RANDOM$RANDOM
+kekse=$ordner/kekse
+frage() { curl -s -o "$ordner/antwort" -w '%{http_code}' "$@"; } # gibt den Statuscode aus, die Seite steht in antwort
+steht() { grep -c -- "$1" "$ordner/antwort" || true; }
+bereit() { curl -fsS "$start/tuer.php" | jq -c .passwort; }
+setze() { SEITE=$start DATEI=$ordner/tuer.php .github/passwort.sh <<< "$1" > /dev/null && sleep 3; } # PHP merkt Änderungen erst nach zwei Sekunden
+cat "$ordner/tuer.php" > "$ordner/vorher"
+sed -i "s/^const PASSWORT = .*/const PASSWORT = '';/" "$ordner/tuer.php"
+sleep 3
+erwarte "ohne Passwort bleibt die Tür zu" "$(bereit) $(frage "$zahlen") $(frage -d "passwort=" "$zahlen") $(steht 'noch kein Passwort')" 'false 403 403 1'
+cat "$ordner/vorher" > "$ordner/tuer.php"
+sleep 3
+erwarte "das echte Passwort ist nur auf dem echten Server lesbar" "$(bereit)" false
+setze "$wort"
+erwarte "Passwort ist gesetzt" "$(bereit)" true
+erwarte "der Schlüssel ist angelegt und geheim" "$(stat -c %a "$ordner/zahlen-daten") $(curl -s "$start/tuer.php" | grep -c PRIVATE || true)" '700 0'
+for seite in zahlen.php variablen/; do
+  erwarte "$seite fragt nach dem Passwort" "$(frage "$start/$seite") $(steht 'type="password"') $(steht '<table') $(steht 'type="range"')" '403 1 0 0'
+done
+erwarte "falsches Passwort" "$(frage -c "$kekse" -d 'passwort=falsch' "$zahlen") $(steht 'Das Passwort stimmt nicht') $(cat "$kekse" 2> /dev/null | grep -c zugang || true)" '403 1 0'
+erwarte "Unsinn statt eines Passworts" "$(frage -d 'passwort[]=x' "$zahlen") $(frage -b 'zugang=x' "$zahlen") $(frage -b 'zugang[]=x' "$zahlen") $(frage -b 'zugang=9999999999.abc' "$zahlen")" '403 403 403 403'
+erwarte "richtiges Passwort führt zurück auf dieselbe Seite" "$(curl -s -o /dev/null -D "$ordner/kopf" -w '%{http_code} %{redirect_url}' -c "$kekse" --data-urlencode "passwort=$wort" "$start/variablen/")" "303 $start/variablen/"
+erwarte "das Cookie ist geschützt" "$(grep -ci '^set-cookie: zugang=.*path=/; secure; httponly; samesite=lax' "$ordner/kopf")" 1
+erwarte "angemeldet auf beiden Seiten" "$(frage -b "$kekse" "$start/variablen/") $(steht 'type="range"') $(frage -b "$kekse" "$zahlen") $(steht '<table')" '200 2 200 2'
+siegel() { php -r "\$_SERVER['SCRIPT_FILENAME'] = ''; require '$ordner/tuer.php'; echo '$1.' . siegel('$1', passwortHash());"; }
+erwarte "eine abgelaufene Anmeldung gilt nicht mehr" "$(frage -b "zugang=$(siegel $(($(date +%s) + 60)))" "$zahlen") $(frage -b "zugang=$(siegel $(($(date +%s) - 60)))" "$zahlen")" '200 403'
+mkdir "$ordner/dev" && cp -R "$ordner/tuer.php" "$ordner/zahlen.php" "$ordner/variablen" "$ordner/dev"
+erwarte "die Testseite nutzt Schlüssel und Ordner der echten Seite" "$(frage -b "$kekse" "$start/dev/zahlen.php") $(frage "$start/dev/variablen/") $(steht 'href="/dev/"') $(test -e "$ordner/dev/zahlen-daten" && echo eigener || echo keiner)" '200 403 1 keiner'
+seq 40 | xargs -P 20 -I{} curl -s -o /dev/null -d 'passwort=raten' "$zahlen"
+erwarte "nach zehn falschen ist Pause, auch bei gleichzeitigen" "$(jq .falsch "$ordner/zahlen-daten/versuche.json") $(frage --data-urlencode "passwort=$wort" "$zahlen") $(steht 'Zu viele falsche Versuche. Weiter geht es um [0-2][0-9]:[0-5][0-9] Uhr')" '10 403 1'
+erwarte "wer angemeldet ist, bleibt es" "$(frage -b "$kekse" "$zahlen")" 200
+echo '{"seit":1,"falsch":10}' > "$ordner/zahlen-daten/versuche.json"
+erwarte "nach einer Stunde geht es weiter" "$(frage --data-urlencode "passwort=$wort" "$zahlen")" 303
+setze "$wort-neu"
+erwarte "ein neues Passwort beendet frühere Anmeldungen" "$(frage -b "$kekse" "$zahlen") $(frage --data-urlencode "passwort=$wort" "$zahlen") $(frage -c "$kekse" --data-urlencode "passwort=$wort-neu" "$zahlen") $(frage -b "$kekse" "$zahlen")" '403 403 303 200'
+
+# Zähler
 erwarte "anfangs leer" "$(heute)" '{}'
 erwarte "eigene Seite darf melden" "$(melde 'aufruf=1&vergleich=1&route=3')" 204
 erwarte "Werte kommen an" "$(heute)" '{"aufruf":1,"vergleich":1,"route":3}'
@@ -48,7 +88,8 @@ erwarte "gleichzeitige Meldungen gehen nicht verloren" "$(heute)" '{"aufruf":61,
 melde 'fahrplan=2&fahrplan_muenchen=2&live=1&live_koeln=1' > /dev/null
 melde 'fahrplan_paris=5&live_=1&live_koeln=abc' > /dev/null
 erwarte "Ausfälle je Stadt kommen an, unbekannte Städte nicht" "$(heute)" '{"aufruf":61,"vergleich":1,"route":103,"fahrplan":62,"live":1,"fahrplan_muenchen":2,"live_koeln":1}'
-seite=$(curl -fsS "$zahlen")
+erwarte "die Prüfung erfährt ohne Passwort nur, ob etwas auffällt" "$(curl -fsS "$zahlen?json")" "{\"heute\":\"$tag\",\"vieleAusfaelle\":true,\"vieleRouten\":false}"
+seite=$(curl -fsS -b "$kekse" "$zahlen")
 erwarte "Seite zeigt die Zahlen" "$(grep -c '<td>61</td>' <<< "$seite")" 1
 erwarte "Seite zeigt München je Stadt" "$(grep -c '<th scope="row">München</th><td class="auffaellig">2</td><td class="auffaellig">2</td><td class="auffaellig">2</td><td>0</td><td>0</td><td>0</td></tr>' <<< "$seite")" 1
 erwarte "Seite zeigt Köln je Stadt" "$(grep -c '<th scope="row">Köln</th><td>0</td><td>0</td><td>0</td><td class="auffaellig">1</td><td class="auffaellig">1</td><td class="auffaellig">1</td></tr>' <<< "$seite")" 1

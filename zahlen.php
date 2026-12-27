@@ -2,9 +2,11 @@
 // Zählt die Nutzung der Web-App als Tagessummen, ohne IP-Adresse, Kennung, Standort oder Ziel.
 //   POST  aufruf=1&vergleich=1&route=3   zählt mit, nur von der eigenen Seite
 //         fahrplan=1&fahrplan_koeln=1    Ausfälle beim Verkehr zusätzlich je Stadt, die in der App gewählt ist
-//   GET   zeigt die letzten 30 Tage, mit ?json als Daten für .github/pruefen.mjs
+//   GET   zeigt die letzten 30 Tage, aber nur mit Passwort (tuer.php)
+//         ?json  sagt .github/pruefen.mjs ohne Passwort, ob heute etwas auffällt, ohne die Zahlen zu nennen
 // Häufen sich Ausfälle, geht eine Mail an die Adresse im Impressum.
 declare(strict_types=1);
+require __DIR__ . '/tuer.php';
 
 const AUSFAELLE = ['fahrplan', 'live', 'wetter'];
 const WERTE = ['aufruf', 'vergleich', 'route', ...AUSFAELLE];
@@ -16,7 +18,6 @@ const ZEITRAEUME = ['heute' => 1, '7 Tage' => 7, '30 Tage' => 30];
 const HOECHSTENS = 100;   // je Wert und Meldung, damit eine einzelne Meldung die Zahlen nicht sprengt
 const TAGE = 400;         // so lange bleiben die Summen gespeichert, steht auch in der Datenschutzerklärung
 const VIELE_ROUTEN = 500; // ab 720 am Tag bittet Transitous um Absprache, siehe transitous.org/api
-const ORDNER = __DIR__ . '/zahlen-daten';
 const DATEI = ORDNER . '/tage.json';
 const ALARM = [
     'fahrplan' => ['Fahrplan fällt aus', 'Transitous war nicht erreichbar, meldete einen Fehler oder lieferte fehlerhafte Daten.'],
@@ -27,10 +28,6 @@ const ALARM_AB = 5;          // so viele Ausfälle einer Art innerhalb einer Stu
 const ALARM_RUHE = 6 * 3600; // so lange kommt danach zu dieser Art keine weitere, wie in .github/pruefen.mjs
 const ALARM_VON = 'alarm@busoderlaufen.de'; // muss auf die eigene Domain lauten, sonst kommt nichts an (DMARC)
 const ALARM_DATEI = ORDNER . '/alarm.json';
-
-date_default_timezone_set('Europe/Berlin');
-header('Cache-Control: no-store');
-header('X-Robots-Tag: noindex');
 
 function lies(): array
 {
@@ -51,10 +48,7 @@ function jeStadt(): array
 
 function zaehle(array $werte): void
 {
-    if (!is_dir(ORDNER)) {
-        @mkdir(ORDNER, 0700);
-        file_put_contents(ORDNER . '/.htaccess', "Require all denied\n");
-    }
+    ordnerAnlegen();
     $sperre = fopen(ORDNER . '/sperre', 'c');
     flock($sperre, LOCK_EX); // gleichzeitige Meldungen nacheinander
     $tage = lies();
@@ -126,7 +120,7 @@ function maile(string $art, int $anzahl, array $heute): bool
     return mail($an, $kodiert("Bus oder laufen? $titel"), chunk_split(base64_encode($text)), implode("\r\n", $kopf), '-f' . ALARM_VON);
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['passwort'])) {
     $eigene = '://' . $_SERVER['HTTP_HOST'];
     if (substr($_SERVER['HTTP_ORIGIN'] ?? '', -strlen($eigene)) !== $eigene) {
         http_response_code(403);
@@ -150,11 +144,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $tage = lies();
 if (isset($_GET['json'])) {
+    $heute = ($tage[date('Y-m-d')] ?? []) + array_fill_keys(WERTE, 0);
+    $ausfaelle = $heute['fahrplan'] + $heute['live'];
     header('Content-Type: application/json');
-    krsort($tage);
-    echo json_encode(['heute' => date('Y-m-d'), 'tage' => (object) array_slice($tage, 0, 31, true)]);
+    echo json_encode([
+        'heute' => date('Y-m-d'),
+        'vieleAusfaelle' => $ausfaelle >= 10 && $ausfaelle > $heute['vergleich'] / 4,
+        'vieleRouten' => $heute['route'] >= VIELE_ROUTEN,
+    ]);
     exit;
 }
+tuer();
 
 $erster = $tage ? min(array_keys($tage)) : date('Y-m-d');
 $zeilen = '';

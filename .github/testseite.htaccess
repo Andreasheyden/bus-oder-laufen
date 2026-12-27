@@ -10,6 +10,8 @@ RewriteBase /dev/
 RewriteCond %{HTTP_HOST} !^www\.busoderlaufen\.de$ [NC]
 RewriteRule ^(.*)$ https://www.busoderlaufen.de/dev/$1 [R=302,L]
 
+RewriteRule ^zahlen$ zahlen.php [L]
+
 RewriteRule ^favicon\.ico$ icon.png [L]
 
 # Kurze Adressen ohne ".html", zum Beispiel /dev/impressum
@@ -22,4 +24,7 @@ RewriteRule ^([a-z]+)$ $1.html [L]
 # Nicht in Suchmaschinen, und immer der neueste Stand
 Header always set X-Robots-Tag "noindex, nofollow"
 Header set Cache-Control "no-cache"
+<FilesMatch "\.php$">
+Header set Cache-Control "no-store"
+</FilesMatch>
 </IfModule>
