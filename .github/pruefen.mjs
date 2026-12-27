@@ -7,7 +7,6 @@ import { stadtMit, vergleiche } from '../ios-app/src/logik.js';
 const SEITE = process.env.SEITE ?? 'https://www.busoderlaufen.de';
 const PAUSE_MS = Number(process.env.PAUSE_MS ?? 60000);
 const RUHE_MS = 6 * 3600000; // dieselbe Störung meldet der Alarm höchstens alle sechs Stunden
-const VIELE_ROUTEN = 500; // ab 720 am Tag bittet Transitous um Absprache, siehe transitous.org/api
 
 async function hole(adresse, kopf = {}) {
   const antwort = await fetch(adresse, { headers: kopf, signal: AbortSignal.timeout(20000) });
@@ -39,7 +38,8 @@ async function website() {
   }
 }
 
-// Was die Web-App heute bei den Nutzern gezählt hat. So fällt auf, wenn ein Dienst nur die App blockiert.
+// Ob der Zähler der Web-App heute etwas Auffälliges hat. So fällt auf, wenn ein Dienst nur die App blockiert.
+// Die Zahlen selbst nennt zahlen.php nur mit Passwort, denn diese Protokolle kann jeder lesen.
 async function zaehler() {
   let zahlen;
   try {
@@ -47,10 +47,9 @@ async function zaehler() {
   } catch (f) {
     return f.message === 'Fehler 404' ? {} : { 'Zähler fällt aus (STRATO)': f.message }; // 404: noch nicht hochgeladen
   }
-  const { vergleich = 0, route = 0, fahrplan = 0, live = 0 } = zahlen.tage[zahlen.heute] ?? {};
   const probleme = {};
-  if (fahrplan + live >= 10 && fahrplan + live > vergleich / 4) probleme['Viele Störungen bei Nutzern heute'] = `${fahrplan + live} bei ${vergleich} Vergleichen`;
-  if (route >= VIELE_ROUTEN) probleme['Viele Abfragen heute (Transitous)'] = `${route} Routen, ab 720 ist eine Absprache nötig`;
+  if (zahlen.vieleAusfaelle) probleme['Viele Störungen bei Nutzern heute'] = `Mehr als ein Viertel der Vergleiche, Näheres unter ${SEITE}/zahlen`;
+  if (zahlen.vieleRouten) probleme['Viele Abfragen heute (Transitous)'] = 'Mindestens 500 Routen, ab 720 ist eine Absprache nötig';
   return probleme;
 }
 

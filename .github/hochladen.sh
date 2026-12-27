@@ -5,12 +5,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 SEITE=${SEITE:-https://www.busoderlaufen.de}
-# .htaccess kommt zuletzt, denn ein Fehler darin trifft die ganze Website. variablen/ ist die versteckte Seite
-# für das eigene Tempo (nirgends verlinkt, noindex).
+# .htaccess kommt zuletzt, denn ein Fehler darin trifft die ganze Website. zahlen.php und variablen/, die versteckte
+# Seite für das eigene Tempo, sind nur für den Betreiber: tuer.php fragt dort nach dem Passwort.
 DATEIEN=(apg.png lfs.png icon.png app-store.svg app-vorschau.png app-1-bus-oder-laufen.webp app-2-schule.webp
   app-3-regen.webp app-4-losgehen.webp app-5-staedte.webp app-6-widget.webp app-erinnerung.webp app-widget.webp
-  schulen.json robots.txt sitemap.xml zahlen.php
-  datenschutz.html impressum.html ueber.html hilfe.html app.html variablen/index.html index.html .htaccess)
+  schulen.json robots.txt sitemap.xml tuer.php zahlen.php
+  datenschutz.html impressum.html ueber.html hilfe.html app.html variablen/index.php index.html .htaccess)
 VORHER=$(mktemp)
 
 if [ -z "${STRATO_PASSWORT:-}" ]; then
@@ -37,11 +37,12 @@ online() { curl -fsS --compressed --retry 3 --retry-delay 3 --max-time 20 "$SEIT
   echo "ls index.html"
   echo "get .htaccess $VORHER"
   # Immer mit Ziel, denn ohne legt sftp eine Datei aus einem Unterordner in den Hauptordner:
-  # Aus variablen/index.html würde so die Startseite.
+  # Aus variablen/index.php würde so eine zweite Startseite.
   for datei in "${DATEIEN[@]}"; do
     case $datei in */*) echo "-mkdir ${datei%/*}" ;; esac
     echo "put $datei $datei"
   done
+  echo "-rm variablen/index.html" # die frühere Fassung ohne Passwort
 } | strato
 
 if ! online "" > /dev/null; then
@@ -63,7 +64,7 @@ gleich() {
 }
 fehler=0
 for datei in "${DATEIEN[@]}"; do
-  case $datei in .htaccess | zahlen.php) continue ;; esac
+  case $datei in .htaccess | *.php) continue ;; esac
   if ! antwort=$(gleich "$datei"); then
     echo "::error::$datei ist online nicht auf dem neuen Stand. $antwort"
     fehler=1
@@ -72,6 +73,17 @@ done
 if ! curl -fsS --max-time 20 "$SEITE/zahlen.php?json" | jq -e .heute > /dev/null; then
   echo "::error::Der Zähler läuft auf dem Webspace nicht."
   fehler=1
+fi
+# Ohne Passwort zeigen die Seiten des Betreibers nur die Frage danach
+for seite in zahlen zahlen.php variablen/ variablen/index.php variablen/index.html; do
+  status=$(curl -sS -o "$ONLINE" -w '%{http_code}' --max-time 20 "$SEITE/$seite?stand=${GITHUB_RUN_ID:-$$}" || true)
+  if [[ $status != 40[34] ]] || grep -q '<table\|type="range"' "$ONLINE"; then
+    echo "::error::$seite ist ohne Passwort offen (Antwort $status)."
+    fehler=1
+  fi
+done
+if ! curl -fsS --max-time 20 "$SEITE/tuer.php" | jq -e .passwort > /dev/null; then
+  echo "::warning::Der Server kann das Passwort in tuer.php nicht lesen, zahlen und variablen/ bleiben zu. Neu setzen: .github/passwort.sh"
 fi
 [ $fehler = 0 ] && echo "Alles online: $SEITE"
 exit $fehler
