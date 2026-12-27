@@ -950,7 +950,7 @@ function spaetestens({ beginn, um, morgen }, { fuss, rad, fahrt, fehler }, jetzt
   if (!wege.length) return null;
   return {
     titel: morgen ? 'Morgen spätestens losgehen' : 'Spätestens losgehen',
-    text: `Mit ${LUFT_MIN} min Luft bis zum Schulbeginn um ${beginn} Uhr.${fehler ? ' Bus und Bahn ließen sich dafür gerade nicht abfragen.' : ''}`,
+    text: `Dann bleiben dir ${LUFT_MIN} min Zeit bis zum Schulbeginn um ${beginn} Uhr.${fehler ? ' Bus und Bahn ließen sich dafür gerade nicht abfragen.' : ''}`,
     wege: wege.map(w => ({ ...w, los: uhr(w.los) })),
   };
 }
