@@ -55,6 +55,9 @@
   .ohne { margin-bottom:44px; }
   .knopf { display:flex; align-items:center; justify-content:center; max-width:340px; min-height:60px; margin-top:16px; border-bottom:5px solid var(--gold); background:var(--knopf); color:#fff; font:500 20px var(--schmal); text-decoration:none; text-transform:uppercase; letter-spacing:.04em; }
   .kopf .knopf { background:#fff; color:#000040; }
+  /* Zeichen von Apple: unverändert, mindestens 40 px hoch und ringsum ein Viertel der Höhe frei */
+  .laden { display:block; width:180px; }
+  .laden img { display:block; width:100%; height:auto; }
   footer { padding:10px 20px calc(14px + env(safe-area-inset-bottom)); background:var(--karte); font-size:14px; }
   footer nav, footer nav span { display:flex; flex-wrap:wrap; justify-content:center; column-gap:14px; }
   footer a { padding:8px 4px; color:var(--navy); }
@@ -80,7 +83,7 @@
       <h1>Bus oder laufen? <span>für iPhone</span></h1>
       <p class="satz">Die App sagt dir, womit du am schnellsten in der Schule bist und wann du losgehen musst.</p>
       <div id="laden">
-        <a class="knopf" href="https://apps.apple.com/de/app/bus-oder-laufen/id6849192961">Im App Store laden</a>
+        <a class="laden" href="https://apps.apple.com/de/app/bus-oder-laufen/id6849192961"><img src="app-store.svg" width="180" height="60" alt="Laden im App Store"></a>
         <p class="klein">Kostenlos, ohne Werbung und ohne Anmeldung</p>
       </div>
       <div id="android" hidden>
