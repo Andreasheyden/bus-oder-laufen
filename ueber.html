@@ -48,14 +48,14 @@
   /* Zeichen von Apple: unverändert, mindestens 40 px hoch und ringsum ein Viertel der Höhe frei */
   .laden { display:block; width:180px; margin:20px 0; }
   .laden img { display:block; width:100%; height:auto; }
-  /* Vom App-Store-Bild nur das Telefon: Die Überschrift darüber rutscht aus dem Ausschnitt. */
-  .telefon { position:relative; width:min(100%,270px); margin:12px auto 0; aspect-ratio:603/490; overflow:hidden; }
-  .telefon img { position:absolute; top:0; left:0; width:100%; height:auto; margin-top:-65.5%; }
-  .teil > img { display:block; width:min(62vw,250px); height:auto; margin:18px auto 32px; }
+  /* Vom App-Store-Bild nur das Telefon: Überschrift und Ränder rutschen aus dem Ausschnitt, damit es bündig unter dem Text steht. */
+  .telefon { position:relative; width:min(100%,310px); margin:12px 0 0; aspect-ratio:310/288; overflow:hidden; }
+  .telefon img { position:absolute; top:0; left:-8.77%; width:117.54%; height:auto; margin-top:-78.95%; }
+  .teil > img { display:block; width:min(62vw,250px); height:auto; margin:18px 0 32px; }
   @media (min-width:600px) {
     .promo { display:flex; gap:20px; padding:0 0 0 28px; }
     .promo > div { flex:1; padding:28px 0; }
-    .telefon { flex:none; width:250px; margin:20px 8px 0 0; aspect-ratio:auto; }
+    .promo > .telefon { flex:none; width:260px; margin:28px 28px 0 0; padding:0; aspect-ratio:auto; }
     .teil { display:flex; align-items:center; gap:36px; margin:36px 0; }
     .teil:nth-of-type(odd) { flex-direction:row-reverse; }
     .teil > div { flex:1; }
@@ -111,10 +111,22 @@
 </div>
 <img src="app-3-regen.webp?v=1.2" width="603" height="1311" loading="lazy" alt="Regen unterwegs: Die App rät zu Schirm oder Jacke, bevor du losläufst.">
 </section>
+<section class="teil">
+<div>
 <h2>Mit dem Fahrrad</h2>
 <p>Hast du dein Fahrrad dabei, vergleicht die App auch damit. In Berlin, Frankfurt, Köln und München geht das auch mit dem nächsten freien Leihrad, samt Weg zum Rad, Ausleihen und Abgeben. Die iPhone-App kennt bisher nur das KVB-Rad in Köln.</p>
+</div>
+<img src="app-7-leihrad.webp?v=1.2" width="603" height="1311" loading="lazy" alt="Leihrad in Köln: Nimm ein KVB-Rad, du bist 12 min früher da als mit Bus oder Bahn.">
+</section>
 <h2>Bescheid geben</h2>
 <p>Bei den Ankunftszeiten tippst du auf den Weg, den du nimmst, anfangs ist die Empfehlung gewählt. Der WhatsApp-Knopf in der Sprechblase öffnet WhatsApp mit einem fertigen Text für diesen Weg: womit du unterwegs bist und wann du etwa ankommst. Du wählst aus, wer ihn bekommt, und schickst ihn selbst ab. Deine Adresse steht nie darin. Verspätest du dich danach, schickt die App nichts nach.</p>
+<section class="teil">
+<div>
+<h2>Hell und dunkel</h2>
+<p>Die App richtet sich nach deinem Gerät. Ist es auf dunkel gestellt, wird sie auch dunkel und blendet abends nicht.</p>
+</div>
+<img src="app-8-dunkel.webp?v=1.2" width="603" height="1311" loading="lazy" alt="Die App im Dunkelmodus: Morgen spätestens losgehen, mit dem Fahrrad um 07:44, mit der Bahn um 07:33, zu Fuß um 07:25.">
+</section>
 <section class="teil">
 <div>
 <h2>Die App für iPhone</h2>
