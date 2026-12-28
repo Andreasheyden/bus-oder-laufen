@@ -740,17 +740,21 @@ const Buehne = (() => {
 
   // ---- Sprechblasen: Fragezeichen werden zu Zeiten, der Schnellste kommt zuletzt und in Gold ----
   function blase(traeger, name, text, gold, warte) {
-    const alt = traeger.blase;
-    if (alt && alt.text === text && alt.gold === gold) return;
-    if (alt && text && alt.gold === gold && /:/.test(text) && /:/.test(alt.text)) { ziffern(alt.e, text); alt.text = text; return; }
+    // Mit Schirm oder Mütze ist die Figur größer, ihr Schild sitzt dann höher
+    const alt = traeger.blase, hoehe = `${Math.round(STR + (MASS[name === 'ziel' ? 'halt' : traeger.mass ?? name][2] + (muetzen && /kind|rad/.test(name) ? 6 : 0)) * s + 11)}px`;
+    if (alt && text && alt.gold === gold && (alt.text === text || /:/.test(text) && /:/.test(alt.text))) {
+      if (alt.text !== text) { ziffern(alt.e, text); alt.text = text; }
+      alt.style.bottom = hoehe;
+      return;
+    }
     if (alt) {
       traeger.blase = null;
       const raus = () => { alt.e.remove(); traeger.blasen = traeger.blasen?.filter(e => e !== alt.e); };
       if (ruhe.matches || document.hidden) raus(); else alt.e.animate({ opacity: 0, scale: 0.4 }, { duration: 120, easing: 'ease-in', fill: 'forwards' }).onfinish = raus;
     }
     if (!text) return;
-    const e = document.createElement('span'), [, , hoch] = MASS[name === 'ziel' ? 'halt' : traeger.mass ?? name];
-    e.className = `schild${gold ? ' gold' : ''}`; e.textContent = text; e.style.bottom = `${Math.round(STR + hoch * s + 11)}px`;
+    const e = document.createElement('span');
+    e.className = `schild${gold ? ' gold' : ''}`; e.textContent = text; e.style.bottom = hoehe;
     document.getElementById('blasen').append(e);
     traeger.blase = { e, text, gold, style: e.style }; traeger.rand = e.offsetWidth / 2 + 6; // so weit bleibt ihre Mitte vom Bildrand weg
     if (traeger.blasen) traeger.blasen.push(e);
@@ -774,7 +778,7 @@ const Buehne = (() => {
   let jetzt = null, blasenMass = '';
   function zeige(was, still) {
     const { art, stadt, wetter = 'klar', figuren = [], ziel, haltText } = was, neu = art !== jetzt?.art;
-    soll = was.hoehe ?? soll; text = was.text ?? text; hoechste = wetter === 'regen' ? 103 : 80; messen(); leinwand();
+    soll = was.hoehe ?? soll; text = was.text ?? text; hoechste = { regen: 103, schnee: 86 }[wetter] ?? 80; messen(); leinwand();
     if (blasenMass !== (blasenMass = [b, s, STR].join())) { // andere Breite: Alle Blasen sitzen neu
       for (const l of [...Object.values(strasse.leute), ...Object.values(strasse.fest)]) { l.blase = null; if (l.blasen) l.blasen = []; }
       document.getElementById('blasen').replaceChildren();
