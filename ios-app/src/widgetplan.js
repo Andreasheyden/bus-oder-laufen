@@ -22,7 +22,7 @@ export function widgetPlan(ergebnis, ziel, jetzt = Date.now()) {
     ...(ziel && { ziel }),
   };
   if (!zeiten) {
-    plan.push({ ab: jetzt, inhalt: { ...inhalt, was: 'Ankunft', uhrzeit: karte.eta, zeile: 'Der schnellste Weg' } });
+    plan.push({ ab: jetzt, inhalt: { ...inhalt, was: 'Ankunft', uhrzeit: karte.eta, zeile: ergebnis.glatt ? 'Es kann glatt sein' : 'Der schnellste Weg' } });
     plan.push({ ab: jetzt + WEG_GILT_MS, inhalt: LEER });
     return plan;
   }
