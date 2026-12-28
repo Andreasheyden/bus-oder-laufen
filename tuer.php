@@ -6,7 +6,7 @@
 //   GET tuer.php   sagt, ob ein Passwort eingerichtet ist, und nennt den öffentlichen Schlüssel
 declare(strict_types=1);
 
-const PASSWORT = '';
+const PASSWORT = 'g/aHVwDSnx8ODFK/5N22+wrFpoAdjk9WMdKzq+sjmf6L97juWBDbA7ZGEYiSRDfEWcYkGXeFLU5n0kN69Xb5jNp5zlkz/SnjPrZ61FNitiHgyX+Ywlr29Sm+8Mtzv0I5s558SVodR30VP3PnXG8Zd3iZn0AZNYW4Z/+IzI7jNJ+U8mZW1WWZ7VQInc1+My8C2/EMD+IX1S3EVP+w/Fqx9u4fWLll0KCLdC1U81drUaNhKeWHcLNmNn3yi9TANzTZVbq1kocw+vQoQpZXp1/cUQQyMjES4P0X9fv0W8vuDFaRYhxv+gWtRY1m0ubljbL1M5asQJHtYr739D5mmHag17/iKMt5kUvmoYR65JVTXu2ciMTLTwoBqAZav7OsJZqVuOW157LcJu6wlHRdbrGHZdFKN6UAMXBpUzWfO/ASicUOs3IHMbooNt9swPmWds+5VDW8bkV+1Fcpdr0/Bt0POfY0KDL6Iywl/XMu7Y/UwtCqwg2EIgaup+bEnxDM2YCE';
 const ANGEMELDET = 30 * 86400; // so lange gilt die Anmeldung nach dem letzten Besuch
 const VERSUCHE = 10;           // so viele falsche Passwörter in einer Stunde, danach ist bis zu ihrem Ende Pause
 
