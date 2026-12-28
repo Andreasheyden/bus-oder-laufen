@@ -1466,11 +1466,13 @@ function kaputt(l) {
   return !l.realTime && (ab !== ms(l.scheduledStartTime) || an !== ms(l.scheduledEndTime));
 }
 
+// Einige Stadtbahnen in Köln und Bonn stehen als Bus in den Daten (Stand 28.12.2026). Dort haben aber nur Bahnen Nummern unter 100.
+const fahrzeugart = l => (/^(Kölner VB|Stadtwerke Bonn)$/.test(l.agencyName) && /^\d\d?$/.test(l.routeShortName) ? 'TRAM' : l.mode);
 // hin: Fußweg zur Haltestelle in s, ab und eta in ms. Null, wenn die Verbindung ausfällt, kaputt ist oder nur aus Fußweg besteht
 function alsFahrt(it) {
   const i = it.legs.findIndex(l => l.mode !== 'WALK');
   if (i < 0 || it.legs.some(l => l.cancelled || kaputt(l))) return null;
-  const fahrten = it.legs.filter(l => l.mode !== 'WALK');
+  const fahrten = it.legs.filter(l => l.mode !== 'WALK').map(l => ({ ...l, mode: fahrzeugart(l) }));
   return { hin: it.legs.slice(0, i).reduce((a, l) => a + l.duration, 0), ab: ms(fahrten[0].startTime), eta: ms(it.endTime), fahrten };
 }
 
