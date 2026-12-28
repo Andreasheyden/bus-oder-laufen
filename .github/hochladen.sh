@@ -20,6 +20,8 @@ for datei in "${DATEIEN[@]}"; do
   cp "$datei" "$T/$datei"
 done
 node .github/verkleinern/verkleinern.mjs "$T"
+GEPACKT=() # dieselben Seiten noch einmal, fertig gepackt
+for datei in "$T"/*.br; do GEPACKT+=("${datei##*/}"); done
 
 if [ -n "${TROCKEN:-}" ]; then
   echo "Nur ausprobiert, nichts hochgeladen: $T"
@@ -52,7 +54,7 @@ online() { curl -fsS --compressed --retry 3 --retry-delay 3 --max-time 20 "$SEIT
   echo "lcd $T"
   # Immer mit Ziel, denn ohne legt sftp eine Datei aus einem Unterordner in den Hauptordner:
   # Aus variablen/index.php würde so eine zweite Startseite.
-  for datei in "${DATEIEN[@]}"; do
+  for datei in "${GEPACKT[@]}" "${DATEIEN[@]}"; do
     case $datei in */*) echo "-mkdir ${datei%/*}" ;; esac
     echo "put $datei $datei"
   done
@@ -82,6 +84,13 @@ for datei in "${DATEIEN[@]}"; do
   if ! antwort=$(gleich "$datei"); then
     echo "::error::$datei ist online nicht auf dem neuen Stand. $antwort"
     fehler=1
+  fi
+done
+# Browser, die Brotli verstehen, sollen genau die gepackte Fassung bekommen. Sonst ist die Seite auch da, nur größer.
+for datei in "${GEPACKT[@]}"; do
+  seite=${datei%.br}
+  if ! curl -fsS -H 'Accept-Encoding: gzip, br' --max-time 20 "$SEITE/${seite/#index.html/}?stand=${GITHUB_RUN_ID:-$$}" | cmp -s - "$T/$datei"; then
+    echo "::warning::$seite kommt online nicht fertig gepackt an."
   fi
 done
 if ! curl -fsS --max-time 20 "$SEITE/zahlen.php?json" | jq -e .heute > /dev/null; then

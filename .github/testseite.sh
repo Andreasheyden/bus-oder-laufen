@@ -91,6 +91,7 @@ if ! grep -q 'class="debug"' "$T/index.html" || ! grep -q 'mehr = zeit' "$T/inde
   exit 1
 fi
 node .github/verkleinern/verkleinern.mjs "$T"
+for datei in "$T"/*.br; do TEST+=("${datei##*/}"); done # dieselben Seiten noch einmal, fertig gepackt
 cp .github/testseite.htaccess "$T/.htaccess"
 TEST+=(.htaccess)
 
@@ -142,7 +143,15 @@ gleich() {
 }
 fehler=0
 for datei in "${TEST[@]}"; do
-  case $datei in .htaccess | *.php) continue ;; esac
+  case $datei in
+    .htaccess | *.php) continue ;;
+    *.br) # wie in hochladen.sh
+      seite=${datei%.br}
+      if ! curl -fsS -H 'Accept-Encoding: gzip, br' --max-time 20 "$SEITE/${seite/#index.html/}?stand=${GITHUB_RUN_ID:-$$}" | cmp -s - "$T/$datei"; then
+        echo "::warning::$seite kommt auf der Testseite nicht fertig gepackt an."
+      fi
+      continue ;;
+  esac
   if ! antwort=$(gleich "$datei"); then
     echo "::error::$datei ist auf der Testseite nicht auf dem neuen Stand. $antwort"
     fehler=1

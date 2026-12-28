@@ -827,7 +827,7 @@ const Buehne = (() => {
   messen(); figurenBauen();
   ruhe.addEventListener('change', () => strasse.sofort());
   document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(strasse.an); strasse.an = 0; } else if (jetzt?.laeuft) strasse.fahren(true); else strasse.sofort(); });
-  return { zeige, einrollen, kleinbild, ziffern, tageszeit, strasse, ruhe, zweispaltig, get zeit() { return hier?.zeit; }, get hoehe() { return H; } };
+  return { zeige, einrollen, kleinbild, ziffern, tageszeit, strasse, ruhe, zweispaltig, get zeit() { return hier?.zeit; } };
 })();
 </script>
 <script>
