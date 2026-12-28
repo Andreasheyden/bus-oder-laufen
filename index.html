@@ -96,7 +96,7 @@ p,.klein{text-wrap:pretty}
 /* In der niedrigen Bühne der Einführung wäre der Mond nur angeschnitten zu sehen */
 .gestirn{transition:opacity .3s}[data-art=start] .gestirn{translate:0 12px}@media(max-width:359px){[data-art=start] .gestirn{opacity:0}}.eng .gestirn,[data-art=stadt] .gestirn,[data-art=ziele] .gestirn{opacity:0}
 .heim .li,.schulbau .li{fill:#4a4a92;transition:fill .3s}.hatheim .heim .li,.hatschule .schulbau .li{fill:#e3b93f}
-.laeuft .stern{animation:funkeln 1.4s ease-in-out infinite alternate}.laeuft .s1{animation-delay:-.5s}.laeuft .s2{animation-delay:-1s}
+.stern{transition:opacity .3s}.laeuft .stern{animation:funkeln 1.4s ease-in-out infinite alternate}.laeuft .s1{animation-delay:-.5s}.laeuft .s2{animation-delay:-1s}.stern.aus{opacity:0;animation:none}
 @keyframes funkeln{to{opacity:.2}}
 .flug{position:absolute;left:0;top:0;z-index:2;transform-origin:0 0;pointer-events:none;will-change:transform}.flug svg{display:block;width:100%;height:100%}.davor{position:absolute;z-index:3;overflow:hidden;pointer-events:none;clip-path:inset(0 0 24px)}
 
@@ -836,7 +836,8 @@ const Buehne = (() => {
   document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(strasse.an); strasse.an = 0; } else if (jetzt?.laeuft) strasse.fahren(true); else strasse.sofort(); });
   return { zeige, einrollen, kleinbild, ziffern, tageszeit, strasse, ruhe, zweispaltig, get zeit() { return hier?.zeit; },
     // Wo Sonne und Mond neben dem Text stehen, von der Oberkante der Bühne. Das Bild ist mindestens H hoch und hängt am unteren Rand.
-    get gestirn() { const ab = (zweispaltig.matches ? feld.clientHeight : soll) - H + (feld.dataset.art === 'start' ? 12 : 0); return { links: b - 80 * g, oben: ab + 152 * g, unten: ab + 204 * g }; } };
+    get gestirn() { const ab = (zweispaltig.matches ? feld.clientHeight : soll) - H + (feld.dataset.art === 'start' ? 12 : 0); return { links: b - 80 * g, rechts: b, oben: ab + 152 * g, unten: ab + 204 * g }; },
+    get sterne() { const ab = (zweispaltig.matches ? feld.clientHeight : soll) - STR; return [...feld.querySelectorAll('.stern')].map(e => { const x = +e.getAttribute('cx'), y = ab + +e.getAttribute('cy'); return { e, links: x, rechts: x, oben: y, unten: y }; }); } };
 })();
 </script>
 <script>
@@ -2035,19 +2036,19 @@ function maleKopf() {
   if (feld) { feld.textContent = ort; if (zuBreit() && e?.ort) { feld.textContent = e.ort; feld.parentNode.classList.toggle('lang', zuBreit()); } }
 }
 
-// Braucht der Text den Platz von Sonne und Mond, etwa bei großer Schrift, verschwinden sie. Zeile für Zeile gemessen, ohne die
-// laufende Bewegung. Die Buchstaben selbst reichen von etwa 24 bis 82 Prozent der gemessenen Höhe.
-function reichtBis(text, { links, oben, unten }) {
-  const bereich = document.createRange();
-  return [...text.children].some(e => {
-    if (e.matches('.hoer')) return false;
+// Wo auf der Bühne Buchstaben stehen, Zeile für Zeile gemessen, ohne die laufende Bewegung. Sie selbst reichen von etwa 24 bis
+// 82 Prozent der gemessenen Höhe.
+function schriftzeilen(text) {
+  const bereich = document.createRange(), zeilen = [];
+  for (const e of text?.children ?? []) {
+    if (e.matches('.hoer')) continue;
     const ecke = e.getBoundingClientRect(), x = text.offsetLeft + e.offsetLeft - ecke.left, y = text.offsetTop + e.offsetTop - ecke.top, gang = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
     while (gang.nextNode()) {
       bereich.selectNodeContents(gang.currentNode);
-      if ([...bereich.getClientRects()].some(z => z.right + x > links - 8 && z.top + y + z.height * 0.82 > oben - 8 && z.top + y + z.height * 0.24 < unten + 8)) return true;
+      for (const z of bereich.getClientRects()) zeilen.push({ links: z.left + x, rechts: z.right + x, oben: z.top + y + z.height * 0.24, unten: z.top + y + z.height * 0.82 });
     }
-    return false;
-  });
+  }
+  return zeilen;
 }
 let hoehe = 0, letzteBuehne = '';
 function male(still) {
@@ -2066,7 +2067,10 @@ function male(still) {
   $('buehne').style.height = Buehne.zweispaltig.matches ? '' : `${hoehe}px`;
   const unten = text ? text.offsetTop + text.offsetHeight : 0, neu = JSON.stringify([buehne, hoehe, unten]);
   if (neu !== letzteBuehne) { letzteBuehne = neu; Buehne.zeige({ ...buehne, hoehe, text: unten }, still); }
-  $('buehne').classList.toggle('eng', Boolean(text) && buehne.art !== 'weit' && reichtBis(text, Buehne.gestirn));
+  // Braucht der Text den Platz von Sonne und Mond, etwa bei großer Schrift, verschwinden sie. Ebenso jeder Stern, der sonst hinter Buchstaben stünde
+  const zeilen = schriftzeilen(text), verdeckt = (o, rand) => zeilen.some(z => z.rechts > o.links - rand && z.links < o.rechts + rand && z.unten > o.oben - rand && z.oben < o.unten + rand);
+  $('buehne').classList.toggle('eng', buehne.art !== 'weit' && verdeckt(Buehne.gestirn, 8));
+  for (const s of Buehne.sterne) s.e.classList.toggle('aus', verdeckt(s, 4));
   maleKopf();
   if (!inEinfuehrung()) { setze($('s4'), seite4()); maleStand(); }
   else if (phase !== 'p1') setze($(phase === 'p2' ? 's2' : 's3'), phase === 'p2' ? seite2() : seite3());
