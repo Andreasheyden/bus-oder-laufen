@@ -94,7 +94,7 @@ p,.klein{text-wrap:pretty}
 [data-art=ziele] .heim,[data-art=ziele] .schulbau,[data-art=wohin] .heim,[data-art=wohin] .schulbau,.mithaus .daheim{transform:translate(var(--x),0) scale(var(--k));transition:transform .5s cubic-bezier(.3,1.4,.5,1) .2s}
 [data-art=ziele] .schulbau,[data-art=wohin] .schulbau{transition-delay:.27s}
 /* In der niedrigen Bühne der Einführung wäre der Mond nur angeschnitten zu sehen */
-.gestirn{transition:opacity .3s}[data-art=stadt] .gestirn,[data-art=ziele] .gestirn{opacity:0}
+.gestirn{transition:opacity .3s}[data-art=start] .gestirn{translate:0 12px}@media(max-width:359px){[data-art=start] .gestirn{opacity:0}}.eng .gestirn,[data-art=stadt] .gestirn,[data-art=ziele] .gestirn{opacity:0}
 .heim .li,.schulbau .li{fill:#4a4a92;transition:fill .3s}.hatheim .heim .li,.hatschule .schulbau .li{fill:#e3b93f}
 .laeuft .stern{animation:funkeln 1.4s ease-in-out infinite alternate}.laeuft .s1{animation-delay:-.5s}.laeuft .s2{animation-delay:-1s}
 @keyframes funkeln{to{opacity:.2}}
@@ -123,7 +123,7 @@ p,.klein{text-wrap:pretty}
 .held.da{visibility:visible;transition:visibility 0s}
 .held.da>*{opacity:1;filter:none;transform:none;transition:opacity .25s ease-out .1s,transform .3s ease-out .1s,filter .25s .1s}
 .held.da>:nth-child(2){transition-delay:.13s}.held.da>:nth-child(3){transition-delay:.16s}
-.held .stark{text-wrap:balance}.teil{display:inline-block}
+.held .stark{text-wrap:balance}.held[data-k=start] .stark{max-width:17.5rem}.teil{display:inline-block}
 .zahl{font-size:5.5rem;line-height:6rem;letter-spacing:-1px;margin-left:-2px;white-space:nowrap}
 .einheit{font-size:2rem;line-height:2.5rem;letter-spacing:0}
 .held .jetzt{width:max-content;max-width:100%;margin-left:-8px;padding:0 8px;border-radius:8px;background:#e3b93f;color:#000040}
@@ -534,7 +534,7 @@ const Buehne = (() => {
 
   // Ein Bild der Stadt, alles hinter den Figuren. art 'weit': Hügel und Wegweiser statt der Stadt
   function ebene({ stadt, zeit, wetter, art }) {
-    const f = himmel(zeit, wetter), bild = STADTBILD[stadt] ?? STADTBILD.koeln, oben = STR - H, weit = art === 'weit', schmal = b < 360;
+    const f = himmel(zeit, wetter), bild = STADTBILD[stadt] ?? STADTBILD.koeln, oben = STR - H, weit = art === 'weit', schmal = b < 360, neben = weit && b > 380; // neben: Platz rechts vom Wegweiser
     const nass = wetter === 'regen', schnee = wetter === 'schnee', bx = g > 1 ? b * 0.6 : bild.x * b / 390, bau = f.hell ? '#6c8fbd' : mische(f.bau, '#4b4a9e', 0.35);
     const reihe = haeuser(b + 10, bild, f.fenster, bild.luecke?.map(l => bx + l * g), g);
     // Hier steht Text, dort fällt weder Regen noch Schnee: Kopfzeile, linke Seite bis über die Dächer, ganze Zeile darunter
@@ -557,7 +557,7 @@ const Buehne = (() => {
     e.dataset.oben = f.stufen[0][1];
     einsetzen(e, `<div class="himmel" style="background:radial-gradient(72% 72% at 68% 100%,${f.schein}${hex(f.kraft)},${f.schein}${hex(f.kraft * 0.36)} 45%,${f.schein}00),linear-gradient(${f.stufen.map(([o, c]) => `${c} ${o * 100}%`).join(',')})"></div>
       <svg width="${b}" height="${H}" viewBox="0 ${oben} ${b} ${H}">${STERNE.slice(0, f.sterne ?? 0).map(([x, q], i) => `<circle class="stern s${i % 3}" cx="${r(x * b / 390)}" cy="${q > 235 ? q - 388 : oben + q * (g > 1 ? 1.2 : 1)}" r="${(i % 3 ? 1 : 1.6) * (g > 1 ? 1.4 : 1)}" fill="#fff" opacity="${i % 2 ? 0.5 : 0.85}"/>`).join('')}
-      ${zeit === 'nacht' && wetter === 'klar' ? `<path class="gestirn" transform="translate(${r(b - (weit ? 60 : 34) * g)} ${r(weit ? -96 * g + y : oben + 190 * g)}) scale(${g})" d="M0 0a24 24 0 1 1-24-34 19 19 0 0 0 24 34" fill="#f4e3a8"/>` : ''}${zeit === 'tag' && wetter === 'klar' ? `<circle class="gestirn" cx="${r(b - (weit ? 78 : 46) * g)}" cy="${weit ? -114 * g + y : r(oben + 152 * g)}" r="${26 * g}" fill="#ffd45c"/>` : ''}
+      ${zeit === 'nacht' && wetter === 'klar' ? `<path class="gestirn" transform="translate(${r(b - (neben ? 60 : 34) * g)} ${r(weit ? -96 * g + y : oben + 190 * g)}) scale(${g})" d="M0 0a24 24 0 1 1-24-34 19 19 0 0 0 24 34" fill="#f4e3a8"/>` : ''}${zeit === 'tag' && wetter === 'klar' ? `<circle class="gestirn" cx="${r(b - (neben ? 78 : 46) * g)}" cy="${weit ? -114 * g + y : r(oben + 178 * g)}" r="${26 * g}" fill="#ffd45c"/>` : ''}
       ${wetter === 'wolken' ? wolken([104, 130, 0.95, f.hell ? '#fff' : '#7c86a6', f.hell ? 0.85 : 0.4], [80, 182, 0.7, f.hell ? '#fff' : '#7c86a6', f.hell ? 0.7 : 0.3]) : ''}${nass ? wolken([104, 130, 0.95, trueb, zeit === 'tag' ? 0.75 : 0.4], [80, 182, 0.7, trueb, zeit === 'tag' ? 0.6 : 0.3]) : ''}${schnee ? wolken([104, 130, 0.95, '#e8edf8', 0.55]) : ''}
       ${stadtbild}<g class="nah" data-p="${P}" opacity="0"><g transform="scale(${g})">${Array.from({ length: Math.ceil(b / P) + 1 }, (_, i) => `<g transform="translate(${i * 720} 0)">${nah}</g>`).join('')}</g></g>
       ${wetter === 'nebel' ? `<foreignObject x="0" y="-150" width="${b}" height="150"><div style="height:150px;background:linear-gradient(#dfe5ee00,#dfe5ee${hex(f.hell ? 0.6 : 0.3)} 60%,#dfe5ee${hex(f.hell ? 0.5 : 0.24)})"></div></foreignObject>` : ''}
@@ -828,7 +828,9 @@ const Buehne = (() => {
   messen(); figurenBauen();
   ruhe.addEventListener('change', () => strasse.sofort());
   document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(strasse.an); strasse.an = 0; } else if (jetzt?.laeuft) strasse.fahren(true); else strasse.sofort(); });
-  return { zeige, einrollen, kleinbild, ziffern, tageszeit, strasse, ruhe, zweispaltig, get zeit() { return hier?.zeit; } };
+  return { zeige, einrollen, kleinbild, ziffern, tageszeit, strasse, ruhe, zweispaltig, get zeit() { return hier?.zeit; },
+    // Wo Sonne und Mond neben dem Text stehen, von der Oberkante der Bühne. Das Bild ist mindestens H hoch und hängt am unteren Rand.
+    get gestirn() { const ab = (zweispaltig.matches ? feld.clientHeight : soll) - H + (feld.dataset.art === 'start' ? 12 : 0); return { links: b - 80 * g, oben: ab + 152 * g, unten: ab + 204 * g }; } };
 })();
 </script>
 <script>
@@ -1963,7 +1965,7 @@ function ohneErgebnis(ort) {
   if (panne?.ort) return { held: { k: 'ort', titel: 'Wo bist du', zahl: 'gerade?', dazu: 'Ohne Standort geht es nicht', tief: true }, buehne: { ...ort, art: 'allein', figuren: kind } };
   if (panne?.weit) return { held: { k: 'fern', titel: 'Du bist gerade', zahl: 'weit weg', dazu: `${stadt.name} ist mehr als ${UMKREIS_M / 1000} km entfernt`, tief: true }, buehne: { ...ort, wetter: 'klar', art: 'weit', figuren: [{ wer: 'kind' }] } };
   if (stoerung) return { held: { k: 'aus', titel: stoerung.art === 'offline' ? 'Gerade kein' : 'Der Fahrplan', zahl: stoerung.art === 'offline' ? 'Netz' : 'fehlt', dazu: stoerung.art === 'offline' ? 'Ohne Internet kennt die App keine Zeiten' : 'Ohne ihn kann die App nicht vergleichen' }, buehne: { ...ort, art: 'halt', figuren: [{ wer: 'kind' }] } };
-  if (panne) return { held: { k: 'keinweg', titel: 'Kein Weg', zahl: 'gefunden', dazu: 'Zu diesem Ziel gibt es keine Verbindung', tief: true }, buehne: { ...ort, art: 'allein', figuren: kind } };
+  if (panne) return { held: { k: 'keinweg', titel: 'Kein Weg', zahl: 'dahin', dazu: 'Weder zu Fuß noch mit Bus und Bahn' }, buehne: { ...ort, art: 'allein', figuren: kind } };
   return { held: { k: 'bereit', titel: 'Wer ist zuerst da?', zahl: 'Los geht’s!', dazu: 'Ein Tipp, dann vergleicht die App' }, buehne: { ...ort, art: 'warten', figuren: RENNER() } };
 }
 
@@ -2005,6 +2007,20 @@ function maleKopf() {
   if (feld) { feld.textContent = ort; if (zuBreit() && e?.ort) { feld.textContent = e.ort; feld.parentNode.classList.toggle('lang', zuBreit()); } }
 }
 
+// Braucht der Text den Platz von Sonne und Mond, etwa bei großer Schrift, verschwinden sie. Zeile für Zeile gemessen, ohne die
+// laufende Bewegung. Die Buchstaben selbst reichen von etwa 24 bis 82 Prozent der gemessenen Höhe.
+function reichtBis(text, { links, oben, unten }) {
+  const bereich = document.createRange();
+  return [...text.children].some(e => {
+    if (e.matches('.hoer')) return false;
+    const ecke = e.getBoundingClientRect(), x = text.offsetLeft + e.offsetLeft - ecke.left, y = text.offsetTop + e.offsetTop - ecke.top, gang = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+    while (gang.nextNode()) {
+      bereich.selectNodeContents(gang.currentNode);
+      if ([...bereich.getClientRects()].some(z => z.right + x > links - 8 && z.top + y + z.height * 0.82 > oben - 8 && z.top + y + z.height * 0.24 < unten + 8)) return true;
+    }
+    return false;
+  });
+}
 let hoehe = 0, letzteBuehne = '';
 function male(still) {
   const { held, buehne } = bild();
@@ -2022,6 +2038,7 @@ function male(still) {
   $('buehne').style.height = Buehne.zweispaltig.matches ? '' : `${hoehe}px`;
   const unten = text ? text.offsetTop + text.offsetHeight : 0, neu = JSON.stringify([buehne, hoehe, unten]);
   if (neu !== letzteBuehne) { letzteBuehne = neu; Buehne.zeige({ ...buehne, hoehe, text: unten }, still); }
+  $('buehne').classList.toggle('eng', Boolean(text) && buehne.art !== 'weit' && reichtBis(text, Buehne.gestirn));
   maleKopf();
   if (!inEinfuehrung()) { setze($('s4'), seite4()); maleStand(); }
   else if (phase !== 'p1') setze($(phase === 'p2' ? 's2' : 's3'), phase === 'p2' ? seite2() : seite3());
