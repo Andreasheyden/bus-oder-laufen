@@ -5,7 +5,7 @@ export const freigabe = () => Location.requestForegroundPermissionsAsync().then(
 
 export async function standort() {
   if (!await freigabe()) {
-    throw new Error('Ohne Standort geht es nicht. Bitte erlaube ihn in den iPhone-Einstellungen unter „Bus oder laufen?“.');
+    throw Object.assign(new Error('Bitte erlaube den Standort. Das geht in den iPhone-Einstellungen unter „Bus oder laufen?“.'), { ort: true, gesperrt: true });
   }
   let timer;
   const zuLange = new Promise((_, ablehnen) => {
@@ -18,7 +18,7 @@ export async function standort() {
     ]);
     return position.coords;
   } catch {
-    throw new Error('Dein Standort ließ sich nicht bestimmen. Bitte versuch es noch einmal.');
+    throw Object.assign(new Error('Dein Standort ließ sich nicht bestimmen. Bitte versuch es noch einmal.'), { ort: true });
   } finally {
     clearTimeout(timer);
   }

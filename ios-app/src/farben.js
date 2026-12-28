@@ -1,28 +1,11 @@
-// Farben für hell und dunkel, dieselben wie in der Web-App. iOS wechselt sie von selbst mit dem System.
-import { DynamicColorIOS } from 'react-native';
+// Farben für hell und dunkel, dieselben wie in der Web-App. Die Bühne richtet sich nicht danach, dort zählt der Himmel.
+import { createContext, useContext } from 'react';
+import { useColorScheme } from 'react-native';
 
-const farbe = (light, dark) => DynamicColorIOS({ light, dark });
-
-export const NAVY = farbe('#000040', '#e8ebff'); // Überschriften, Links und Zeichen
-export const KNOPF = farbe('#000040', '#4a57cc'); // Flächen mit weißer Schrift
-export const GOLD = farbe('#c49922', '#d6aa34');
-export const GOLD_HELL = farbe('#f3ebd3', '#383016');
-export const MARKE = farbe('#ead9a8', '#66500f');
-export const GRAU = farbe('#e6ebed', '#0d0f1c'); // Seite
-export const KARTE = farbe('#ffffff', '#1a1d2f');
-export const STREIFEN = farbe('#f4f6f7', '#23273d');
-export const TEXT = farbe('#505050', '#c4c8d8');
-export const EINGABE = farbe('#222222', '#f2f3fa');
-export const LINIE = farbe('#d3dadd', '#353a52');
-export const RAHMEN = farbe('#7d878c', '#8087a5');
-export const ROT = farbe('#9c1c10', '#ffa196');
-export const ROT_HELL = farbe('#fbe5e2', '#4a1912');
-export const ROT_TEXT = farbe('#6d140b', '#ffd9d3');
-export const GRUEN = farbe('#1d5c34', '#b9edca');
-export const GRUEN_HELL = farbe('#e0f0e5', '#173f28');
-export const GELB = farbe('#5c4300', '#ffe7a6');
-export const GELB_HELL = farbe('#fff0bd', '#4a3a0c');
-export const BLAU = farbe('#0b3a66', '#d3e8ff');
-export const BLAU_HELL = farbe('#cfe3f8', '#173a5e');
-export const SCHLEIER = farbe('rgba(0,0,64,0.35)', 'rgba(0,0,0,0.65)');
-export const LOGOGRUND = farbe('rgba(255,255,255,0)', '#ffffff'); // Die Logos der Schulen sind für hellen Grund gemacht
+const HELL = { dunkel: false, ink: '#000040', ink2: '#4a4e74', line: '#d9dcec', bg: '#eef0f8', card: '#ffffff', feld: '#e0e3f1', kasten: '#eef0f8', leer: '#d9ddef', gleit: '#ffffff', goldsoft: '#faf1d8', goldink: '#6b4f00', ok: '#14532d', oksoft: '#dcf0e2', punkt: '#2e9e5b', bad: '#9c1c10', badsoft: '#fbe5e1', knopf: '#000040', aufknopf: '#ffffff', blass: '#7a81b5', glanz: 'rgba(255,255,255,0.7)', fkasten: '#ffffff' };
+const DUNKEL = { dunkel: true, ink: '#eef0ff', ink2: '#b8bcda', line: '#2b2f54', bg: '#0a0c1e', card: '#161932', feld: '#22264a', kasten: '#22264a', leer: '#363b66', gleit: '#3a4078', goldsoft: '#352d14', goldink: '#f3d27a', ok: '#a7e6bd', oksoft: '#143423', punkt: '#4fd08a', bad: '#ffb0a5', badsoft: '#42201c', knopf: '#e3b93f', aufknopf: '#000040', blass: '#7f86bd', glanz: 'rgba(255,255,255,0.1)', fkasten: '#22264a' };
+export const ImFenster = createContext(false); // im Fenster von unten ist der Grund dunkler, darum sind die Kästen dort heller
+export function useFarben() {
+  const f = useColorScheme() === 'dark' ? DUNKEL : HELL;
+  return useContext(ImFenster) ? { ...f, kasten: f.fkasten } : f;
+}

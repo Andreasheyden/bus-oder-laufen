@@ -8,10 +8,9 @@ const LEIH_ZUSCHLAG_S = 180; // Leihrad ausleihen und abgeben
 const SCHON_DA_M = 100;
 const VERKEHRSMITTEL = 'BUS,TRAM,SUBWAY,SUBURBAN,REGIONAL_RAIL,REGIONAL_FAST_RAIL'; // ohne Fernzüge
 const API = 'https://api.transitous.org/api';
-const KENNUNG = 'bus-oder-laufen/1.2.0 (+https://www.busoderlaufen.de/impressum.html)'; // Transitous verlangt Name, Version und Kontakt
-// Eigenes Tempo in km/h, einstellbar auf der Seite variablen/ (nirgends verlinkt, dort dieselben Werte). Ohne
-// eigenes Tempo fehlt die Angabe in der Abfrage, und Transitous rechnet mit 1,2 m/s (4,3 km/h) zu Fuß und
-// 4,2 m/s (15 km/h) auf dem Rad.
+const KENNUNG = 'bus-oder-laufen/1.3.0 (+https://www.busoderlaufen.de/impressum.html)'; // Transitous verlangt Name, Version und Kontakt
+// Eigenes Tempo in km/h. Die App nutzt es nicht, ohne Angabe rechnet Transitous mit 1,2 m/s (4,3 km/h) zu Fuß
+// und 4,2 m/s (15 km/h) auf dem Rad.
 export const TEMPO = { gehen: { standard: 4.3, von: 3, bis: 7 }, rad: { standard: 15, von: 8, bis: 30 } };
 const tempoAngabe = (name, wert) => (wert ? { [name]: Math.round((wert / 3.6) * 1000) / 1000 } : {}); // in m/s
 
@@ -21,7 +20,7 @@ export const uhr = t =>
 export const min = s => `${Math.max(0, Math.round(s / 60))} min`;
 // Dauer zwischen zwei Zeitpunkten nach den angezeigten Uhrzeiten, also ohne Sekunden. So passen Satz, Uhrzeiten und Minuten immer zusammen.
 const spanne = (von, bis) => min((Math.floor(bis / 60000) - Math.floor(von / 60000)) * 60);
-const km = m => `${(m / 1000).toFixed(1).replace('.', ',').replace(',0', '')} km`;
+export const km = m => `${(m / 1000).toFixed(1).replace('.', ',').replace(',0', '')} km`;
 const kmh = (art, wert) => `${wert.toFixed(art === 'gehen' ? 1 : 0).replace('.', ',')} km/h`;
 
 // Haltestellennamen ohne Stadt. Köln nennt zusätzlich den Stadtteil: „Köln Lindenthal Kitschburger Str.“
@@ -48,19 +47,30 @@ export function haltestelle(name) {
 }
 
 // Nur Städte, für die Transitous nachweislich Echtzeitdaten liefert (geprüft am 19.12.2026, München am 22.12.2026).
+// leihrad: ein Anbieter je Stadt, dessen Daten offen sind. liste ist die Adresse seiner Listen, * steht für ihren Namen.
+// Alter und Preis laut den Seiten der Anbieter (Stand 27.12.2026). In Stuttgart startet erst 2027 wieder einer.
+const NEXTBIKE = 'https://gbfs.nextbike.net/maps/gbfs/v2';
 export const STAEDTE = [
-  { id: 'berlin', name: 'Berlin', betrieb: 'BVG', land: 'BE', mitte: [52.52, 13.405] },
-  { id: 'frankfurt', name: 'Frankfurt', betrieb: 'VGF', land: 'HE', mitte: [50.112, 8.683] },
+  {
+    id: 'berlin', name: 'Berlin', betrieb: 'BVG', land: 'BE', mitte: [52.52, 13.405],
+    leihrad: { name: 'nextbike', liste: `${NEXTBIKE}/nextbike_bn/de/*.json`, alter: 'ab 18\u00a0Jahren', preis: 'Ohne Abo kosten 15 Minuten 1,50\u00a0€.' },
+  },
+  {
+    id: 'frankfurt', name: 'Frankfurt', betrieb: 'VGF', land: 'HE', mitte: [50.112, 8.683],
+    leihrad: { name: 'Call a Bike', liste: 'https://api.mobidata-bw.de/sharing/gbfs/v2/callabike/*', alter: 'ab 18\u00a0Jahren', preis: 'Ohne Abo kostet die Fahrt 1\u00a0€ und dazu 12\u00a0Cent je Minute.' },
+  },
   {
     id: 'koeln', name: 'Köln', betrieb: 'KVB', land: 'NW', mitte: [50.94, 6.96],
-    // Nur Leihräder des Verkehrsbetriebs. Regeln laut kvb-rad.de (Stand 23.12.2026).
-    leihrad: { name: 'KVB-Rad', netz: 'nextbike_kg', frei: 'Mit KVB-Abo oder Schülerticket sind ab 16 Jahren 30 Minuten je Fahrt frei.' },
+    leihrad: { name: 'KVB-Rad', liste: `${NEXTBIKE}/nextbike_kg/de/*.json`, alter: 'ab 16\u00a0Jahren', preis: 'Mit KVB-Abo oder Schülerticket sind ab 16 Jahren 30 Minuten je Fahrt frei.' },
   },
-  { id: 'muenchen', name: 'München', betrieb: 'MVG', land: 'BY', mitte: [48.137, 11.575] },
+  {
+    id: 'muenchen', name: 'München', betrieb: 'MVG', land: 'BY', mitte: [48.137, 11.575],
+    leihrad: { name: 'MyRadl', liste: `${NEXTBIKE}/nextbike_ml/de/*.json`, alter: 'unter\u00a018 nur mit Elternkonto', preis: 'Mit einem Abo von MVG oder MVV sind 30 Minuten je Fahrt frei, sonst kosten sie 1\u00a0€.' },
+  },
   { id: 'stuttgart', name: 'Stuttgart', betrieb: 'SSB', land: 'BW', mitte: [48.777, 9.18] },
 ];
 export const stadtMit = id => STAEDTE.find(s => s.id === id) ?? STAEDTE.find(s => s.id === 'koeln');
-const UMKREIS_M = 60000; // weiter weg ergibt ein Vergleich mit dem Fußweg keinen Sinn
+export const UMKREIS_M = 60000; // weiter weg ergibt ein Vergleich mit dem Fußweg keinen Sinn
 
 // Fehler einer Schnittstelle, art: offline, verbindung, antwort, daten (echtzeit: nur die Live-Daten fehlen)
 const ausfall = (art, text) => Object.assign(new Error(text), { art });
@@ -181,16 +191,20 @@ export function trenne(ziel, schule, stadt, angeheftet) {
   return { zuhause: ziel, schule: kenntApg ? APG : null };
 }
 
-// Hinweis bei einer Störung. Nennt immer Verkehrsbetrieb und Stadt. Ohne ziel ist die Adresssuche gescheitert, die wiederholt sich nicht von selbst.
+// Hinweis bei einer Störung, Überschrift und Zeile darunter. Nennt immer Verkehrsbetrieb und Stadt. Ohne ziel ist die Adresssuche
+// gescheitert, die wiederholt sich nicht von selbst.
 export function hinweis(stadt, art, ziel) {
-  const kern = `Echtzeitdaten der ${stadt.betrieb} in ${stadt.name} sind gerade nicht verfügbar.`;
-  if (art === 'echtzeit') return `${kern} Die Zeiten stammen aus dem Fahrplan.`;
-  return [
-    ziel?.schule && 'Für diese Schule konnten keine Verbindungen geladen werden.',
-    kern,
-    (art === 'offline' || art === 'verbindung') && 'Prüfe auch deine Internetverbindung.',
-    ziel ? 'Die App versucht es automatisch weiter.' : 'Bitte versuch es gleich noch einmal.',
-  ].filter(Boolean).join(' ');
+  if (art === 'offline') return { oben: 'Prüfe deine Internetverbindung', unten: ziel ? 'Die App versucht es automatisch weiter' : 'Danach versuch es bitte noch einmal' };
+  const oben = `Echtzeitdaten der ${stadt.betrieb} in ${stadt.name} fehlen gerade`;
+  if (art === 'echtzeit') return { oben, unten: 'Die Zeiten stammen aus dem Fahrplan' };
+  return {
+    oben,
+    unten: [
+      ziel?.schule && 'Für diese Schule ließen sich keine Verbindungen laden.',
+      art === 'verbindung' && 'Prüfe auch dein Internet.',
+      ziel ? 'Die App versucht es weiter' : 'Bitte versuch es gleich noch einmal',
+    ].filter(Boolean).join(' '),
+  };
 }
 
 // Ausfälle zusammenfassen: dieselbe Störung binnen 15 Minuten ist ein Eintrag. Ohne Standort und Ziel.
@@ -226,7 +240,7 @@ export const alsVeraltet = e => (e.veraltet ? e : {
 });
 
 // WMO-Wettercodes, jeweils bis einschließlich
-const WETTER = [
+export const WETTER = [
   [0, 'klar'], [1, 'meist klar'], [2, 'wolkig'], [3, 'bedeckt'], [48, 'Nebel'], [55, 'Nieselregen'],
   [57, 'gefrierender Nieselregen'], [61, 'leichter Regen'], [63, 'Regen'], [65, 'starker Regen'],
   [67, 'gefrierender Regen'], [71, 'leichter Schneefall'], [73, 'Schneefall'], [75, 'starker Schneefall'],
@@ -235,16 +249,20 @@ const WETTER = [
 ];
 
 const REGEN_MM = 0.1; // so viel in 15 Minuten zählt als Regen
+export const istSchnee = code => (code >= 71 && code <= 77) || code === 85 || code === 86;
+const EISREGEN = [56, 57, 66, 67];
 // Das Wetter ist Beiwerk: Klappt es nicht, erscheint einfach keins.
-async function wetter(latitude, longitude) {
+export async function wetter(latitude, longitude) {
   const abbruch = new AbortController();
   const timer = setTimeout(() => abbruch.abort(), 5000);
   try {
     // Auf etwa 1 km gerundet, genauer muss der Wetterdienst den Standort nicht kennen.
     const antwort = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(2)}&longitude=${longitude.toFixed(2)}`
-      + '&current=temperature_2m,precipitation,weather_code&minutely_15=precipitation,snowfall&forecast_minutely_15=24&timeformat=unixtime', { signal: abbruch.signal });
+      + '&current=temperature_2m,precipitation,weather_code&minutely_15=precipitation,snowfall,temperature_2m'
+      + '&past_minutely_15=48&forecast_minutely_15=24&timeformat=unixtime', { signal: abbruch.signal });
     if (!antwort.ok) return null;
     const { current, minutely_15: bald } = await antwort.json();
+    if (!Number.isFinite(current.temperature_2m)) return null; // sonst stünden dort 0 °C und Glätte
     return {
       grad: Math.round(current.temperature_2m) || 0,
       code: current.weather_code,
@@ -252,6 +270,8 @@ async function wetter(latitude, longitude) {
       // Jeder Wert gilt für die 15 Minuten vor seiner Uhrzeit.
       regen: bald.time.map((t, i) => ({ von: (t - 900) * 1000, bis: t * 1000, menge: bald.precipitation[i], schnee: bald.snowfall[i] > 0 }))
         .filter(r => r.menge >= REGEN_MM),
+      // Gab es in den letzten zwölf Stunden Frost? Gerundet wie in der Anzeige.
+      frost: bald.temperature_2m.some((grad, i) => grad !== null && grad < 0.5 && bald.time[i] * 1000 <= Date.now()),
     };
   } catch {
     return null;
@@ -260,36 +280,56 @@ async function wetter(latitude, longitude) {
   }
 }
 
-// Wetter für einen Weg: Gewarnt wird vor Regen bis zur Ankunft, nicht danach. Ohne Ankunft zählt die nächste Stunde.
+// Kann es unterwegs glatt sein? Bei Frost, Schnee und Eisregen, dazu bei Nässe nach einer Frostnacht. Denn der Boden ist länger
+// kalt als die Luft: Am 12.01.2026 fiel in Köln morgens Nieselregen bei 1 °C, davor lag die Nacht unter null.
+const NASS_MS = 3 * 3600000; // so lange nach dem letzten Regen gilt der Boden noch als nass
+function kannGlattSein(lage, jetzt, ankunft = jetzt + 3600000) {
+  if (!lage) return false;
+  const { grad, code, nass, regen, frost } = lage;
+  return grad <= 0 || istSchnee(code) || EISREGEN.includes(code)
+    || regen.some(r => r.schnee && r.bis > jetzt && r.von < ankunft)
+    || (frost && grad <= 2 && (nass || regen.some(r => r.bis > jetzt - NASS_MS && r.von < ankunft)));
+}
+
+// Wetter für einen Weg: Gewarnt wird vor Regen und Glätte bis zur Ankunft, nicht danach. Ohne Ankunft zählt die nächste Stunde.
 function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000, mitRad = false) {
   if (!lage) return null;
-  const { grad, code, nass } = lage;
-  const kommt = lage.regen.find(r => r.bis > jetzt);
+  const { grad, code, nass, regen } = lage;
+  const glatt = kannGlattSein(lage, jetzt, ankunft);
+  const kommt = regen.find(r => r.bis > jetzt);
   const bald = !nass && kommt?.von < ankunft;
   const danach = !nass && !bald && kommt?.von < ankunft + 3600000;
-  const schnee = nass ? (code >= 71 && code <= 77) || code === 85 || code === 86 : kommt?.schnee;
+  // Leichter Schnee steht nicht in jeder Viertelstunde als Schnee, deshalb zählt die erste Stunde.
+  const schnee = nass ? istSchnee(code) : regen.some(r => r.schnee && r.bis > jetzt && r.von < kommt.von + 3600000);
   const wann = bald && (kommt.von > jetzt ? `Ab etwa ${uhr(kommt.von)} Uhr` : 'Gleich');
-  const schutz = mitRad ? 'Denk an eine Regenjacke.' : 'Denk an Schirm oder Jacke.';
-  const hinweis = nass ? ` ${schutz}`
-    : bald ? ` ${wann} kann es ${schnee ? 'schneien' : 'regnen'}. ${schutz}`
-      : danach ? ` Du bist vor dem ${schnee ? 'Schnee' : 'Regen'} da.` : '';
+  const kleidung = mitRad ? ' Denk an eine Regenjacke.' : ' Denk an Schirm oder Jacke.';
+  const hinweis = (bald ? ` ${wann} kann es ${schnee ? 'schneien' : 'regnen'}.` : '')
+    + (glatt ? ` Es kann glatt sein${mitRad ? ', lass das Rad besser stehen' : ''}.` : '')
+    + ((nass || bald) && !(glatt && mitRad) ? kleidung : '')
+    + (danach && !glatt ? ` Du bist vor dem ${schnee ? 'Schnee' : 'Regen'} da.` : '');
+  const faellt = nass ? `Es ${schnee ? 'schneit' : 'regnet'}` : bald ? `${wann} kann es ${schnee ? 'schneien' : 'regnen'}` : '';
   return {
     text: `Wetter: ${grad} °C, ${WETTER.find(([bis]) => code <= bis)?.[1] ?? 'wechselhaft'}.${hinweis}`,
-    art: nass ? 'nass' : bald ? 'bald' : 'trocken',
-    symbol: nass ? (code >= 95 ? '⛈️' : schnee ? '🌨️' : '🌧️') : bald ? (schnee ? '🌨️' : '🌦️') : '',
+    tipp: faellt || glatt ? {
+      art: glatt ? 'schnee' : 'schirm',
+      oben: glatt ? (faellt ? `${faellt} und ${bald ? '' : 'kann '}glatt sein` : 'Es kann glatt sein') : faellt,
+      unten: glatt ? `Plane mehr Zeit ein${faellt ? ` und denk an ${mitRad ? 'eine Regenjacke' : 'Schirm oder Jacke'}` : ''}` : mitRad ? 'Denk an eine Regenjacke' : 'Denk an Schirm oder Jacke',
+    } : null,
+    art: nass ? 'nass' : bald || glatt ? 'bald' : 'trocken',
+    symbol: nass ? (code >= 95 ? '⛈️' : schnee ? '🌨️' : '🌧️') : bald ? (schnee ? '🌨️' : '🌦️') : glatt ? '❄️' : '',
   };
 }
 
-const punkt = pos => pos.split(',').map(Number); // '50.94,6.96'
+export const punkt = pos => pos.split(',').map(Number); // '50.94,6.96'
 // Luftlinie in Metern, auf kurze Strecken genau genug
-function abstand(lat1, lon1, lat2, lon2) {
+export function abstand(lat1, lon1, lat2, lon2) {
   const grad = Math.PI / 180;
   return 6371000 * grad * Math.hypot(lat2 - lat1, (lon2 - lon1) * Math.cos(lat1 * grad));
 }
 
 // Wohin beim Öffnen? An Schultagen von zu Hause zur Schule, sonst nach Hause. bald: Der nächste Schulbeginn ist eingetragen
 // und steht heute oder morgen an, dann gilt das auch am Sonntagabend.
-const ZU_HAUSE_M = 300;
+export const ZU_HAUSE_M = 300;
 export const zuHause = ({ latitude, longitude }, zuhause) => Boolean(zuhause) && abstand(latitude, longitude, ...punkt(zuhause.pos)) <= ZU_HAUSE_M;
 export function vorschlag({ latitude, longitude }, zuhause, schule, land, bald) {
   if (!zuhause || !schule) return zuhause ?? schule;
@@ -344,16 +384,16 @@ export function schulfrei(land, zeit = Date.now()) {
   });
 }
 
-// Wie viel Luft bleibt bis zum Schulbeginn? Nur an Schultagen und nur, wenn er bald ansteht. beginn: '8:00'
+// Wie viel Zeit bleibt bis zum Schulbeginn? Nur an Schultagen und nur, wenn er bald ansteht. beginn: '8:00'
 export const minuten = zeit => zeit.split(':').reduce((h, m) => h * 60 + Number(m), 0);
 export const BEGINNZEITEN = Array.from({ length: 61 }, (_, i) => `${7 + Math.floor(i / 12)}:${String((i % 12) * 5).padStart(2, '0')}`);
 export function schulzeit(ankunft, beginn, land, jetzt = Date.now()) {
   const bis = minuten(beginn) - minuten(uhr(jetzt));
   if (bis > 180 || bis < -30 || schulfrei(land, jetzt)) return null;
   const luft = minuten(beginn) - minuten(uhr(ankunft));
-  if (luft < 0) return { art: 'spaet', titel: 'Du kommst zu spät zur Schule', text: `${-luft} min nach Schulbeginn (${beginn} Uhr).` };
-  if (luft < 5) return { art: 'knapp', text: `Das wird knapp: Du bist ${luft ? `${luft} min vor` : 'genau zum'} Schulbeginn da (${beginn} Uhr).` };
-  return { art: 'gut', text: `Du bist ${luft} min vor Schulbeginn da (${beginn} Uhr).` };
+  if (luft < 0) return { art: 'spaet', titel: 'Du kommst zu spät zur Schule', text: `${-luft} min nach Schulbeginn um ${beginn} Uhr`, kurz: `${-luft} min zu spät` };
+  if (luft < 5) return { art: 'knapp', text: `Knapp, ${luft ? `nur ${luft} min vor` : 'genau zum'} Schulbeginn da` };
+  return { art: 'gut', text: `${luft} min vor Schulbeginn da` };
 }
 
 // Schulbeginn je Wochentag, Montag zuerst, '8:00' oder null. fuerAlle: Bis Dezember 2026 gab es nur eine Zeit für alle Tage.
@@ -419,20 +459,20 @@ export async function direktweg(von, nach, modus, tempo, fach = modus) {
   return weg;
 }
 
-// Leihräder von nextbike: offene Daten (CC0) im Format GBFS, ohne Schlüssel. Geladen wird immer die Liste der ganzen Stadt.
-// So erfährt nextbike nicht, wo man ist und wohin man will.
+// Leihräder: offene Daten im Format GBFS, ohne Schlüssel. Geladen wird immer die Liste der ganzen Stadt, bei Call a Bike
+// die von ganz Deutschland. So erfährt der Anbieter nicht, wo man ist und wohin man will.
 const ZUM_LEIHRAD_M = 800; // Luftlinie. Weiter läuft niemand zum Rad oder von der Station zum Ziel.
 const leihdaten = {}; // je Liste { um, daten }
-async function leihliste(netz, teil, giltMs) {
-  const name = `${netz}/de/${teil}`, alt = leihdaten[name];
+async function leihliste(liste, teil, giltMs) {
+  const adresse = liste.replace('*', teil), alt = leihdaten[adresse];
   if (alt && Date.now() - alt.um < giltMs) return alt.daten;
   const abbruch = new AbortController();
   const timer = setTimeout(() => abbruch.abort(), 8000);
   try {
-    const antwort = await fetch(`https://gbfs.nextbike.net/maps/gbfs/v2/${name}.json`, { signal: abbruch.signal });
+    const antwort = await fetch(adresse, { signal: abbruch.signal });
     if (!antwort.ok) throw new Error(`Fehler ${antwort.status}`);
     const { data: daten } = await antwort.json();
-    leihdaten[name] = { um: Date.now(), daten };
+    leihdaten[adresse] = { um: Date.now(), daten };
     return daten;
   } finally {
     clearTimeout(timer);
@@ -454,16 +494,19 @@ function naechster(liste, [breite, laenge]) {
   }
   return bester;
 }
-const stationsname = s => s.name.replace(/\([HR]\)/g, '').replace(/\s+/g, ' ').trim(); // „(H) Weiden Zentrum“
+// Ohne Kürzel, die auf keinem Schild stehen: „(H) Weiden Zentrum“ in Köln, „Jelbi U Mierendorffplatz (CHA/MI)“ in Berlin
+const stationsname = s => s.name.replace(/\(([HRr] ?|Mobilitätsstation|Abstellfläche Mikromobilität|[A-Z]{3}\/[A-Z\d]+)\)/g, '').replace(/\s+/g, ' ').trim();
 
 // Mit dem nächsten freien Leihrad: hinlaufen, fahren, abgeben und von einer Station weiterlaufen.
 // In den Flexzonen darf man es am Ziel abstellen, überall sonst nur an Stationen. Es gilt die erste Zone, in der das Ziel liegt.
-async function leihweg(von, nach, { netz }, tempo) {
-  const [{ bikes }, { stations }, { geofencing_zones: zonen }] = await Promise.all([
-    leihliste(netz, 'free_bike_status', 60000), leihliste(netz, 'station_information', 86400000), leihliste(netz, 'geofencing_zones', 86400000),
+async function leihweg(von, nach, { liste }, tempo) {
+  const [{ vehicle_types: arten }, { bikes }, { stations }, { geofencing_zones: zonen }] = await Promise.all([
+    leihliste(liste, 'vehicle_types', 86400000), leihliste(liste, 'free_bike_status', 60000),
+    leihliste(liste, 'station_information', 86400000), leihliste(liste, 'geofencing_zones', 86400000),
   ]);
+  const normal = arten.filter(a => a.form_factor === 'bicycle' && a.propulsion_type === 'human').map(a => a.vehicle_type_id); // E-Bikes kosten mehr
   const pos = p => `${p.lat},${p.lon}`;
-  const rad = naechster(bikes.filter(b => !b.is_reserved && !b.is_disabled), punkt(von));
+  const rad = naechster(bikes.filter(b => normal.includes(b.vehicle_type_id) && !b.is_reserved && !b.is_disabled), punkt(von));
   if (!(rad?.m <= ZUM_LEIHRAD_M)) return { fehlt: 'Gerade steht kein freies Rad in der Nähe' };
   const zone = zonen.features.find(z => liegtIn(punkt(nach), z.geometry))?.properties;
   const amZiel = zone?.rules?.[0]?.station_parking === false;
@@ -478,7 +521,7 @@ async function leihweg(von, nach, { netz }, tempo) {
     station ? zuFuss(abgabe, nach, station.m, 'vom Leihrad') : { s: 0 },
   ]);
   if (!hin || !fahrt || !weiter) return null;
-  const an = stations.find(s => s.station_id === rad.station_id), ab = station && stationsname(station), link = rad.rental_uris?.web;
+  const an = stations.find(s => s.station_id === rad.station_id), ab = station && stationsname(station), link = rad.rental_uris?.web ?? rad.rental_uris?.ios;
   return {
     s: hin.s + fahrt.s + weiter.s + LEIH_ZUSCHLAG_S,
     zeilen: [
@@ -488,9 +531,11 @@ async function leihweg(von, nach, { netz }, tempo) {
       ...(weiter.s >= 30 ? [['Zu Fuß zum Ziel', min(weiter.s)]] : []),
     ],
     abgabe: station ? `Gib es an der Station ${ab} ab, woanders am Ziel kostet das extra.`
-      : /pink/i.test(zone.name) ? 'Gib es am Ziel an einer Hauptstraße ab, in Nebenstraßen kostet das extra.'
-        : 'Abgeben kannst du es am Ziel an der Straße, aber nicht im Park.',
-    leihen: /^https:\/\/(nxtb\.it|app\.nextbike\.net)\//.test(link) ? { text: 'Dieses Rad bei nextbike öffnen', url: link } : null,
+      : /pink/i.test(zone.name) ? 'Gib es am Ziel an einer Hauptstraße ab, in Nebenstraßen kostet das extra.' // Köln
+        : /charge/i.test(zone.name) ? 'Gib es am Ziel an der Straße ab, das kostet dort 1\u00a0€ extra, an einer Station nicht.' // Berlin
+          : 'Abgeben kannst du es am Ziel an der Straße, aber nicht im Park.',
+    leihen: /^https:\/\/(nxtb\.it|app\.nextbike\.net|www\.callabike\.de)\//.test(link)
+      ? { text: `Dieses Rad bei ${link.includes('callabike') ? 'Call a Bike' : 'nextbike'} öffnen`, url: link } : null,
     maps: { text: 'Weg zum Rad in Google Maps', url: route(pos(rad)) },
   };
 }
@@ -508,7 +553,7 @@ export const linie = f => {
   return /^(U|S|RE|RB) ?\d/.test(name) ? name : `${f.mode === 'BUS' ? 'Bus' : 'Bahn'} ${name}`.trim();
 };
 // Womit man fährt. kurz nennt die Linie, wenn es nur eine ist
-function fahrzeug({ fahrten }) {
+export function fahrzeug({ fahrten }) {
   const nurBus = fahrten.every(f => f.mode === 'BUS'), nurBahn = fahrten.every(f => f.mode !== 'BUS');
   const titel = nurBus ? 'Bus' : nurBahn ? 'Bahn' : 'Bus und Bahn';
   return { nurBus, symbol: nurBus ? '🚌' : nurBahn ? '🚋' : '🚌🚋', titel, kurz: fahrten.length === 1 ? linie(fahrten[0]) : titel };
@@ -585,20 +630,34 @@ export async function spaetesteFahrt(von, bis, ziel, gehen) {
 // Wann muss man spätestens los, um vor dem Schulbeginn da zu sein? Je Weg, der längste Schlaf zuerst. Was nicht mehr reicht, fehlt.
 // Leihräder fehlen immer, denn bis dahin kann das Rad weg sein.
 export const LUFT_MIN = 5; // wie bei „Das wird knapp“
-function spaetestens({ beginn, um, morgen }, { fuss, rad, fahrt, fehler }, jetzt) {
+export function spaetestens({ beginn, um, morgen }, { fuss, rad, fahrt, fehler }, jetzt, pos) {
   const bis = um - LUFT_MIN * 60000;
   const wege = [
-    fuss && { symbol: '🚶', name: 'Zu Fuß', los: bis - fuss.s * 1000 },
-    rad && { symbol: '🚲', name: 'Fahrrad', los: bis - (rad.s + RAD_ZUSCHLAG_S) * 1000 },
-    fahrt && { symbol: fahrzeug(fahrt).symbol, name: fahrzeug(fahrt).kurz, los: losgehen(fahrt), zusatz: `ab ${uhr(fahrt.ab)}` },
+    fuss && { art: 'fuss', symbol: '🚶', name: 'Zu Fuß', los: bis - fuss.s * 1000, an: bis, ...fussweg(fuss, pos) },
+    rad && { art: 'rad', symbol: '🚲', name: 'Fahrrad', los: bis - (rad.s + RAD_ZUSCHLAG_S) * 1000, an: bis, ...radweg(rad, pos) },
+    fahrt && {
+      art: 'fahrt', symbol: fahrzeug(fahrt).symbol, name: fahrt.fahrten.map(linie).join(' + '), los: losgehen(fahrt), an: fahrt.eta, faehrt: faehrt(fahrt), linie: linie(fahrt.fahrten[0]),
+      abfahrt: fahrt.ab, haltestelle: haltestelle(fahrt.fahrten[0].from.name), zusatz: `ab ${uhr(fahrt.ab)}`, zeilen: fahrtZeilen({ ...fahrt, warten: WARTEZEIT_S }), maps: zurHaltestelle(fahrt),
+    },
   ].filter(w => w?.los > jetzt).sort((a, b) => b.los - a.los);
   if (!wege.length) return null;
   return {
+    morgen, beginn, um, fehler: Boolean(fehler),
     titel: morgen ? 'Morgen spätestens losgehen' : 'Spätestens losgehen',
-    text: `Mit ${LUFT_MIN} min Luft bis zum Schulbeginn um ${beginn} Uhr.${fehler ? ' Bus und Bahn ließen sich dafür gerade nicht abfragen.' : ''}`,
-    wege: wege.map(w => ({ ...w, los: uhr(w.los) })),
+    text: `Dann bleiben dir ${LUFT_MIN} min Zeit bis zum Schulbeginn um ${beginn} Uhr.${fehler ? ' Bus und Bahn ließen sich dafür gerade nicht abfragen.' : ''}`,
+    wege: wege.map(w => ({ ...w, los: uhr(w.los), losMs: w.los, zeit: Math.round((um - w.an) / 60000) })),
   };
 }
+
+export const strecke = m => (m < 1000 ? `${Math.round(m / 10) * 10} m` : km(m));
+const fussweg = (fuss, pos) => ({ zeilen: [['Direkt zum Ziel', strecke(fuss.m)]], maps: { text: 'Route in Google Maps', url: route(pos) } });
+const radweg = (rad, pos) => ({
+  zeilen: [[`Direkt zum Ziel, ${km(rad.m)}`, min(rad.s)], ['Auf- und abschließen', min(RAD_ZUSCHLAG_S)]],
+  maps: { text: 'Fahrradroute in Google Maps', url: route(pos, 'bicycling') },
+});
+const zurHaltestelle = ({ fahrten: [{ from }] }) => ({ text: 'Weg zur Haltestelle in Google Maps', url: route(`${from.lat},${from.lon}`) });
+// Welches Fahrzeug auf der Straße zu sehen ist: das erste, denn das muss man erreichen
+const faehrt = ({ fahrten: [{ mode }] }) => (mode === 'BUS' ? 'bus' : mode === 'TRAM' ? 'bahn' : 'zug');
 
 function verpasst({ fahrten: [erste], naechste }) {
   if (!naechste) return null;
@@ -624,37 +683,54 @@ function fahrtZeilen({ hin, ab, warten, eta, fahrten }) {
 // Pünktlichkeit der ersten Fahrt; die Ankunftszeiten rechnen Verspätungen bereits ein.
 function puenktlichkeit(fahrt) {
   const diff = Math.round((ms(fahrt.startTime) - ms(fahrt.scheduledStartTime)) / 60000);
-  if (!fahrt.realTime || !Number.isFinite(diff)) return { art: 'offen', text: 'Keine Live-Daten, Zeiten laut Fahrplan' };
-  if (!diff) return { art: 'gut', text: 'Pünktlich (live)' };
-  if (Math.abs(diff) > 90) return { art: 'gut', text: 'Abfahrt live gemeldet' }; // So viel ist fast immer eine falsch zugeordnete Planzeit.
+  if (!fahrt.realTime || !Number.isFinite(diff)) return { art: 'offen', text: 'Keine Live-Daten, Zeiten laut Fahrplan', kurz: 'laut Fahrplan' };
+  if (!diff) return { art: 'gut', text: 'Pünktlich (live)', kurz: 'pünktlich' };
+  if (Math.abs(diff) > 90) return { art: 'gut', text: 'Abfahrt live gemeldet', kurz: 'live gemeldet' }; // So viel ist fast immer eine falsch zugeordnete Planzeit.
   const zeiten = `${uhr(fahrt.startTime)} statt ${uhr(fahrt.scheduledStartTime)}`;
   return diff > 0
-    ? { art: 'spaet', text: `${diff} min Verspätung: ${zeiten}` }
-    : { art: 'spaet', text: `${-diff} min zu früh: ${zeiten}` };
+    ? { art: 'spaet', text: `${diff} min Verspätung: ${zeiten}`, kurz: `${diff} min Verspätung` }
+    : { art: 'spaet', text: `${-diff} min zu früh: ${zeiten}`, kurz: `${-diff} min zu früh` };
 }
 
 // Auf gleicher Höhe gewinnt, was hier weiter vorn steht.
-const WEGE = { fuss: 'zu Fuß', rad: 'mit dem Rad', fahrt: 'mit Bus oder Bahn', leihrad: 'mit dem Leihrad' };
+export const WEGE = { fuss: 'zu Fuß', rad: 'mit dem Rad', fahrt: 'mit Bus oder Bahn', leihrad: 'mit dem Leihrad' };
 
 // Ergebnis und Fehler getrennt, damit ein Ausfall nicht alles mitreißt. Was beim Lesen der Antwort scheitert, zählt als fehlerhafte Daten.
 const versuche = async p => {
   try { return [await p]; } catch (f) { return [null, f.art ? f : unlesbar()]; }
 };
 
+export const gross = satz => satz[0].toUpperCase() + satz.slice(1);
 function begruende(art, etas, ohneFussweg) {
   const andere = Object.keys(etas).filter(a => a !== art).sort((a, b) => etas[a] - etas[b]);
   if (ohneFussweg) return 'Der Fußweg ließ sich gerade nicht berechnen und fehlt im Vergleich.';
   if (!andere.length) return etas.fahrt ? 'Einen Fußweg habe ich nicht gefunden.' : 'Gerade passt weder Bus noch Bahn.';
   const zweiter = etas[andere[0]];
   if (zweiter - etas[art] > GLEICHSTAND_S * 1000) return `Du bist ${spanne(etas[art], zweiter)} früher da als ${WEGE[andere[0]]}.`;
-  const satz = `${WEGE[art][0].toUpperCase()}${WEGE[art].slice(1)} bist du etwa so schnell wie ${WEGE[andere[0]]}`;
+  const satz = `${gross(WEGE[art])} bist du etwa so schnell wie ${WEGE[andere[0]]}`;
   return andere[0] === 'fahrt' ? `${satz} und musst auf nichts warten.` : `${satz}.`;
+}
+
+// Dasselbe in wenigen Worten, für die Zeile unter der großen Zahl. womit: „mit dem Bus“, „mit der Bahn“
+function kurzgrund(art, etas, womit) {
+  const [zweiter] = Object.keys(etas).filter(a => a !== art).sort((a, b) => etas[a] - etas[b]);
+  if (!zweiter) return art === 'fuss' ? 'Gerade passt weder Bus noch Bahn' : '';
+  const als = zweiter === 'fahrt' ? womit : WEGE[zweiter];
+  if (etas[zweiter] - etas[art] > GLEICHSTAND_S * 1000) return `${spanne(etas[art], etas[zweiter])} früher da als ${als}`;
+  return `etwa so schnell wie ${als}${zweiter === 'fahrt' ? ', ohne Warten' : ''}`;
+}
+
+// gemieden: das Rad, das die App wegen Glätte nicht empfiehlt. Wäre es schneller, ist das die Begründung.
+function mitGlaette(grund, art, gemieden, etas) {
+  return gemieden && etas[art] - etas[gemieden] > GLEICHSTAND_S * 1000
+    ? `${gross(WEGE[gemieden])} wärst du ${spanne(etas[gemieden], etas[art])} früher da, aber es kann glatt sein. Plane mehr Zeit ein.`
+    : `${grund} Es kann glatt sein, plane mehr Zeit ein.`;
 }
 
 // Liefert alles, was die Oberfläche anzeigt, fertig formuliert. leihrad: true oder false, beginn: aus naechsterBeginn() oder null
 export async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt, { mitRad, leihrad, beginn, tempo = {} } = {}) {
   if (abstand(latitude, longitude, ...stadt.mitte) > UMKREIS_M) {
-    throw new Error(`Du bist gerade nicht in der Nähe von ${stadt.name}. Oben neben dem Titel kannst du die Stadt wechseln.`);
+    throw Object.assign(new Error(`Du bist gerade nicht in der Nähe von ${stadt.name}.`), { weit: true });
   }
   const jetzt = Date.now();
   const von = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
@@ -676,14 +752,20 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt,
   if (rad) etas.rad = jetzt + (rad.s + RAD_ZUSCHLAG_S) * 1000;
   if (fahrt) etas.fahrt = fahrt.eta;
   if (leih?.s) etas.leihrad = jetzt + leih.s * 1000;
-  const frueheste = Math.min(...Object.values(etas));
-  const art = Object.keys(WEGE).find(a => etas[a] <= frueheste + GLEICHSTAND_S * 1000);
+  // Kann es glatt sein, empfiehlt die App kein Rad, solange es einen anderen Weg gibt. In der Liste bleibt es stehen.
+  const raeder = ['rad', 'leihrad'].filter(a => etas[a] && kannGlattSein(lage, jetzt, etas[a])).sort((a, b) => etas[a] - etas[b]);
+  const ohneRaeder = Object.fromEntries(Object.entries(etas).filter(([a]) => !raeder.includes(a)));
+  const zurWahl = Object.keys(ohneRaeder).length ? ohneRaeder : etas;
+  const frueheste = Math.min(...Object.values(zurWahl));
+  const art = Object.keys(WEGE).find(a => zurWahl[a] <= frueheste + GLEICHSTAND_S * 1000);
   const da = Boolean(fuss && fuss.m < SCHON_DA_M && !(accuracy > 200));
+  const glatt = !da && kannGlattSein(lage, jetzt, etas[art]);
 
   const karte = (welche, symbol, titel, rest) => ({
     art: welche, symbol, titel, kurz: titel,
     empfohlen: !da && !fehler && welche === art,
     sortierung: welche === art ? 0 : etas[welche] ?? Number.MAX_VALUE,
+    dauer: etas[welche] ? spanne(jetzt, etas[welche]) : null,
     eta: etas[welche] ? uhr(etas[welche]) : '–',
     ankunft: etas[welche] ?? null,
     info: etas[welche] ? `Ankunft in ${spanne(jetzt, etas[welche])}`
@@ -695,20 +777,22 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt,
   const karten = [karte('fuss', '🚶', 'Zu Fuß', {
     wetter: wetterUnterwegs(lage, jetzt, etas.fuss),
     ...(fuss && {
-      zeilen: [['Direkt zum Ziel', fuss.m < 1000 ? `${Math.round(fuss.m / 10) * 10} m` : km(fuss.m)],
+      weg: `direkt zum Ziel, ${strecke(fuss.m)}`,
+      zeilen: [['Direkt zum Ziel', strecke(fuss.m)],
         ...(tempo.gehen ? [['Dein Tempo', kmh('gehen', tempo.gehen)]] : [])],
       maps: { text: 'Route in Google Maps', url: route(ziel.pos) },
     }),
   })];
 
   let titel = 'Lauf los';
-  let grund = begruende(art, etas, fussFehler);
+  let grund = begruende(art, zurWahl, fussFehler), kurz = '';
   if (da) {
     titel = 'Du bist schon da';
     grund = 'Dein Ziel ist weniger als 100 m entfernt. Wähle unten ein anderes.';
   } else {
     const linien = fahrt?.fahrten.map(linie);
     const womit = fahrt ? fahrzeug(fahrt) : { symbol: '🚌🚋', titel: 'Bus und Bahn' };
+    kurz = kurzgrund(art, zurWahl, { Bus: 'mit dem Bus', Bahn: 'mit der Bahn' }[womit.titel] ?? 'mit Bus und Bahn');
     if (art === 'rad') titel = 'Nimm das Rad';
     if (art === 'leihrad') titel = `Nimm ein ${stadt.leihrad.name}`;
     if (art === 'fahrt') titel = `Nimm ${linien.length > 1 ? '' : womit.nurBus ? 'den ' : 'die '}${linien.join(' + ')}`;
@@ -717,6 +801,8 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt,
       grund = 'Die Verbindungen fehlen gerade, deshalb gibt es keine Empfehlung.';
     } else karten.push(karte('fahrt', womit.symbol, womit.titel, fahrt && {
       live: puenktlichkeit(fahrt.fahrten[0]),
+      wetter: wetterUnterwegs(lage, jetzt, etas.fahrt),
+      faehrt: faehrt(fahrt),
       linie: linie(fahrt.fahrten[0]),
       linien: linien.join(' + '),
       kurz: womit.kurz,
@@ -729,12 +815,13 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt,
         spaetestens: fahrt.ab - fahrt.hin * 1000,
         abfahrt: fahrt.ab,
       },
-      maps: { text: 'Weg zur Haltestelle in Google Maps', url: route(`${fahrt.fahrten[0].from.lat},${fahrt.fahrten[0].from.lon}`) },
+      maps: zurHaltestelle(fahrt),
     }));
     if (mitRad) {
       karten.push(karte('rad', '🚲', 'Fahrrad', {
         wetter: wetterUnterwegs(lage, jetzt, etas.rad, true),
         ...(rad && {
+          weg: `direkt zum Ziel, ${strecke(rad.m)}`,
           zeilen: [[`Direkt zum Ziel, ${km(rad.m)}`, spanne(jetzt, jetzt + rad.s * 1000)],
             ...(tempo.rad ? [['Dein Tempo', kmh('rad', tempo.rad)]] : []), ['Auf- und abschließen', min(RAD_ZUSCHLAG_S)]],
           maps: { text: 'Fahrradroute in Google Maps', url: route(ziel.pos, 'bicycling') },
@@ -745,13 +832,17 @@ export async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt,
       karten.push(karte('leihrad', '🚲', stadt.leihrad.name, {
         wetter: wetterUnterwegs(lage, jetzt, etas.leihrad, true),
         ...(leih?.fehlt && { info: leih.fehlt }),
-        ...(leih?.s && { zeilen: leih.zeilen, hinweis: `${leih.abgabe} ${stadt.leihrad.frei}`, leihen: leih.leihen, maps: leih.maps }),
+        ...(leih?.s && { weg: `${leih.zeilen[0][1]} Fußweg zum Rad`, zeilen: leih.zeilen, hinweis: `${leih.abgabe} ${stadt.leihrad.preis}`, leihen: leih.leihen, maps: leih.maps }),
       }));
     }
   }
+  const gemieden = glatt && !fehler ? raeder.find(a => a !== art && etas[art] - etas[a] > GLEICHSTAND_S * 1000) : null;
+  if (glatt) grund = mitGlaette(grund, art, fehler ? null : raeder.find(a => a !== art), etas);
   if (accuracy > 200) grund += ` Achtung: Dein Standort ist nur auf etwa ${Math.round(accuracy)} m genau.`;
 
   const stoerung = da ? null : fehler ? fehler.art : fahrt?.ohneLive ? 'echtzeit' : null;
-  return { ziel: ziel.name, ort, da, stoerung, wetterFehlt: !lage, stand: uhr(jetzt), titel, grund, ankunft: da || fehler ? null : etas[art],
-    spaetestens: beginn && !da ? spaetestens(beginn, { fuss, rad, fahrt: planFahrt, fehler: planFehler }, jetzt) : null, karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
+  return { ziel: ziel.name, ort, da, stoerung, wetterFehlt: !lage, glatt, stand: uhr(jetzt), titel, grund, kurz, art, ankunft: da || fehler ? null : etas[art],
+    himmel: lage && { grad: lage.grad, code: lage.code, nass: lage.nass }, ungenau: accuracy > 200 ? Math.round(accuracy) : 0,
+    schneller: gemieden && `${gross(WEGE[gemieden])} wärst du ${spanne(etas[gemieden], etas[art])} früher da, lass es aber besser stehen`,
+    spaetestens: beginn && !da ? spaetestens(beginn, { fuss, rad: raeder.includes('rad') && !beginn.morgen ? null : rad, fahrt: planFahrt, fehler: planFehler }, jetzt, ziel.pos) : null, karten: karten.sort((a, b) => a.sortierung - b.sortierung) };
 }

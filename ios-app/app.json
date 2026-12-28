@@ -3,27 +3,34 @@
     "name": "Bus oder laufen?",
     "slug": "bus-oder-laufen",
     "scheme": "busoderlaufen",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "platforms": [
       "ios"
     ],
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
-    "backgroundColor": "#e6ebed",
+    "backgroundColor": "#cfe5fa",
     "ios": {
       "bundleIdentifier": "de.heyden.busoderlaufen",
       "supportsTablet": false,
       "infoPlist": {
         "CFBundleDevelopmentRegion": "de",
-        "INAlternativeAppNames": [{ "INAlternativeAppName": "Bus oder laufen" }],
+        "INAlternativeAppNames": [
+          {
+            "INAlternativeAppName": "Bus oder laufen"
+          }
+        ],
         "ITSAppUsesNonExemptEncryption": false
       },
       "privacyManifests": {
         "NSPrivacyAccessedAPITypes": [
           {
             "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryUserDefaults",
-            "NSPrivacyAccessedAPITypeReasons": ["CA92.1", "1C8F.1"]
+            "NSPrivacyAccessedAPITypeReasons": [
+              "CA92.1",
+              "1C8F.1"
+            ]
           }
         ]
       }
@@ -64,11 +71,25 @@
               "displayName": "Bus oder laufen?",
               "description": "Zeigt deine letzte Empfehlung und wann du losgehen musst.",
               "ios": {
-                "supportedFamilies": ["systemSmall", "systemMedium", "accessoryRectangular"],
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular"
+                ],
                 "initialLayout": "./src/widget.js"
               }
             }
           ]
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/start-leer.png",
+          "backgroundColor": "#cfe5fa",
+          "dark": {
+            "backgroundColor": "#000040"
+          }
         }
       ]
     ],
