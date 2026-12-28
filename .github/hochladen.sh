@@ -8,7 +8,8 @@ SEITE=${SEITE:-https://www.busoderlaufen.de}
 # .htaccess kommt zuletzt, denn ein Fehler darin trifft die ganze Website. zahlen.php und variablen/, die versteckte
 # Seite für das eigene Tempo, sind nur für den Betreiber: tuer.php fragt dort nach dem Passwort.
 DATEIEN=(apg.png lfs.png icon.png app-store.svg app-vorschau.png app-1-bus-oder-laufen.webp app-2-schule.webp
-  app-3-regen.webp app-4-losgehen.webp app-5-staedte.webp app-6-widget.webp app-erinnerung.webp app-widget.webp
+  app-3-regen.webp app-4-losgehen.webp app-5-staedte.webp app-6-widget.webp app-7-leihrad.webp app-8-dunkel.webp
+  app-erinnerung.webp app-widget.webp
   schulen.json robots.txt sitemap.xml tuer.php zahlen.php
   datenschutz.html impressum.html ueber.html hilfe.html app.html variablen/index.php index.html .htaccess)
 VORHER=$(mktemp)

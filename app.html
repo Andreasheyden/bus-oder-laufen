@@ -68,8 +68,8 @@
     .satz { font-size:20px; }
     .szene { height:max(300px,15.625vw); }
     .gruende { grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; }
-    .streifen { gap:20px; margin:0; padding:0; overflow:visible; }
-    .streifen img { flex:1 1 0; width:0; min-width:0; }
+    .streifen { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:20px; margin:0; padding:0; overflow:visible; }
+    .streifen img { width:100%; }
     h2 { margin-top:52px; }
   }
 </style>
@@ -99,7 +99,7 @@
   <h2>Das kann nur die App</h2>
   <div class="gruende">
     <article><img src="app-widget.webp" width="904" height="508" alt="Widget: Bahn 18, Losgehen in 4:21, 09:49 ab Neumarkt, Ankunft 10:00"><h3>Kurz schauen</h3><p>Das Widget zeigt deine letzte Empfehlung und zählt herunter, bis du losgehen musst. Auch auf dem Sperrbildschirm.</p></article>
-    <article><img src="app-erinnerung.webp" width="904" height="508" alt="Sperrbildschirm mit der Mitteilung „Jetzt losgehen“ und dem Widget: Bahn 18 fährt um 09:49 ab Neumarkt."><h3>Erinnern lassen</h3><p>Auf Wunsch meldet sich die App, wenn du losgehen musst, auch an jedem Schultag. Der Countdown läuft auf dem Sperrbildschirm mit.</p></article>
+    <article><img src="app-erinnerung.webp?v=1.2" width="904" height="508" alt="Countdown auf dem Sperrbildschirm: Bahn 18 ab Neumarkt, Losgehen in 6:53, Abfahrt in 10:53, Ankunft 12:44."><h3>Erinnern lassen</h3><p>Auf Wunsch meldet sich die App, wenn du losgehen musst, auch an jedem Schultag. Der Countdown läuft auf dem Sperrbildschirm mit.</p></article>
     <article><p class="siri">„Hey Siri, Bus oder laufen?“</p><h3>Einfach fragen</h3><p>Siri öffnet die App, und sie rechnet sofort los.</p></article>
   </div>
 </section>
@@ -108,8 +108,12 @@
   <div class="streifen" tabindex="0" role="region" aria-labelledby="bilder">
     <img src="app-1-bus-oder-laufen.webp?v=1.2" width="603" height="1311" loading="lazy" alt="Empfehlung: Nimm die Bahn 18, du bist 9 min früher da als zu Fuß. Losgehen in 4:11.">
     <img src="app-2-schule.webp?v=1.2" width="603" height="1311" loading="lazy" alt="Pünktlich zur Schule: Für Fahrrad, Bahn und Fußweg steht da, wann du spätestens losmusst, um 5 min vor Schulbeginn da zu sein.">
-    <img src="app-3-regen.webp?v=1.2" width="603" height="1311" loading="lazy" alt="Regen unterwegs: Die App rät zu Schirm oder Jacke, bevor du losläufst.">
     <img src="app-4-losgehen.webp?v=1.2" width="603" height="1311" loading="lazy" alt="Countdown auf dem Sperrbildschirm: Bahn 18 ab Neumarkt, Losgehen in 6:53, Abfahrt 12:32, Ankunft 12:44.">
+    <img src="app-3-regen.webp?v=1.2" width="603" height="1311" loading="lazy" alt="Regen unterwegs: Die App rät zu Schirm oder Jacke, bevor du losläufst.">
+    <img src="app-7-leihrad.webp?v=1.2" width="603" height="1311" loading="lazy" alt="Leihrad in Köln: Nimm ein KVB-Rad, du bist 12 min früher da als mit Bus oder Bahn.">
+    <img src="app-6-widget.webp?v=1.2" width="603" height="1311" loading="lazy" alt="Widget auf dem Home-Bildschirm und auf dem Sperrbildschirm: Bahn 18, Losgehen in 5:02, 09:25 ab Neumarkt.">
+    <img src="app-8-dunkel.webp?v=1.2" width="603" height="1311" loading="lazy" alt="Die App im Dunkelmodus: Morgen spätestens losgehen, mit dem Fahrrad um 07:44, mit der Bahn um 07:33, zu Fuß um 07:25.">
+    <img src="app-5-staedte.webp?v=1.2" width="603" height="1311" loading="lazy" alt="Einführung in der App: Stadt wählen, zum Beispiel Köln, und den Standort freigeben.">
   </div>
   <p class="staedte">Für Berlin, Frankfurt, Köln, München und Stuttgart. Deine Adresse wird nur auf deinem iPhone gespeichert.</p>
 </section>
