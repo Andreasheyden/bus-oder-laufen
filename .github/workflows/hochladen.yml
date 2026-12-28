@@ -12,6 +12,7 @@ on:
       - '*.svg'
       - '*.txt'
       - '*.webp'
+      - '*.woff2'
       - '*.xml'
       - 'variablen/**'
       - .htaccess

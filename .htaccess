@@ -22,6 +22,11 @@ RewriteCond %{REQUEST_FILENAME}.html -f
 RewriteRule ^([a-z]+)$ $1.html [L]
 </IfModule>
 
+# Damit jeder Browser die Schrift als Schrift erkennt
+<IfModule mod_mime.c>
+AddType font/woff2 .woff2
+</IfModule>
+
 # Die Schulliste gepackt übertragen, das spart fast drei Viertel. HTML packt STRATO selbst.
 <IfModule mod_filter.c>
 <IfModule mod_deflate.c>
@@ -30,10 +35,14 @@ AddOutputFilterByType DEFLATE application/json
 </IfModule>
 
 <IfModule mod_headers.c>
-# Nach zehn Minuten fragt der Browser nach einer neuen Fassung. Bilder ändern sich selten, die Zahlen ständig.
+# Nach zehn Minuten fragt der Browser nach einer neuen Fassung. Bilder ändern sich selten, die Schrift nie (sonst bekommt sie
+# in index.html eine neue Nummer hinter dem Fragezeichen), die Zahlen ständig.
 Header set Cache-Control "max-age=600"
 <FilesMatch "\.png$">
 Header set Cache-Control "max-age=2592000"
+</FilesMatch>
+<FilesMatch "\.woff2$">
+Header set Cache-Control "max-age=31536000, immutable"
 </FilesMatch>
 <FilesMatch "\.php$">
 Header set Cache-Control "no-store"

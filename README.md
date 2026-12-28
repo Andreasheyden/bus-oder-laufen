@@ -15,7 +15,7 @@ Der Quellcode der iOS-App (React Native mit Expo, samt Widget und Siri-Kurzbefeh
 
 ## Lizenz
 
-Der Programmcode steht unter der [MIT-Lizenz](LICENSE). Davon ausgenommen sind die Logos des Apostel-Gymnasiums (`apg.png`) und der Erzbischöflichen Liebfrauenschule Köln (`lfs.png`), beide auch in `ios-app/assets`. Die Rechte liegen bei den Schulen, die App zeigt sie mit deren Erlaubnis. Das Zeichen „Laden im App Store“ (`app-store.svg`) gehört Apple. Ausgenommen sind auch die Daten der folgenden Quellen.
+Der Programmcode steht unter der [MIT-Lizenz](LICENSE). Davon ausgenommen sind die Logos des Apostel-Gymnasiums (`apg.png`) und der Erzbischöflichen Liebfrauenschule Köln (`lfs.png`), beide auch in `ios-app/assets`. Die Rechte liegen bei den Schulen, die App zeigt sie mit deren Erlaubnis. Das Zeichen „Laden im App Store“ (`app-store.svg`) gehört Apple. Die Schrift Oswald (`oswald.woff2`, auf die nötigen Zeichen verkleinert) steht unter der [SIL Open Font License 1.1](oswald-lizenz.txt). Ausgenommen sind auch die Daten der folgenden Quellen.
 
 ## Quellen
 
