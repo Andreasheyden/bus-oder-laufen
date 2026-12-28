@@ -20,9 +20,15 @@ RewriteCond %{REQUEST_FILENAME}.html -f
 RewriteRule ^([a-z]+)$ $1.html [L]
 </IfModule>
 
-# Damit jeder Browser die Schrift als Schrift erkennt
+# Wie auf der echten Seite, damit jeder Browser Zeichensatz und Schrift erkennt
+AddDefaultCharset utf-8
 <IfModule mod_mime.c>
 AddType font/woff2 .woff2
+</IfModule>
+<IfModule mod_filter.c>
+<IfModule mod_brotli.c>
+AddOutputFilterByType BROTLI_COMPRESS text/html application/json image/svg+xml
+</IfModule>
 </IfModule>
 
 <IfModule mod_headers.c>
@@ -35,4 +41,7 @@ Header set Cache-Control "max-age=31536000, immutable"
 <FilesMatch "\.php$">
 Header set Cache-Control "no-store"
 </FilesMatch>
+# Die übrigen Kopfzeilen kommen von der echten Seite darüber. Diese beiden gelten hier schon, bevor sie dort online sind.
+Header always set Strict-Transport-Security "max-age=31536000"
+Header always set Cross-Origin-Opener-Policy "same-origin"
 </IfModule>

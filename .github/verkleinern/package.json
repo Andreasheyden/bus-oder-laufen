@@ -1,0 +1,9 @@
+{
+  "name": "bus-oder-laufen-verkleinern",
+  "description": "Werkzeug für verkleinern.mjs, läuft nur beim Hochladen und kommt nicht auf die Website",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "terser": "5.51.4"
+  }
+}

@@ -30,7 +30,7 @@ BAND="<div style=\"padding:calc(2px + env(safe-area-inset-top)) 8px 2px;backgrou
 UHR='<script>{ const zeit = Date.parse(new URLSearchParams(location.search).get("jetzt")), D = Date, mehr = zeit - D.now();
 if (zeit) {
   window.Date = class extends D { constructor(...a) { if (a.length) super(...a); else super(D.now() + mehr); } static now() { return D.now() + mehr; } };
-  addEventListener("DOMContentLoaded", () => document.body.firstElementChild.append(" · Uhr gestellt auf " + new D(zeit).toLocaleString("de-DE", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })));
+  addEventListener("DOMContentLoaded", () => document.body.firstElementChild.firstChild.after(" · Uhr gestellt auf " + new D(zeit).toLocaleString("de-DE", { weekday: "short", day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })));
 } }</script>'
 # Im Debug-Modus ist der Standort das Rathaus der gewählten Stadt. Fehlt es hier, gilt die Mitte aus der Städteliste der App.
 MITTEN=$(perl -ne 'print "$1: $2, " if /id: \x27(\w+)\x27.*?mitte: (\[[\d., ]+\])/' index.html)
@@ -59,13 +59,14 @@ if (an) {
   }, true);
 }
 addEventListener("DOMContentLoaded", () => {
-  const zeile = document.createElement("label"), schalter = document.createElement("input");
-  zeile.className = "debug"; schalter.type = "checkbox"; schalter.setAttribute("role", "switch"); schalter.checked = an;
+  const schalter = document.querySelector("label.debug input");
+  schalter.checked = an;
   schalter.onchange = () => { try { localStorage.setItem("debug", schalter.checked ? "an" : "aus"); } catch {} location.reload(); };
-  zeile.append("Debug-Modus: Standort Rathaus", schalter);
-  document.body.firstElementChild.append(zeile);
 }); }</script>'
 DEBUG=${DEBUG/MITTEN_DER_APP/"$MITTEN"}
+SCHALTER='<label class="debug">Debug-Modus: Standort Rathaus<input type="checkbox" role="switch"></label>'
+# Der Zeichensatz muss am Anfang stehen, alles Weitere kommt dahinter.
+KOPF='<meta charset="utf-8">'
 TEST=()
 for datei in "${DATEIEN[@]}" ${NUR_TEST[@]+"${NUR_TEST[@]}"}; do
   case $datei in robots.txt | sitemap.xml | .htaccess) continue ;; esac
@@ -76,14 +77,20 @@ done
 for datei in "${TEST[@]}"; do
   case $datei in *.html | *.php) ;; *) continue ;; esac
   seite=$T/$datei
-  BAND=$BAND perl -0pi -e 's{<head>}{<head>\n<meta name="robots" content="noindex, nofollow">}; s{(<body[^>]*>)}{$1\n$ENV{BAND}}' "$seite"
+  KOPF=$KOPF BAND=$BAND perl -0pi -e 's{\Q$ENV{KOPF}\E}{$ENV{KOPF}\n<meta name="robots" content="noindex, nofollow">};
+    s{(<body[^>]*>)}{$1\n$ENV{BAND}}; s{(<link rel="canonical" href="https://www\.busoderlaufen\.de/)}{$1dev/}' "$seite"
   if ! grep -q 'content="noindex, nofollow"' "$seite" || ! grep -q 'Testversion · ' "$seite"; then
     echo "::error::$datei: noindex oder Leiste fehlt."
     exit 1
   fi
 done
 ZUSATZ="$UHR
-$DEBUG" perl -0pi -e 's{<head>}{<head>\n$ENV{ZUSATZ}}' "$T/index.html"
+$DEBUG" KOPF=$KOPF SCHALTER=$SCHALTER perl -0pi -e 's{\Q$ENV{KOPF}\E}{$ENV{KOPF}\n$ENV{ZUSATZ}}; s{(Testversion · [^<]*)}{$1$ENV{SCHALTER}}' "$T/index.html"
+if ! grep -q 'class="debug"' "$T/index.html" || ! grep -q 'mehr = zeit' "$T/index.html"; then
+  echo "::error::index.html: Debug-Schalter oder Uhr fehlt."
+  exit 1
+fi
+node .github/verkleinern/verkleinern.mjs "$T"
 cp .github/testseite.htaccess "$T/.htaccess"
 TEST+=(.htaccess)
 
