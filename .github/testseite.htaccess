@@ -18,23 +18,30 @@ RewriteRule ^favicon\.ico$ icon.png [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME}.html -f
 RewriteRule ^([a-z]+)$ $1.html [L]
+
+# Fertig gepackte Fassungen, Erklärung in der .htaccess der echten Seite
+RewriteCond %{HTTP:Accept-Encoding} \bbr\b
+RewriteCond %{REQUEST_FILENAME}.br -f
+RewriteRule ^([a-z]+\.(html|json))$ $1.br [L]
+RewriteCond %{HTTP:Accept-Encoding} \bbr\b
+RewriteCond %{REQUEST_FILENAME}/index.html.br -f
+RewriteRule ^$ index.html.br [L]
 </IfModule>
 
 # Wie auf der echten Seite, damit jeder Browser Zeichensatz und Schrift erkennt
 AddDefaultCharset utf-8
 <IfModule mod_mime.c>
 AddType font/woff2 .woff2
-</IfModule>
-<IfModule mod_filter.c>
-<IfModule mod_brotli.c>
-AddOutputFilterByType BROTLI_COMPRESS text/html application/json image/svg+xml
-</IfModule>
+AddEncoding br .br
 </IfModule>
 
 <IfModule mod_headers.c>
 # Nicht in Suchmaschinen, und immer der neueste Stand
 Header always set X-Robots-Tag "noindex, nofollow"
 Header set Cache-Control "no-cache"
+<FilesMatch "\.(html|json)(\.br)?$">
+Header merge Vary Accept-Encoding
+</FilesMatch>
 <FilesMatch "\.woff2$">
 Header set Cache-Control "max-age=31536000, immutable"
 </FilesMatch>

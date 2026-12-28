@@ -20,22 +20,28 @@ RewriteRule ^favicon\.ico$ icon.png [L]
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME}.html -f
 RewriteRule ^([a-z]+)$ $1.html [L]
+
+# Neben jeder Seite liegt sie schon fertig gepackt, ein Viertel kleiner als die Packung des Servers (.github/verkleinern).
+# Wer Brotli versteht, und das tun alle heutigen Browser, bekommt diese Fassung.
+RewriteCond %{HTTP:Accept-Encoding} \bbr\b
+RewriteCond %{REQUEST_FILENAME}.br -f
+RewriteRule ^([a-z]+\.(html|json))$ $1.br [L]
+RewriteCond %{HTTP:Accept-Encoding} \bbr\b
+RewriteCond %{REQUEST_FILENAME}/index.html.br -f
+RewriteRule ^$ index.html.br [L]
 </IfModule>
 
 # Der Zeichensatz steht schon in der Antwort, damit der Browser ihn vor dem ersten Buchstaben kennt.
 AddDefaultCharset utf-8
 
-# Damit jeder Browser die Schrift als Schrift erkennt
+# Damit jeder Browser die Schrift als Schrift erkennt und fertig Gepacktes wieder auspackt
 <IfModule mod_mime.c>
 AddType font/woff2 .woff2
+AddEncoding br .br
 </IfModule>
 
-# Die Schulliste gepackt übertragen, das spart fast drei Viertel. HTML packt STRATO selbst.
-# Brotli packt noch enger. Kennt der Server es nicht, bleibt es bei der bisherigen Packung.
+# Für ältere Browser packt der Server die Schulliste beim Abruf, das spart fast drei Viertel. HTML packt STRATO selbst.
 <IfModule mod_filter.c>
-<IfModule mod_brotli.c>
-AddOutputFilterByType BROTLI_COMPRESS text/html application/json image/svg+xml
-</IfModule>
 <IfModule mod_deflate.c>
 AddOutputFilterByType DEFLATE application/json
 </IfModule>
@@ -47,6 +53,9 @@ AddOutputFilterByType DEFLATE application/json
 Header set Cache-Control "max-age=600"
 <FilesMatch "\.(png|svg|webp)$">
 Header set Cache-Control "max-age=2592000"
+</FilesMatch>
+<FilesMatch "\.(html|json)(\.br)?$">
+Header merge Vary Accept-Encoding
 </FilesMatch>
 <FilesMatch "\.woff2$">
 Header set Cache-Control "max-age=31536000, immutable"
