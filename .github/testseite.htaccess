@@ -20,10 +20,18 @@ RewriteCond %{REQUEST_FILENAME}.html -f
 RewriteRule ^([a-z]+)$ $1.html [L]
 </IfModule>
 
+# Damit jeder Browser die Schrift als Schrift erkennt
+<IfModule mod_mime.c>
+AddType font/woff2 .woff2
+</IfModule>
+
 <IfModule mod_headers.c>
 # Nicht in Suchmaschinen, und immer der neueste Stand
 Header always set X-Robots-Tag "noindex, nofollow"
 Header set Cache-Control "no-cache"
+<FilesMatch "\.woff2$">
+Header set Cache-Control "max-age=31536000, immutable"
+</FilesMatch>
 <FilesMatch "\.php$">
 Header set Cache-Control "no-store"
 </FilesMatch>
