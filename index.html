@@ -5,6 +5,7 @@
 <script>if (location.hostname === 'andreasheyden.github.io') location.replace('https://www.busoderlaufen.de/' + location.pathname.split('/').pop() + location.hash);</script>
 <link rel="preload" href="oswald.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bus/Laufen">
 <link rel="icon" type="image/png" href="icon.png">
@@ -325,6 +326,13 @@ main{display:contents}
 <script>
 // ---- Bühne: Himmel, Stadt, Straße und wer gerade unterwegs ist. Selbst gezeichnet, ohne Bibliothek und ohne fremde Marken. ----
 // Steht direkt hinter der Bühne, damit schon das erste Bild stimmt. Maße in Pixeln, y = 0 ist die Oberkante der Straße.
+// Nur hier kommt HTML in die Seite. Namen und Adressen aus dem Netz sind dann schon entschärft (h in der App).
+// Beim Hochladen bekommt der Kopf eine Regel, mit der der Browser jeden anderen Weg abweist (Trusted Types).
+const einsetzen = (() => {
+  const regel = globalThis.trustedTypes?.createPolicy('seite', { createHTML: html => html });
+  return (e, html) => { e.innerHTML = regel ? regel.createHTML(html) : html; };
+})();
+
 const Buehne = (() => {
   const GOLD = '#e3b93f', NAVY = '#000040', CREME = '#f6f1e1', M = 0.185; // M: Figuren sind rund 400 hoch gezeichnet
   const ruhe = matchMedia('(prefers-reduced-motion: reduce)');
@@ -366,7 +374,7 @@ const Buehne = (() => {
     const l = (280.459 + 0.98564736 * t + 1.915 * Math.sin(a) + 0.02 * Math.sin(2 * a)) * g, e = 23.439 * g;
     const dekl = Math.asin(Math.sin(e) * Math.sin(l)), h = (280.46061837 + 360.98564736629 * t + laenge) * g - Math.atan2(Math.cos(e) * Math.sin(l), Math.cos(l));
     const hoch = Math.asin(Math.sin(breite * g) * Math.sin(dekl) + Math.cos(breite * g) * Math.cos(dekl) * Math.cos(h)) / g, vormittag = Math.sin(h) < 0;
-    if (hoch > 7) return 'tag';
+    if (hoch > 3) return 'tag';
     if (hoch > -3) return vormittag ? 'morgen' : 'abend';
     return hoch > -11 ? (vormittag ? 'frueh' : 'spaet') : 'nacht';
   }
@@ -546,14 +554,14 @@ const Buehne = (() => {
     const e = document.createElement('div');
     e.className = `ebene${f.hell ? ' hell' : ''}`;
     e.dataset.oben = f.stufen[0][1];
-    e.innerHTML = `<div class="himmel" style="background:radial-gradient(72% 72% at 68% 100%,${f.schein}${hex(f.kraft)},${f.schein}${hex(f.kraft * 0.36)} 45%,${f.schein}00),linear-gradient(${f.stufen.map(([o, c]) => `${c} ${o * 100}%`).join(',')})"></div>
+    einsetzen(e, `<div class="himmel" style="background:radial-gradient(72% 72% at 68% 100%,${f.schein}${hex(f.kraft)},${f.schein}${hex(f.kraft * 0.36)} 45%,${f.schein}00),linear-gradient(${f.stufen.map(([o, c]) => `${c} ${o * 100}%`).join(',')})"></div>
       <svg width="${b}" height="${H}" viewBox="0 ${oben} ${b} ${H}">${STERNE.slice(0, f.sterne ?? 0).map(([x, q], i) => `<circle class="stern s${i % 3}" cx="${r(x * b / 390)}" cy="${q > 235 ? q - 388 : oben + q * (g > 1 ? 1.2 : 1)}" r="${(i % 3 ? 1 : 1.6) * (g > 1 ? 1.4 : 1)}" fill="#fff" opacity="${i % 2 ? 0.5 : 0.85}"/>`).join('')}
       ${zeit === 'nacht' && wetter === 'klar' ? `<path class="gestirn" transform="translate(${r(b - (weit ? 60 : 34) * g)} ${r(weit ? -96 * g + y : oben + 190 * g)}) scale(${g})" d="M0 0a24 24 0 1 1-24-34 19 19 0 0 0 24 34" fill="#f4e3a8"/>` : ''}${zeit === 'tag' && wetter === 'klar' ? `<circle class="gestirn" cx="${r(b - (weit ? 78 : 46) * g)}" cy="${weit ? -114 * g + y : r(oben + 152 * g)}" r="${26 * g}" fill="#ffd45c"/>` : ''}
       ${wetter === 'wolken' ? wolken([104, 130, 0.95, f.hell ? '#fff' : '#7c86a6', f.hell ? 0.85 : 0.4], [80, 182, 0.7, f.hell ? '#fff' : '#7c86a6', f.hell ? 0.7 : 0.3]) : ''}${nass ? wolken([104, 130, 0.95, trueb, zeit === 'tag' ? 0.75 : 0.4], [80, 182, 0.7, trueb, zeit === 'tag' ? 0.6 : 0.3]) : ''}${schnee ? wolken([104, 130, 0.95, '#e8edf8', 0.55]) : ''}
       ${stadtbild}<g class="nah" data-p="${P}" opacity="0"><g transform="scale(${g})">${Array.from({ length: Math.ceil(b / P) + 1 }, (_, i) => `<g transform="translate(${i * 720} 0)">${nah}</g>`).join('')}</g></g>
       ${wetter === 'nebel' ? `<foreignObject x="0" y="-150" width="${b}" height="150"><div style="height:150px;background:linear-gradient(#dfe5ee00,#dfe5ee${hex(f.hell ? 0.6 : 0.3)} 60%,#dfe5ee${hex(f.hell ? 0.5 : 0.24)})"></div></foreignObject>` : ''}
       ${schnee ? streue(6, 0.2, 12).map(([x, q, i]) => `<circle cx="${rund(x)}" cy="${rund(q)}" r="${rund(1.6 + (i % 3) * 0.8)}" fill="#fff" opacity="${i % 2 ? 0.9 : 0.6}"/>`).join('') : ''}${nass ? `<path d="${streue(6.5, 0.5, 20).map(([x, q]) => `M${rund(x)} ${rund(q)}l-5 15`).join('')}" stroke="#e6ecf8" stroke-width="1.6" stroke-linecap="round" opacity=".55"/>` : ''}
-      <rect width="${b}" height="${STR}" fill="${f.strasse}"/><g class="striche" data-p="${p}">${`<path d="${Array.from({ length: Math.ceil(b / p) + 2 }, (_, i) => `M${rund(i * p - 9)} ${rund(14.2 * (g > 1 ? 1.4 : 1))}h${rund(20 * g)}`).join('')}" stroke="${striche}" stroke-width="${g > 1 ? 3.5 : 2.5}" stroke-linecap="round"/>`}</g><rect width="${b}" height="3" fill="${GOLD}"/></svg>`;
+      <rect width="${b}" height="${STR}" fill="${f.strasse}"/><g class="striche" data-p="${p}">${`<path d="${Array.from({ length: Math.ceil(b / p) + 2 }, (_, i) => `M${rund(i * p - 9)} ${rund(14.2 * (g > 1 ? 1.4 : 1))}h${rund(20 * g)}`).join('')}" stroke="${striche}" stroke-width="${g > 1 ? 3.5 : 2.5}" stroke-linecap="round"/>`}</g><rect width="${b}" height="3" fill="${GOLD}"/></svg>`);
     return e;
   }
   const hex = o => Math.round(o * 255).toString(16).padStart(2, '0');
@@ -708,9 +716,9 @@ const Buehne = (() => {
   const skala = name => `translate(0 ${MASS[name][4]}) scale(${(M * s).toFixed(4)})`;
   function figurenBauen() {
     const g1 = (name, inhalt) => `<g class="akteur" data-wer="${name}" style="display:none"><g class="mass" transform="${skala(name)}">${inhalt}</g></g>`;
-    vorn.innerHTML = `<svg class="figuren"><defs><linearGradient id="fe" x2="0" y2="1"><stop stop-color="#3a3a8c"/><stop offset="1" stop-color="#1d1d63"/></linearGradient><linearGradient id="li"><stop stop-color="#ffe7a3" stop-opacity=".55"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></linearGradient></defs>
+    einsetzen(vorn, `<svg class="figuren"><defs><linearGradient id="fe" x2="0" y2="1"><stop stop-color="#3a3a8c"/><stop offset="1" stop-color="#1d1d63"/></linearGradient><linearGradient id="li"><stop stop-color="#ffe7a3" stop-opacity=".55"/><stop offset="1" stop-color="#ffe7a3" stop-opacity="0"/></linearGradient></defs>
       <g class="fest" data-fest="ziel" style="display:none"></g><g class="fest strichig" data-fest="halt" style="display:none"><g class="mass" transform="${skala('halt')}">${HALT}</g></g><path class="leitung" stroke-width="1"/>
-      ${FAEHRT.map(n => g1(n, FAHRZEUG[n])).join('')}<g class="strichig">${g1('leihrad', radler(`stroke="${GOLD}"`))}${g1('rad', radler('class="vo"'))}${g1('kind', KIND.geht)}</g></svg><div id="blasen"></div>`;
+      ${FAEHRT.map(n => g1(n, FAHRZEUG[n])).join('')}<g class="strichig">${g1('leihrad', radler(`stroke="${GOLD}"`))}${g1('rad', radler('class="vo"'))}${g1('kind', KIND.geht)}</g></svg><div id="blasen"></div>`);
     for (const e of vorn.querySelectorAll('.akteur')) { const l = { e, x: null, platz: null, tempo: 0, versatz: 0, plan: null, geht: false, blasen: [] }; gelenke(l); strasse.leute[e.dataset.wer] = l; }
     for (const e of vorn.querySelectorAll('.fest')) strasse.fest[e.dataset.fest] = { e, x: null, ab: 0 };
     leinwand();
@@ -725,9 +733,9 @@ const Buehne = (() => {
   let kleid = 'geht', muetzen = false;
   function kleide(neu, schnee) {
     const k = strasse.leute.kind;
-    if (neu !== kleid) { k.e.firstChild.innerHTML = KIND[neu]; gelenke(k); kleid = neu; }
+    if (neu !== kleid) { einsetzen(k.e.firstChild, KIND[neu]); gelenke(k); kleid = neu; }
     k.mass = neu === 'schirm' ? 'schirm' : null;
-    if (schnee !== muetzen) { muetzen = schnee; for (const n of ['rad', 'leihrad']) { const l = strasse.leute[n]; l.e.firstChild.innerHTML = radler(n === 'rad' ? 'class="vo"' : `stroke="${GOLD}"`, schnee); gelenke(l); } }
+    if (schnee !== muetzen) { muetzen = schnee; for (const n of ['rad', 'leihrad']) { const l = strasse.leute[n]; einsetzen(l.e.firstChild, radler(n === 'rad' ? 'class="vo"' : `stroke="${GOLD}"`, schnee)); gelenke(l); } }
   }
 
   // ---- Sprechblasen: Fragezeichen werden zu Zeiten, der Schnellste kommt zuletzt und in Gold ----
@@ -792,7 +800,7 @@ const Buehne = (() => {
     if (art === 'da') {
       if (am.x == null || neu) {
         const farbe = hier.e.classList.contains('hell') ? '#6c8fbd' : '#3a3a8e';
-        am.e.innerHTML = `<g transform="scale(${(ziel === 'schule' ? 0.34 : ziel === 'haus' ? 0.4 : 0.24) * g})">${{ schule, haus, fahne }[ziel ?? 'fahne'](farbe)}</g>`;
+        einsetzen(am.e, `<g transform="scale(${(ziel === 'schule' ? 0.34 : ziel === 'haus' ? 0.4 : 0.24) * g})">${{ schule, haus, fahne }[ziel ?? 'fahne'](farbe)}</g>`);
         festNeu.push(['ziel', b - (ziel === 'schule' ? 122 : 96) * g]);
       }
     } else am.x = null;
@@ -828,8 +836,8 @@ const Buehne = (() => {
   const p = document.documentElement.dataset.p, hole = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
   const stadt = hole('stadt') ?? 'koeln', rad = hole('leihrad') === true ? stadt !== 'stuttgart' && 'leihrad' : hole('rad') === true && 'rad';
   const helden = document.getElementById('helden'), breit = innerWidth >= 560;
-  if (p === 'pw') helden.innerHTML = '<div class="held da" data-k="warten"><h1 class="t titel" tabindex="-1">Wer ist zuerst da?</h1><div class="punkte" aria-hidden="true"><i></i><i></i><i></i></div><p class="stark wandel"><span class="da">Standort wird bestimmt …</span><span>Verbindungen werden verglichen …</span><span>Das dauert etwas länger …</span></p></div>';
-  if (p === 'pz') helden.innerHTML = '<div class="held tief da" data-k="wohin"><h1 class="t titel" tabindex="-1">Wohin</h1><p class="t zahl"><span data-zahl="">geht’s?</span></p><p class="stark"><span class="teil">Trag dein Ziel ein, dann vergleicht die App</span></p></div>';
+  if (p === 'pw') einsetzen(helden, '<div class="held da" data-k="warten"><h1 class="t titel" tabindex="-1">Wer ist zuerst da?</h1><div class="punkte" aria-hidden="true"><i></i><i></i><i></i></div><p class="stark wandel"><span class="da">Standort wird bestimmt …</span><span>Verbindungen werden verglichen …</span><span>Das dauert etwas länger …</span></p></div>');
+  if (p === 'pz') einsetzen(helden, '<div class="held tief da" data-k="wohin"><h1 class="t titel" tabindex="-1">Wohin</h1><p class="t zahl"><span data-zahl="">geht’s?</span></p><p class="stark"><span class="teil">Trag dein Ziel ein, dann vergleicht die App</span></p></div>');
   const figuren = ['kind', p === 'pw' ? rad : 'leihrad', 'bus'].filter(Boolean).map(wer => ({ wer, text: '?' }));
   Buehne.zeige({
     art: { pw: 'warten', pz: 'wohin' }[p] ?? 'start', stadt, wetter: 'klar', laeuft: p === 'pw', figuren: p === 'pz' ? [{ wer: 'kind' }] : figuren,
@@ -1853,7 +1861,7 @@ const zeile = (tu, name, titel, wert, klein, extra) => h`<button type="button" c
 // Übergänge erhalten. data-k: gehört zusammen, data-zahl: Ziffern rollen einzeln, data-fest: füllt jemand anders
 const mappe = document.createElement('template');
 function setze(e, html) {
-  mappe.innerHTML = html.roh;
+  einsetzen(mappe, html.roh);
   gleiche(e, mappe.content);
 }
 function gleiche(alt, neu) {
@@ -2429,7 +2437,7 @@ function fliege(s, zeile) {
   setze($('s2'), seite2());
   if (ruhe.matches || a.bottom < 0 || z.bottom < 40) return male();
   const B = z.width, H = Math.min(z.height, B * 240 / 390), k0 = a.height / H, f = document.createElement('div');
-  f.className = 'flug'; f.style.cssText = `width:${B}px;height:${H}px`; f.innerHTML = Buehne.kleinbild(s.id, Buehne.zeit, B * 240 / H);
+  f.className = 'flug'; f.style.cssText = `width:${B}px;height:${H}px`; einsetzen(f, Buehne.kleinbild(s.id, Buehne.zeit, B * 240 / H));
   // Straße und Kind liegen als Abzug darüber: Das Bild fliegt hinter das Kind, statt es zu verdecken
   const kind = $('vorn').cloneNode(true), weg = () => { f.remove(); kind.remove(); };
   kind.id = ''; kind.className = 'davor'; kind.style.cssText = `left:${z.left - o.left}px;top:${z.top - o.top}px;width:${B}px;height:${z.height}px`;

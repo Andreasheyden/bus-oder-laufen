@@ -24,6 +24,9 @@ jobs:
           persist-credentials: false
       - name: Zähler und Passwort ausprobieren
         run: .github/zaehler-pruefen.sh
+      - name: Verkleinern vorbereiten
+        run: npm ci --prefix .github/verkleinern --ignore-scripts --no-audit --no-fund
+        continue-on-error: true # ohne terser gehen die Seiten lesbar online
       - name: Hochladen und vergleichen
         run: .github/testseite.sh
         env:

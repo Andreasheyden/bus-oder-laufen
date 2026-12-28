@@ -22,23 +22,30 @@ RewriteCond %{REQUEST_FILENAME}.html -f
 RewriteRule ^([a-z]+)$ $1.html [L]
 </IfModule>
 
+# Der Zeichensatz steht schon in der Antwort, damit der Browser ihn vor dem ersten Buchstaben kennt.
+AddDefaultCharset utf-8
+
 # Damit jeder Browser die Schrift als Schrift erkennt
 <IfModule mod_mime.c>
 AddType font/woff2 .woff2
 </IfModule>
 
 # Die Schulliste gepackt übertragen, das spart fast drei Viertel. HTML packt STRATO selbst.
+# Brotli packt noch enger. Kennt der Server es nicht, bleibt es bei der bisherigen Packung.
 <IfModule mod_filter.c>
+<IfModule mod_brotli.c>
+AddOutputFilterByType BROTLI_COMPRESS text/html application/json image/svg+xml
+</IfModule>
 <IfModule mod_deflate.c>
 AddOutputFilterByType DEFLATE application/json
 </IfModule>
 </IfModule>
 
 <IfModule mod_headers.c>
-# Nach zehn Minuten fragt der Browser nach einer neuen Fassung. Bilder ändern sich selten, die Schrift nie (sonst bekommt sie
-# in index.html eine neue Nummer hinter dem Fragezeichen), die Zahlen ständig.
+# Nach zehn Minuten fragt der Browser nach einer neuen Fassung, bei den Zahlen immer. Bilder bleiben einen Monat gespeichert
+# und die Schrift ein Jahr. Ändert sich eines, bekommt es in den Seiten eine neue Nummer hinter dem Fragezeichen.
 Header set Cache-Control "max-age=600"
-<FilesMatch "\.png$">
+<FilesMatch "\.(png|svg|webp)$">
 Header set Cache-Control "max-age=2592000"
 </FilesMatch>
 <FilesMatch "\.woff2$">
@@ -48,8 +55,10 @@ Header set Cache-Control "max-age=31536000, immutable"
 Header set Cache-Control "no-store"
 </FilesMatch>
 
-# Nur verschlüsselt, nicht in fremde Seiten eingebettet, Standort nur für diese Seite
-Header always set Strict-Transport-Security "max-age=2592000"
+# Nur verschlüsselt, nicht in fremde Seiten eingebettet, Standort nur für diese Seite, kein Zugriff aus fremden Fenstern.
+# Welche Skripte laufen dürfen, steht in jeder Seite selbst (.github/verkleinern).
+Header always set Strict-Transport-Security "max-age=31536000"
+Header always set Cross-Origin-Opener-Policy "same-origin"
 Header always set X-Content-Type-Options "nosniff"
 Header always set Content-Security-Policy "frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
 Header always set Permissions-Policy "geolocation=(self)"

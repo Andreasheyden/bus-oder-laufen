@@ -7,12 +7,24 @@ cd "$(dirname "$0")/.."
 SEITE=${SEITE:-https://www.busoderlaufen.de}
 # .htaccess kommt zuletzt, denn ein Fehler darin trifft die ganze Website. zahlen.php und variablen/, die versteckte
 # Seite für das eigene Tempo, sind nur für den Betreiber: tuer.php fragt dort nach dem Passwort.
-DATEIEN=(oswald.woff2 oswald-lizenz.txt apg.png lfs.png icon.png app-store.svg app-vorschau.png app-1-bus-oder-laufen.webp app-2-schule.webp
-  app-3-regen.webp app-4-losgehen.webp app-5-staedte.webp app-6-widget.webp app-7-leihrad.webp app-8-dunkel.webp
-  app-erinnerung.webp app-widget.webp
+DATEIEN=(oswald.woff2 oswald-lizenz.txt apg.png lfs.png icon.png app-store.svg app-vorschau.png app-*.webp
   schulen.json robots.txt sitemap.xml tuer.php zahlen.php
   datenschutz.html impressum.html ueber.html hilfe.html app.html variablen/index.php index.html .htaccess)
 VORHER=$(mktemp)
+
+# Die Seiten gehen verkleinert online. Das passiert in einem eigenen Ordner, die Dateien im Repo bleiben lesbar.
+# Ausprobieren ohne Hochladen: TROCKEN=1 .github/hochladen.sh
+T=$(mktemp -d)
+for datei in "${DATEIEN[@]}"; do
+  mkdir -p "$T/$(dirname "$datei")"
+  cp "$datei" "$T/$datei"
+done
+node .github/verkleinern/verkleinern.mjs "$T"
+
+if [ -n "${TROCKEN:-}" ]; then
+  echo "Nur ausprobiert, nichts hochgeladen: $T"
+  exit 0
+fi
 
 if [ -z "${STRATO_PASSWORT:-}" ]; then
   echo "::warning::Der Zugang zu STRATO ist noch nicht hinterlegt. Es wurde nichts hochgeladen."
@@ -37,6 +49,7 @@ online() { curl -fsS --compressed --retry 3 --retry-delay 3 --max-time 20 "$SEIT
 {
   echo "ls index.html"
   echo "get .htaccess $VORHER"
+  echo "lcd $T"
   # Immer mit Ziel, denn ohne legt sftp eine Datei aus einem Unterordner in den Hauptordner:
   # Aus variablen/index.php würde so eine zweite Startseite.
   for datei in "${DATEIEN[@]}"; do
@@ -52,15 +65,15 @@ if ! online "" > /dev/null; then
   exit 1
 fi
 
-# Vergleicht eine Datei online mit der im Repo. Hakt die Verbindung kurz, gibt es zwei weitere Versuche.
+# Vergleicht eine Datei online mit der hochgeladenen. Hakt die Verbindung kurz, gibt es zwei weitere Versuche.
 ONLINE=$(mktemp)
 gleich() {
   local versuch
   for versuch in 1 2 3; do
-    online "$1" > "$ONLINE" && cmp -s "$ONLINE" "$1" && return 0
+    online "$1" > "$ONLINE" && cmp -s "$ONLINE" "$T/$1" && return 0
     [ $versuch = 3 ] || sleep 5
   done
-  echo "Online $(($(wc -c < "$ONLINE"))) statt $(($(wc -c < "$1"))) Bytes."
+  echo "Online $(($(wc -c < "$ONLINE"))) statt $(($(wc -c < "$T/$1"))) Bytes."
   return 1
 }
 fehler=0
