@@ -12,14 +12,14 @@
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="theme-color" content="#03032c">
 <meta name="apple-itunes-app" content="app-id=6849192961">
-<title>Bus oder laufen? Schulweg in Berlin, Bielefeld, Frankfurt, Köln, München, Stuttgart</title>
+<title>Bus oder laufen? Schulweg in Berlin, Bielefeld, Bonn, Frankfurt, Köln, München, Nürnberg, Stuttgart</title>
 <meta name="application-name" content="Bus oder laufen?">
 <meta name="description" content="Bus, Bahn, Rad oder zu Fuß: „Bus oder laufen?“ zeigt live, womit du am schnellsten in der Schule bist. Im Browser und als iPhone-App, kostenlos.">
 <link rel="canonical" href="https://www.busoderlaufen.de/">
 <meta name="google-site-verification" content="2RnEn0nXJOnPNMn3v30_wYz-Au0uaXTdjYlS5WGu8dI">
 <meta property="og:site_name" content="Bus oder laufen?">
 <meta property="og:title" content="Bus oder laufen?">
-<meta property="og:description" content="Womit bist du am schnellsten in der Schule? Live für Berlin, Frankfurt, Köln, München und Stuttgart, im Browser und als iPhone-App.">
+<meta property="og:description" content="Womit bist du am schnellsten in der Schule? Live für Berlin, Bonn, Frankfurt, Köln, München, Nürnberg und Stuttgart, kostenlos und ohne Werbung.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://www.busoderlaufen.de/">
 <meta property="og:image" content="https://www.busoderlaufen.de/app-vorschau.png">
@@ -187,7 +187,7 @@ html:not([data-p]) #s1,[data-p=p1] #s1,[data-p=p2] #s2,[data-p=p3] #s3,[data-p=p
 .mehr li{display:flex;justify-content:space-between;gap:16px}
 .mehr li span{min-width:0;overflow-wrap:anywhere}
 .mehr li>b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
-.mehr p{padding:8px 16px 0 56px}
+.mehr p{padding:8px 16px 0 56px;overflow-wrap:anywhere}
 .mehr a{display:flex;align-items:center;gap:16px;min-height:48px;padding:8px 16px;color:var(--ink);font-weight:600;text-decoration:none}
 .punkt{display:inline-block;width:8px;height:8px;margin-left:6px;border-radius:50%;background:var(--punkt)}
 .punkt.spaet{background:#d98200}.punkt.offen{background:var(--blass)}
@@ -273,7 +273,7 @@ div.eingabe:focus-within{outline:3px solid var(--gold);outline-offset:2px}
 .wahlzeit+.sy{margin-left:auto}
 
 /* ---- Schmale, mittlere und breite Bildschirme */
-@media (max-width:349px){.seg button{font-size:min(.8125rem,6.5vw)}.mehr li span,.wtext{-webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:12 4 4}}
+@media (max-width:349px){.seg button{font-size:min(.8125rem,6.5vw)}.mehr li span,.mehr p,.wtext{-webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:12 4 4}}
 @media (min-width:560px) and (max-width:1023px){
 .buehne{height:480px}
 .held,.kopf{left:max(16px,50% - 300px);right:max(16px,50% - 300px)}.held{padding-left:0;padding-right:0}
@@ -387,13 +387,15 @@ const Buehne = (() => {
       <path d="M-19-97c0-8 1-12 4-14l-2-5 5 2c3 3 3 7 3 10 1-6 2-9 5-11l-2-5 5 2c3 3 4 7 3 11 1-5 2-9 5-11l-1-5 5 3c3 3 3 8 2 12l4 11Z"/><path d="M8-97 10-116 13-122a4 4 0 1 1 5 0L20-114 22-97ZM20-116 24-131H26L22-113ZM21-131H30V-134H21Z"/></g>
       <g transform="translate(30 0)"><path d="M-22 0V-22H-19V-26H19V-22H22V0ZM-13-24V-46H-12V-48H12V-46H13V-24ZM-9-46V-72H-9.5V-74H9.5V-72H9V-46ZM-7.5-72V-92H-8.5V-95H8.5V-92H7.5V-72ZM-6-94V-106H-9V-110H9V-106H6V-94Z"/>
       <path fill="${GOLD}" d="M-3.5-109C-5-118-4-124-2.5-128L-15-138C-7-137-2-134-.5-131.5A3 3 0 1 1 3-131C6-134 10-137 17-137L4-127.5C5-122 5-116 4.5-109Z"/><path d="M4-128 11-141M-3-127-9-119" stroke="${GOLD}" stroke-width="1.5"/></g></g>` },
+    bonn: { wo: [50.7, 7.1], x: 196, mitte: -10, saat: 65, dachhoehe: 66, huegel: f => `<path fill="${f}" d="M-230 0V-62C-206-70-190-86-168-90-148-94-140-88-124-94-104-102-88-108-68-102-50-96-40-84-20-82 0-80 10-92 30-98 48-102 62-96 74-88 90-78 104-78 122-82 138-86 144-98 152-108V-114H155V-119H159V-113H162V-107C170-92 180-72 194-60 206-51 218-47 230-45V0Z"/>`, zeichne: f => `<path fill="${f}" d="M-114 0V-76H-115L-109.500-98-104-76H-105V-46L-101-61H-71V-98H-72.500L-59-149-45.500-98H-47V-53L-42-60H-36V-86H-37L-30-112-23-86H-24V-60H-19V-86H-20L-13-112-6-86H-7V-42C2-43 7-39 8-30V0ZM44 0V-128C48-134 54-138 59.500-139V0ZM62 0V-146C68-145 74-142 78-136V0ZM92 0V-98H89V-103H96V-108H112V-103H119V-98H116V0Z"/>` },
     frankfurt: { wo: [50.1, 8.7], x: 206, mitte: -18, saat: 23, dachhoehe: 66, zeichne: f => `<path fill="${f}" d="M-96 0V-104L-84-134-72-104V0ZM-66 0V-92L-60-98H-48V0ZM-45 0V-84H-33L-27-78V0ZM-14 0V-108H-8V-120H-2V-128H1L2.5-154 4-128H7V-120H13V-108H19V0ZM26 0V-96H34V-104H39L40.5-130 42-104H47V-96H52V0ZM60 0V-72L80-82V0ZM88 0V-58H92L95-66 98-84 101-66 104-58H108V-34H128V0Z"/>` },
     koeln: { wo: [50.9, 7], x: 218, mitte: -35, saat: 77, zeichne: f => `<path fill="${f}" d="M-31-96-27-104-21-150-15-104-11-96V-78L0-96 11-78V-96L15-104 21-150 27-104 31-96V-52H76L84-68 92-52V0H-31Z"/>` },
     muenchen: { wo: [48.1, 11.6], x: 212, mitte: 43, saat: 58, zeichne: f => `<g fill="${f}"><path d="M-116 0V-50L-104-82H-22V0ZM-12 0V-80L4-104 20-80V0Z"/>${[-20, 28].map(x => `<path d="M${x - 14} 0V-106H${x + 14}V0Z"/><path d="M${x - 14}-105c-3-6-3-11 1-16 4-6 11-6 12-14l1-6 1 6c1 8 8 8 12 14 4 5 4 10 1 16Z"/><circle cx="${x}" cy="-143" r="2.2"/>`).join('')}</g>` },
+    nuernberg: { wo: [49.5, 11.1], x: 206, mitte: 0, saat: 33, dachhoehe: 46, huegel: f => `<path fill="${f}" d="M-230 0V-22C-206-23-188-28-168-37-150-46-138-52-120-52H128C146-51 156-45 172-37 190-28 208-23 230-22V0Z"/>`, zeichne: f => `<path fill="${f}" d="M-126-51 -118-55V-66H-107V-84L-98-104H-59L-50-84V-111H-51.500V-114L-42.500-129-33.500-114V-111H-35V-80L-30-93H-14L-9-80V-70H-1V-116H-3V-128H-5L7.500-143V-147.500L10-154 12.500-147.500V-143L25-128H23V-116H21V-70H31V-77L37-88 43-77V-70H52V-97L58.500-110 65-97V-84L75-113H102L106-100V-111H104V-116L106.500-124 109-116H110L113.500-140 117-116H118L120.500-124 123-116V-111H121V-66H128V-55L136-51Z"/>` },
     bielefeld: { wo: [52, 8.5], x: 192, mitte: 0, saat: 41, huegel: f => `<path fill="${f}" d="M-230 0V-30C-196-46-160-44-126-54-92-64-70-78-34-80H52C86-78 108-64 140-52 172-42 204-46 230-32V0Z"/>`, zeichne: f => `<g fill="${f}"><path d="M-62-60V-96H-58V-101H-52V-96H-46V-101H-40V-96H-34V-101H-28V-96H-18V-128H-23V-141H-17V-136H-11V-141H-4V-154H-3V-141H4V-136H10V-141H16V-128H11V-88H20V-100L38-116 56-100V-88H60V-60Z"/><path d="M-3-154H-2L12-150-2-146Z"/></g>` },
     stuttgart: { wo: [48.8, 9.2], x: 192, mitte: -34, saat: 90, huegel: f => `<path fill="${f}" d="M-230 0V-58C-190-84-150-92-112-86-70-80-44-62-8-64 40-66 66-98 118-106 160-112 200-100 230-84V0Z"/>`, zeichne: f => `<g fill="${f}"><path d="M-34 0V-86H-32V-91H-26V-124H-22L-14-132H-10L-9-140-8-132H-4L4-124H8V-91H14V-86H16V0ZM12 0V-56L24-76H84L94-56V0Z"/><path d="M42 0V-92H44L50-104 54-138 58-104 64-92H66V0Z"/></g>` },
   };
-  const NAMEN = { berlin: 'Berlin', bielefeld: 'Bielefeld', frankfurt: 'Frankfurt', koeln: 'Köln', muenchen: 'München', stuttgart: 'Stuttgart' };
+  const NAMEN = { berlin: 'Berlin', bielefeld: 'Bielefeld', bonn: 'Bonn', frankfurt: 'Frankfurt', koeln: 'Köln', muenchen: 'München', nuernberg: 'Nürnberg', stuttgart: 'Stuttgart' };
 
   // Häuserzeile als eine Fläche und die hellen Fenster in drei Stufen. frei: von, bis bleibt leer
   const zufall = saat => { let x = saat; return () => (x = (x * 16807) % 2147483647) / 2147483647; };
@@ -859,7 +861,7 @@ const Buehne = (() => {
   <div class="stufen" id="stufen" role="img" aria-label="Schritt 1 von 3"><i class="an"></i><i></i><i></i></div>
   <div class="as" id="s1">
     <ul class="vorteile">
-      <li><svg class="sy" width="24" height="24" aria-hidden="true"><use href="#i-bus"/></svg><span class="wtext"><span class="stark">Bus und Bahn live</span><span class="klein">Echte Abfahrten mit Verspätungen für Berlin, Frankfurt, Köln, München und Stuttgart. In Bielefeld Zeiten laut Fahrplan</span></span></li>
+      <li><svg class="sy" width="24" height="24" aria-hidden="true"><use href="#i-bus"/></svg><span class="wtext"><span class="stark">Bus und Bahn live</span><span class="klein">Echte Abfahrten mit Verspätungen für Berlin, Bonn, Frankfurt, Köln, München, Nürnberg und Stuttgart. In Bielefeld Zeiten laut Fahrplan</span></span></li>
       <li><svg class="sy" width="24" height="24" aria-hidden="true"><use href="#i-gehen"/></svg><span class="wtext"><span class="stark">Lohnt sich das Warten?</span><span class="klein">Die App vergleicht mit dem Fußweg und warnt dich bei Regen</span></span></li>
       <li><svg class="sy" width="24" height="24" aria-hidden="true"><use href="#i-uhr"/></svg><span class="wtext"><span class="stark">Rechtzeitig los</span><span class="klein">Ein Countdown zeigt, wann du losgehen musst</span></span></li>
       <li><svg class="sy" width="24" height="24" aria-hidden="true"><use href="#i-schloss"/></svg><span class="wtext"><span class="stark">Kostenlos und ohne Konto</span><span class="klein">Keine Werbung. Deine Ziele bleiben auf diesem Gerät</span></span></li>
@@ -903,36 +905,46 @@ const uhr = t =>
 const min = s => `${Math.max(0, Math.round(s / 60))} min`;
 // Dauer zwischen zwei Zeitpunkten nach den angezeigten Uhrzeiten, also ohne Sekunden. So passen Satz, Uhrzeiten und Minuten immer zusammen.
 const spanne = (von, bis) => min((Math.floor(bis / 60000) - Math.floor(von / 60000)) * 60);
-const km = m => `${(m / 1000).toFixed(1).replace('.', ',').replace(',0', '')} km`;
+const km = m => `${(m / 1000).toFixed(1).replace('.', ',').replace(',0', '')}\u00a0km`;
 const kmh = (art, wert) => `${wert.toFixed(art === 'gehen' ? 1 : 0).replace('.', ',')} km/h`;
 
-// Haltestellennamen ohne Stadt. Köln nennt zusätzlich den Stadtteil: „Köln Lindenthal Kitschburger Str.“
-// Er entfällt bei Straßen und Plätzen und wenn er im Namen noch einmal vorkommt („Mülheim Bf Mülheim“), sonst bleibt er stehen.
-// Straßennamen, die es an mehreren Haltestellen in Köln gibt, behalten ihn (geprüft an allen Kölner Haltestellen am 19.12.2026).
-const VIERTEL = new Set(`
-  Auweiler Bayenthal Bickendorf Bilderstöckchen Blumenberg Bocklemünd Braunsfeld Brück Buchforst Buchheim Chorweiler
-  Dellbrück Deutz Dünnwald Ehrenfeld Eil Ensen Esch Feldkassel Finkenberg Flittard Fühlingen
-  Godorf Gremberghoven Grengel Hahnwald Heimersdorf Hochkirchen Holweide Humboldt/Gremberg Höhenberg Höhenhaus Höningen
-  Immendorf Junkersdorf Kalk Klettenberg Langel Libur Lind Lindenthal Lindweiler Longerich Lövenich
-  Marienburg Marsdorf Mauenheim Merheim Merkenich Meschenich Mülheim Müngersdorf Neubrück Neuehrenfeld Niehl
-  Nippes Ossendorf Ostheim Pesch Poll Porz Porz-Langel Raderberg Raderthal Rath/Heumar Rheinkassel
-  Riehl Rodenkirchen Roggendorf Roggendorf/Thenhoven Rondorf Seeberg Stammheim Sülz Sürth Urbach Vingst
-  Vogelsang Volkhoven/Weiler Wahn Wahnheide Weiden Weidenpesch Weiß Westhoven Widdersdorf Worringen Zollstock
-  Zündorf`.trim().split(/\s+/));
+// Haltestellennamen ohne Stadt. In Köln und Bonn folgt noch der Stadtteil: „Köln Lindenthal Kitschburger Str.“
+// Er entfällt bei Straßen und Plätzen und wenn er oder ein anderer im Namen folgt („Mülheim Bf Mülheim“, „Lannesdorf Mehlem Bf“).
+// Straßennamen, die es an mehreren Haltestellen gibt, behalten ihn (geprüft an allen Haltestellen beider Städte am 28.12.2026).
+const VIERTEL = {
+  Köln: `Auweiler, Bayenthal, Bickendorf, Bilderstöckchen, Blumenberg, Bocklemünd, Braunsfeld, Brück, Buchforst, Buchheim, Chorweiler,
+    Dellbrück, Deutz, Dünnwald, Ehrenfeld, Eil, Ensen, Esch, Feldkassel, Finkenberg, Flittard, Fühlingen, Godorf, Gremberghoven,
+    Grengel, Hahnwald, Heimersdorf, Hochkirchen, Holweide, Humboldt/Gremberg, Höhenberg, Höhenhaus, Höningen, Immendorf,
+    Junkersdorf, Kalk, Klettenberg, Langel, Libur, Lind, Lindenthal, Lindweiler, Longerich, Lövenich, Marienburg, Marsdorf,
+    Mauenheim, Merheim, Merkenich, Meschenich, Mülheim, Müngersdorf, Neubrück, Neuehrenfeld, Niehl, Nippes, Ossendorf, Ostheim,
+    Pesch, Poll, Porz, Porz-Langel, Raderberg, Raderthal, Rath/Heumar, Rheinkassel, Riehl, Rodenkirchen, Roggendorf,
+    Roggendorf/Thenhoven, Rondorf, Seeberg, Stammheim, Sülz, Sürth, Urbach, Vingst, Vogelsang, Volkhoven/Weiler, Wahn, Wahnheide,
+    Weiden, Weidenpesch, Weiß, Westhoven, Widdersdorf, Worringen, Zollstock, Zündorf`.split(/,\s+/),
+  Bonn: `Auerberg, Bad Godesberg, Bechlinghoven, Beuel, Brüser Berg, Buschdorf, Dottendorf, Dransdorf, Duisdorf, Endenich, Friesdorf,
+    Geislar, Graurheindorf, Gronau, Hardtberg, Heiderhof, Hochkreuz, Hoholz, Holtorf, Holzlar, Ippendorf, Kessenich, Lannesdorf,
+    Lengsdorf, Lessenich, Lessenich/Meßdorf, Limperich, Medinghoven, Mehlem, Muffendorf, Niederholtorf, Oberkassel, Pennenfeld, Plittersdorf,
+    Poppelsdorf, Pützchen, Ramersdorf, Röttgen, Rüngsdorf, Schwarzrheindorf, Schweinheim, Tannenbusch, Ückesdorf, Venusberg,
+    Vilich, Vilich-Müldorf, Vilich-Rheindorf`.split(/,\s+/),
+};
 const STRASSE = /^(Am|An|Auf|Im|In|Unter|Zum|Zur) |str\b|straße|platz|weg|allee|ring|gasse|gürtel|damm|ufer/i;
-const MEHRFACH = ['Berliner Str.', 'Frankfurter Str.', 'Hauptstr.', 'Mauspfad'];
-function haltestelle(name) {
-  const kurz = (name ?? 'unbekannt').replace(/^(Köln|Berlin|München|Stuttgart|Frankfurt( \(Main\)| am Main)?|Bielefeld|Bi-[^, ]+),? /, '').replace(' (Berlin)', '');
-  if (!name?.startsWith('Köln ')) return kurz;
-  const [viertel] = kurz.split(' '), rest = kurz.slice(viertel.length + 1);
-  if (!VIERTEL.has(viertel) || MEHRFACH.includes(rest)) return kurz;
-  return rest.includes(viertel) || STRASSE.test(rest) ? rest : kurz;
+const MEHRFACH = ['Berliner Str.', 'Frankfurter Str.', 'Hauptstr.', 'Mauspfad', 'Sportplatz'];
+function ohneStadt(name) {
+  const kurz = (name ?? 'unbekannt').replace(/^((Köln|Bonn|Berlin|München|Stuttgart|Nürnberg|Frankfurt( \(Main\)| am Main)?),? |Nürnberg-(?=[A-ZÄÖÜ])|Nürnb\. |(Bielefeld|Bi-[^, ]+),? )/, '').replace(/ \((Berlin|b Nürnberg)\)/, '');
+  if (/^(Nord|Süd|Ost|West)(ost|west)?$/.test(kurz)) return name; // „Ost“ allein sagt nichts
+  const liste = VIERTEL[name?.split(' ')[0]] ?? [], viertel = liste.find(v => kurz.startsWith(`${v} `)), rest = kurz.slice(viertel?.length + 1);
+  if (!viertel || MEHRFACH.includes(rest)) return kurz;
+  return rest.includes(viertel) || liste.some(v => rest.startsWith(`${v} `)) || (STRASSE.test(rest) && !rest.startsWith('Bf')) ? rest : kurz;
 }
+// Sehr lange Wörter dürfen vor ihrem letzten Teil umbrechen, sonst steht das „t“ von „Forschungsgemeinschaft“ allein in der nächsten Zeile
+const trennbar = name => name.replace(/[A-Za-zÄÖÜäöüß]{17,}/g, w => w.replace(
+  /(.{6,})(allee|anlage|anstalt|brücke|gemeinschaft|halle|haus|hof|kirche|klinikum|platz|schule|siedlung|stadion|str|werk|zentrum)/i, '$1\u00ad$2'));
+const haltestelle = name => trennbar(ohneStadt(name));
 
-// Städte, für die Transitous nachweislich Echtzeitdaten liefert (geprüft am 19.12.2026, München am 22.12.2026).
+// Städte, für die Transitous nachweislich Echtzeitdaten liefert (geprüft am 19.12.2026, München am 22.12.2026,
+// Bonn und Nürnberg am 28.12.2026).
 // Bielefeld läuft nur nach Fahrplan (live: false), weil moBiel kaum Live-Daten liefert (geprüft am 22.12.2026).
 // leihrad: ein Anbieter je Stadt, dessen Daten offen sind. liste ist die Adresse seiner Listen, * steht für ihren Namen.
-// Alter und Preis laut den Seiten der Anbieter (Stand 27.12.2026). In Stuttgart startet erst 2027 wieder einer.
+// Alter und Preis laut den Seiten der Anbieter (Stand 27. und 28.12.2026). In Stuttgart startet erst 2027 wieder einer.
 const NEXTBIKE = 'https://gbfs.nextbike.net/maps/gbfs/v2';
 const STAEDTE = [
   {
@@ -942,6 +954,10 @@ const STAEDTE = [
   {
     id: 'bielefeld', name: 'Bielefeld', betrieb: 'moBiel', land: 'NW', mitte: [52.022, 8.533], live: false,
     leihrad: { name: 'meinSiggi-Rad', liste: `${NEXTBIKE}/nextbike_dg/de/*.json`, alter: 'ab 16\u00a0Jahren', preis: 'Ohne Abo kosten 15 Minuten 1\u00a0€.' },
+  },
+  {
+    id: 'bonn', name: 'Bonn', betrieb: 'SWB', land: 'NW', mitte: [50.735, 7.1],
+    leihrad: { name: 'Welo', liste: `${NEXTBIKE}/nextbike_wa/de/*.json`, alter: 'ab 18\u00a0Jahren', preis: 'Mit VRS-Abo oder Deutschlandticket sind 30 Minuten je Fahrt frei, sonst kosten 15 Minuten 1\u00a0€.' },
   },
   {
     id: 'frankfurt', name: 'Frankfurt', betrieb: 'VGF', land: 'HE', mitte: [50.112, 8.683],
@@ -954,6 +970,10 @@ const STAEDTE = [
   {
     id: 'muenchen', name: 'München', betrieb: 'MVG', land: 'BY', mitte: [48.137, 11.575],
     leihrad: { name: 'MyRadl', liste: `${NEXTBIKE}/nextbike_ml/de/*.json`, alter: 'unter\u00a018 nur mit Elternkonto', preis: 'Mit einem Abo von MVG oder MVV sind 30 Minuten je Fahrt frei, sonst kosten sie 1\u00a0€.' },
+  },
+  {
+    id: 'nuernberg', name: 'Nürnberg', betrieb: 'VAG', land: 'BY', mitte: [49.454, 11.077],
+    leihrad: { name: 'VAG_Rad', liste: `${NEXTBIKE}/nextbike_dv/de/*.json`, alter: 'ab 18\u00a0Jahren', preis: 'In der App NürnbergMOBIL kostet die Fahrt 10\u00a0Cent und dazu 10\u00a0Cent je Minute, über nextbike mehr.' },
   },
   { id: 'stuttgart', name: 'Stuttgart', betrieb: 'SSB', land: 'BW', mitte: [48.777, 9.18] },
 ];
@@ -1382,8 +1402,8 @@ function naechster(liste, [breite, laenge]) {
   }
   return bester;
 }
-// Ohne Kürzel, die auf keinem Schild stehen: „(H) Weiden Zentrum“ in Köln, „Jelbi U Mierendorffplatz (CHA/MI)“ in Berlin
-const stationsname = s => s.name.replace(/\(([HRr] ?|Mobilitätsstation|Abstellfläche Mikromobilität|[A-Z]{3}\/[A-Z\d]+)\)/g, '').replace(/\s+/g, ' ').trim();
+// Ohne Kürzel, die auf keinem Schild stehen: „(H) Weiden Zentrum“ in Köln, „Jelbi U Mierendorffplatz (CHA/MI)“ in Berlin, „Bonn - Hauptbahnhof (E-DLS)“
+const stationsname = s => trennbar(s.name.replace(/^(Bonn ?- ?|Rückgabepunkt: |wbg bewegt\.wohnen [-–] )+|\(([HRr] ?|Mobilitätsstation|Abstellfläche Mikromobilität|E-DLS|virtuell|[A-Z]{3}\/[A-Z\d]+)\)/g, '').replace(/[\s_]+/g, ' ').trim());
 
 // Mit dem nächsten freien Leihrad: hinlaufen, fahren, abgeben und von einer Station weiterlaufen.
 // In den Flexzonen darf man es am Ziel abstellen, überall sonst nur an Stationen. Es gilt die erste Zone, in der das Ziel liegt.
@@ -1420,7 +1440,7 @@ async function leihweg(von, nach, { liste }, tempo) {
     ],
     abgabe: station ? `Gib es an der Station ${ab} ab, woanders am Ziel kostet das extra.`
       : /pink/i.test(zone.name) ? 'Gib es am Ziel an einer Hauptstraße ab, in Nebenstraßen kostet das extra.' // Köln
-        : /charge/i.test(zone.name) ? 'Gib es am Ziel an der Straße ab, das kostet dort 1\u00a0€ extra, an einer Station nicht.' // Berlin
+        : /charge|conv/i.test(zone.name) ? 'Gib es am Ziel an der Straße ab, das kostet dort 1\u00a0€ extra, an einer Station nicht.' // Berlin, Bonn
           : 'Abgeben kannst du es am Ziel an der Straße, aber nicht im Park.',
     leihen: /^https:\/\/(nxtb\.it|app\.nextbike\.net|www\.callabike\.de)\//.test(link)
       ? { text: `Dieses Rad bei ${link.includes('callabike') ? 'Call a Bike' : 'nextbike'} öffnen`, url: link } : null,
@@ -1473,11 +1493,13 @@ function kaputt(l) {
   return !l.realTime && (ab !== ms(l.scheduledStartTime) || an !== ms(l.scheduledEndTime));
 }
 
+// Nürnberg meldet Busse und U-Bahnen als Straßenbahn (Stand 28.12.2026). Der Betreiber verrät, was wirklich fährt.
+const ART = { 'Bus Nürnberg': 'BUS', 'U-Bahn Nürnberg': 'SUBWAY' };
 // hin: Fußweg zur Haltestelle in s, ab und eta in ms. Null, wenn die Verbindung ausfällt, kaputt ist oder nur aus Fußweg besteht
 function alsFahrt(it) {
   const i = it.legs.findIndex(l => l.mode !== 'WALK');
   if (i < 0 || it.legs.some(l => l.cancelled || kaputt(l))) return null;
-  const fahrten = it.legs.filter(l => l.mode !== 'WALK');
+  const fahrten = it.legs.filter(l => l.mode !== 'WALK').map(l => ({ ...l, mode: ART[l.agencyName] ?? l.mode }));
   return { hin: it.legs.slice(0, i).reduce((a, l) => a + l.duration, 0), ab: ms(fahrten[0].startTime), eta: ms(it.endTime), fahrten };
 }
 
@@ -1537,7 +1559,7 @@ function spaetestens({ beginn, um, morgen }, { fuss, rad, fahrt, fehler }, jetzt
   };
 }
 
-const strecke = m => (m < 1000 ? `${Math.round(m / 10) * 10} m` : km(m));
+const strecke = m => (m < 1000 ? `${Math.round(m / 10) * 10}\u00a0m` : km(m));
 const fussweg = (fuss, pos) => ({ zeilen: [['Direkt zum Ziel', strecke(fuss.m)]], maps: { text: 'Route in Google Maps', url: route(pos) } });
 const radweg = (rad, pos) => ({
   zeilen: [[`Direkt zum Ziel, ${km(rad.m)}`, min(rad.s)], ['Auf- und abschließen', min(RAD_ZUSCHLAG_S)]],
