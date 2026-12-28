@@ -949,23 +949,23 @@ const NEXTBIKE = 'https://gbfs.nextbike.net/maps/gbfs/v2';
 const STAEDTE = [
   {
     id: 'berlin', name: 'Berlin', betrieb: 'BVG', land: 'BE', mitte: [52.52, 13.405],
-    leihrad: { name: 'nextbike', liste: `${NEXTBIKE}/nextbike_bn/de/*.json`, alter: 'ab 18\u00a0Jahren', preis: 'Ohne Abo kosten 15 Minuten 1,50\u00a0€.' },
+    leihrad: { name: 'nextbike', liste: `${NEXTBIKE}/nextbike_bn/de/*.json`, alter: 'ab\u00a018\u00a0Jahren', preis: 'Ohne Abo kosten 15 Minuten 1,50\u00a0€.' },
   },
   {
     id: 'bielefeld', name: 'Bielefeld', betrieb: 'moBiel', land: 'NW', mitte: [52.022, 8.533], live: false,
-    leihrad: { name: 'meinSiggi-Rad', liste: `${NEXTBIKE}/nextbike_dg/de/*.json`, alter: 'ab 16\u00a0Jahren', preis: 'Ohne Abo kosten 15 Minuten 1\u00a0€.' },
+    leihrad: { name: 'meinSiggi-Rad', liste: `${NEXTBIKE}/nextbike_dg/de/*.json`, alter: 'ab\u00a016\u00a0Jahren', preis: 'Ohne Abo kosten 15 Minuten 1\u00a0€.' },
   },
   {
     id: 'bonn', name: 'Bonn', betrieb: 'SWB', land: 'NW', mitte: [50.735, 7.1],
-    leihrad: { name: 'Welo', liste: `${NEXTBIKE}/nextbike_wa/de/*.json`, alter: 'ab 18\u00a0Jahren', preis: 'Mit VRS-Abo oder Deutschlandticket sind 30 Minuten je Fahrt frei, sonst kosten 15 Minuten 1\u00a0€.' },
+    leihrad: { name: 'Welo', liste: `${NEXTBIKE}/nextbike_wa/de/*.json`, alter: 'ab\u00a018\u00a0Jahren', preis: 'Mit VRS-Abo oder Deutschlandticket sind 30 Minuten je Fahrt frei, sonst kosten 15 Minuten 1\u00a0€.' },
   },
   {
     id: 'frankfurt', name: 'Frankfurt', betrieb: 'VGF', land: 'HE', mitte: [50.112, 8.683],
-    leihrad: { name: 'Call a Bike', liste: 'https://api.mobidata-bw.de/sharing/gbfs/v2/callabike/*', alter: 'ab 18\u00a0Jahren', preis: 'Ohne Abo kostet die Fahrt 1\u00a0€ und dazu 12\u00a0Cent je Minute.' },
+    leihrad: { name: 'Call a Bike', liste: 'https://api.mobidata-bw.de/sharing/gbfs/v2/callabike/*', alter: 'ab\u00a018\u00a0Jahren', preis: 'Ohne Abo kostet die Fahrt 1\u00a0€ und dazu 12\u00a0Cent je Minute.' },
   },
   {
     id: 'koeln', name: 'Köln', betrieb: 'KVB', land: 'NW', mitte: [50.94, 6.96],
-    leihrad: { name: 'KVB-Rad', liste: `${NEXTBIKE}/nextbike_kg/de/*.json`, alter: 'ab 16\u00a0Jahren', preis: 'Mit KVB-Abo oder Schülerticket sind ab 16 Jahren 30 Minuten je Fahrt frei.' },
+    leihrad: { name: 'KVB-Rad', liste: `${NEXTBIKE}/nextbike_kg/de/*.json`, alter: 'ab\u00a016\u00a0Jahren', preis: 'Mit KVB-Abo oder Schülerticket sind ab 16 Jahren 30 Minuten je Fahrt frei.' },
   },
   {
     id: 'muenchen', name: 'München', betrieb: 'MVG', land: 'BY', mitte: [48.137, 11.575],
@@ -973,7 +973,7 @@ const STAEDTE = [
   },
   {
     id: 'nuernberg', name: 'Nürnberg', betrieb: 'VAG', land: 'BY', mitte: [49.454, 11.077],
-    leihrad: { name: 'VAG_Rad', liste: `${NEXTBIKE}/nextbike_dv/de/*.json`, alter: 'ab 18\u00a0Jahren', preis: 'In der App NürnbergMOBIL kostet die Fahrt 10\u00a0Cent und dazu 10\u00a0Cent je Minute, über nextbike mehr.' },
+    leihrad: { name: 'VAG_Rad', liste: `${NEXTBIKE}/nextbike_dv/de/*.json`, alter: 'ab\u00a018\u00a0Jahren', preis: 'In der App NürnbergMOBIL kostet die Fahrt 10\u00a0Cent und dazu 10\u00a0Cent je Minute, über nextbike mehr.' },
   },
   { id: 'stuttgart', name: 'Stuttgart', betrieb: 'SSB', land: 'BW', mitte: [48.777, 9.18] },
 ];
@@ -1433,7 +1433,7 @@ async function leihweg(von, nach, { liste }, tempo) {
   return {
     s: hin.s + fahrt.s + weiter.s + LEIH_ZUSCHLAG_S,
     zeilen: [
-      [an ? `Zum Rad an der Station ${stationsname(an)}` : 'Zum nächsten freien Rad', min(hin.s)],
+      [an ? `Zum Rad an der Station ${stationsname(an)}` : 'Zum nächsten freien Rad', hin.s < 30 ? 'unter 1\u00a0min' : min(hin.s)],
       ['Ausleihen und abgeben', min(LEIH_ZUSCHLAG_S)],
       [`Mit dem Rad ${station ? `bis zur Station ${ab}` : 'zum Ziel'}, ${km(fahrt.m)}`, min(fahrt.s)],
       ...(weiter.s >= 30 ? [['Zu Fuß zum Ziel', min(weiter.s)]] : []),
