@@ -108,6 +108,8 @@ export function Kasten({ children, style }) {
 // Eine Zeile zum Antippen: Symbol, Text, Wert und Pfeil
 // Bei sehr großer Schrift ist neben dem Titel kein Platz mehr, dann steht alles untereinander
 export const useGross = () => useWindowDimensions().fontScale > 1.5;
+// Dann bekommen auch lange Schulnamen eine Trennstelle, sonst bricht „Liebfrauenschule“ irgendwo im Wort um
+export const trennbar = name => name.replace(/([a-zäöüß]{7,})(schule|gymnasium|straße|zentrum|stufe|liche)/gi, '$1\u00ad$2');
 export function Zeile({ name, titel, wert, klein, tun, ende = 'rechts', ...p }) {
   const F = useFarben(), gross = useGross();
   return (

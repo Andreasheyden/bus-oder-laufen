@@ -4,7 +4,7 @@ import { FlatList, Image, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { angeheftet, inEinfuehrung, tippt, tu, z } from './ablauf';
 import { meldung, zeitIn } from './ansicht';
-import { Druck, Eingabe, Kasten, Klein, Knopf, S, Stark, Tipp, Zeichen } from './Bausteine';
+import { Druck, Eingabe, Kasten, Klein, Knopf, S, Stark, Tipp, Zeichen, trennbar, useGross } from './Bausteine';
 import { PULS, sanft, useRuhe } from './bewegung';
 import { Kleinbild } from './Buehne';
 import { useFarben } from './farben';
@@ -59,12 +59,12 @@ export function Zuhausefeld({ fertig, feld }) {
 
 // ---- Schule: eine lange Liste, darum wächst sie erst beim Rollen ----
 const Schulzeile = memo(function Schulzeile({ s, an, stern, erste, letzte }) {
-  const F = useFarben(), ruhe = useRuhe(), g = useGroesse(24), ecke = (oben, r) => ({ [`border${oben}LeftRadius`]: r, [`border${oben}RightRadius`]: r });
+  const F = useFarben(), ruhe = useRuhe(), gross = useGross(), g = useGroesse(24), ecke = (oben, r) => ({ [`border${oben}LeftRadius`]: r, [`border${oben}RightRadius`]: r });
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', marginHorizontal: 16, backgroundColor: an ? F.goldsoft : F.kasten }, erste ? ecke('Top', 12) : { borderTopWidth: 1, borderTopColor: F.line }, letzte && ecke('Bottom', 12)]}>
       <Druck tief={0.985} onPress={() => tu.schule(s)} accessibilityLabel={`${s.n}, ${s.a}`} accessibilityState={{ selected: an }} style={[S.zeile, { flex: 1, paddingRight: 8 }]}>
         {LOGOS[s.l] ? <Image source={LOGOS[s.l]} resizeMode="contain" style={{ width: g, height: g, borderRadius: 4, backgroundColor: '#ffffff' }} /> : <Zeichen name="ranzen" farbe={F.ink} />}
-        <View style={S.wtext}><Stark>{s.n}</Stark><Klein>{s.a}</Klein></View>
+        <View style={S.wtext}><Stark>{gross ? trennbar(s.n) : s.n}</Stark><Klein>{s.a}</Klein></View>
       </Druck>
       <Druck onPress={() => tu.stern(s)} accessibilityLabel={`${s.n} oben in der Liste zeigen`} accessibilityState={{ selected: stern }} style={{ width: 48, height: 48, marginRight: 2, alignItems: 'center', justifyContent: 'center' }}>
         <Animated.View key={stern} style={stern && !ruhe ? PULS : null}><Zeichen name="stern" farbe={stern ? F.goldink : F.ink2} fuellung={stern ? '#e3b93f' : undefined} /></Animated.View>

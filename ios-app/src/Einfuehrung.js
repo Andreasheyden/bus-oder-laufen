@@ -6,7 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Staedte, Zuhausefeld } from './Auswahl';
 import { eStadtWahl, eWeiter, male, oeffne, tu, z } from './ablauf';
 import { meldung, zeitIn } from './ansicht';
-import { Druck, Fliess, Klein, Knopf, S, Stark, Tipp, Titel, Zeichen } from './Bausteine';
+import { Druck, Fliess, Klein, Knopf, S, Stark, Tipp, Titel, Zeichen, trennbar, useGross } from './Bausteine';
 import { fuehle, istRuhe } from './bewegung';
 import { Kleinbild, Vordergrund } from './Buehne';
 import { useFarben } from './farben';
@@ -45,7 +45,7 @@ export function Schritt2() {
 }
 
 export function Schritt3({ feld }) {
-  const F = useFarben(), { eSchule, suche } = z, sucht = suche.laeuft === 'suche', letzter = z.schritte === 3;
+  const F = useFarben(), gross = useGross(), { eSchule, suche } = z, sucht = suche.laeuft === 'suche', letzter = z.schritte === 3;
   return (
     <>
       <View style={S.gruppe}><Titel>Zuhause und Schule</Titel><Fliess>Dann schlägt dir die App gleich das passende Ziel vor. Beides ist freiwillig und lässt sich später ändern.</Fliess></View>
@@ -54,7 +54,7 @@ export function Schritt3({ feld }) {
         <Stark>Deine Schule</Stark>
         <View style={{ flexDirection: 'row', gap: 8 }}>
           <Druck onPress={() => oeffne('schule')} accessibilityLabel={eSchule ? `Schule ändern, ${schulname(eSchule)}` : 'Schule auswählen'} style={[S.reihe, { flex: 1, minHeight: 56, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 12, borderWidth: 2, borderColor: F.ink, backgroundColor: F.card }]}>
-            <Zeichen name="ranzen" farbe={F.ink} /><Fliess style={[S.wtext, { color: F.ink }]}>{eSchule ? schulname(eSchule) : 'Schule auswählen'}</Fliess><Zeichen name="rechts" farbe={F.blass} gross={20} />
+            <Zeichen name="ranzen" farbe={F.ink} /><Fliess maxFontSizeMultiplier={2} style={[S.wtext, { color: F.ink }]}>{!eSchule ? 'Schule auswählen' : gross ? trennbar(schulname(eSchule)) : schulname(eSchule)}</Fliess><Zeichen name="rechts" farbe={F.blass} gross={20} />
           </Druck>
           {eSchule && <Druck onPress={tu.eschuleweg} accessibilityLabel="Schule entfernen" style={{ width: 56, minHeight: 56, borderRadius: 12, borderWidth: 2, borderColor: F.line, alignItems: 'center', justifyContent: 'center' }}><Zeichen name="kreuz" farbe={F.ink} gross={20} /></Druck>}
         </View>

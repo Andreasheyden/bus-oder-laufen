@@ -138,7 +138,8 @@ function Kopf({ hell, zeit, b }) {
 }
 
 // ---- Wege: Antippen wählt den Weg fürs Verschicken und klappt die Schritte auf ----
-const Schalter = ({ an, name, tun }) => { const F = useFarben(); return <Switch value={an} onValueChange={tun} accessibilityLabel={name} trackColor={{ false: F.leer, true: F.dunkel ? '#e3b93f' : '#2e9e5b' }} ios_backgroundColor={F.leer} />; };
+// Ohne alignSelf setzt React Native den Schalter an den oberen Rand der Zeile
+const Schalter = ({ an, name, tun }) => { const F = useFarben(); return <Switch style={{ alignSelf: 'center' }} value={an} onValueChange={tun} accessibilityLabel={name} trackColor={{ false: F.leer, true: F.dunkel ? '#e3b93f' : '#2e9e5b' }} ios_backgroundColor={F.leer} />; };
 export function Erinnerung({ karte, eingerueckt }) {
   const F = useFarben(), an = z.erinnerung && (!karte || z.erinnerung.id === karte.fahrtId);
   const titel = karte ? 'Ans Losgehen erinnern' : `Erinnerung um ${uhr(z.erinnerung.um)} Uhr`, klein = !karte ? z.erinnerung.fahrt : an ? `Um ${uhr(z.erinnerung.um)} Uhr, dazu ein Countdown auf dem Sperrbildschirm` : 'Mitteilung und Countdown auf dem Sperrbildschirm';

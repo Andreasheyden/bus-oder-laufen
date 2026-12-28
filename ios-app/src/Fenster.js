@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { einfuehrung, male, oeffne, radwahl, tippt, tu, z, zu, zurueck } from './ablauf';
 import { meldung } from './ansicht';
 import { Schulen, Staedte, Vorschlaege, Zuhausefeld } from './Auswahl';
-import { Druck, Eingabe, Fliess, Kasten, Klein, Knopf, S, Segment, Stark, Tipp, Ueberschrift, Wort, Zeichen, Zeile, useGross } from './Bausteine';
+import { Druck, Eingabe, Fliess, Kasten, Klein, Knopf, S, Segment, Stark, Tipp, Ueberschrift, Wort, Zeichen, Zeile, trennbar, useGross } from './Bausteine';
 import { sanft, useRuhe } from './bewegung';
 import { AUSGESCHALTET } from './erinnerung';
 import { ImFenster, useFarben } from './farben';
@@ -19,7 +19,7 @@ const TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag'];
 const beginnKurz = () => (!z.beginne.some(Boolean) ? 'Eintragen' : z.beginne.every(b => b === z.beginne[0]) ? z.beginne[0] : 'Je Wochentag');
 
 function Einstellungen() {
-  const F = useFarben(), rad = radwahl(), { leihrad } = z.stadt;
+  const F = useFarben(), gross = useGross(), rad = radwahl(), { leihrad } = z.stadt;
   const text = { nein: 'Vergleicht nur Bus, Bahn und Fußweg', dabei: 'Vergleicht auch den Weg mit deinem Rad', leihrad: `Vergleicht auch mit dem nächsten freien ${leihrad?.name}, ${leihrad?.alter}` }[rad];
   return (
     <>
@@ -32,7 +32,7 @@ function Einstellungen() {
       </Kasten>
       <Kasten>
         <Zeile name="uhr" titel="Schulbeginn" wert={beginnKurz()} klein={z.beginne.some(Boolean) && schulfrei(z.stadt.land) ? 'Heute ist schulfrei' : 'Montag bis Freitag'} tun={() => oeffne('beginn')} />
-        <Zeile name="ranzen" titel="Schule" wert={z.schule ? 'Ändern' : 'Auswählen'} klein={z.schule ? schulname(z.schule) : 'Noch keine gewählt'} tun={() => oeffne('schule')} />
+        <Zeile name="ranzen" titel="Schule" wert={z.schule ? 'Ändern' : 'Auswählen'} klein={!z.schule ? 'Noch keine gewählt' : gross ? trennbar(schulname(z.schule)) : schulname(z.schule)} tun={() => oeffne('schule')} />
         <Zeile name="haus" titel="Zuhause" wert={z.zuhause ? 'Ändern' : 'Eingeben'} klein="Nur auf diesem iPhone" tun={() => oeffne('zuhause')} />
         <Zeile name="nadel" titel="Stadt" wert={z.stadt.name} tun={() => oeffne('stadt')} />
       </Kasten>
@@ -143,7 +143,7 @@ function Fest({ fest, children }) { const letzte = useRef(children); useEffect((
 function Blatt({ s, b, hoehe, unten, plan, melde, griff, erste, fest }) {
   const F = useFarben(), ruhe = useRuhe(), { fontScale } = useWindowDimensions(), { titel, knopf = 'Fertig', Inhalt, frei, ab } = SEITEN[s.name], [da, setDa] = useState(erste), kopf = useRef(null);
   useEffect(() => { const t = setTimeout(() => { setDa(true); }, 0), u = setTimeout(() => kopf.current && AccessibilityInfo.sendAccessibilityEvent(kopf.current, 'focus'), 350); return () => { clearTimeout(t); clearTimeout(u); }; }, []);
-  const x = s.lage === 'weg' || !da ? b : s.lage === 'links' ? -0.32 * b : 0;
+  const x = s.lage === 'weg' || !da ? b + 32 : s.lage === 'links' ? -0.32 * b : 0; // 32 mehr als die Breite, sonst bleibt am Rand der Schatten stehen
   return (
     <Animated.View style={[{ position: 'absolute', left: 0, top: 0, width: b, height: hoehe, backgroundColor: F.bg, boxShadow: '-8px 0 24px rgba(0,0,64,0.1)', transform: [{ translateX: x }] }, !ruhe && sanft('transform', 280)]} accessibilityElementsHidden={s.lage !== 'da'} pointerEvents={s.lage === 'da' ? 'auto' : 'none'}>
       <Fest fest={fest}><View style={{ flex: 1 }}>
