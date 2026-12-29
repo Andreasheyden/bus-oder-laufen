@@ -65,6 +65,11 @@ hinlegen() {
 tauschen() {
   local ordner=$1 loeschen='' versuch grund
   shift
+  # Ein doppelter Name ließe das zweite Umbenennen scheitern. Das sähe aus, als ersetze der Server nicht, und die Datei würde gelöscht.
+  if [ -n "$(printf '%s\n' "$@" | sort | uniq -d)" ]; then
+    echo "::error::In der Dateiliste steht ein Name doppelt. Nichts umbenannt."
+    return 1
+  fi
   for versuch in 1 2 3 4; do
     grund=0
     {
@@ -75,6 +80,7 @@ tauschen() {
         echo "rename $datei.neu $datei"
       done
       echo "-rm variablen/index.html" # die frühere Fassung ohne Passwort
+      echo "-rm *.neu" # Reste eines abgerissenen Laufs von Dateien, die nicht mehr in der Liste stehen
     } | strato || grund=$?
     [ $grund != 0 ] || return 0
     # 1 heißt: Der Server lehnt einen Befehl ab. Alles andere liegt an der Verbindung, dann genügt ein neuer Versuch.
@@ -99,7 +105,12 @@ tauschen . "${GEPACKT[@]}" "${DATEIEN[@]}"
 
 if ! online "" > /dev/null; then
   echo "::error::Die Website antwortet nicht. Die vorige .htaccess wird zurückgespielt."
-  echo "put $VORHER .htaccess" | strato
+  # Auch sie nimmt den Weg über .neu. War beim Start keine da, bleibt die neue stehen: Eine leere würde alle Regeln löschen.
+  if [ -s "$VORHER" ]; then
+    cp "$VORHER" "$T/.htaccess"
+    hinlegen . .htaccess | strato
+    tauschen . .htaccess
+  fi
   exit 1
 fi
 
