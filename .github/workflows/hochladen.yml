@@ -31,6 +31,7 @@ concurrency: hochladen
 jobs:
   hochladen:
     name: Website zu STRATO
+    if: github.ref == 'refs/heads/main' # auch von Hand nur main, der Stand von dev gehört auf die Testseite
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

@@ -47,19 +47,55 @@ strato() {
 # Der Zusatz an der Adresse umgeht den Zwischenspeicher von STRATO.
 online() { curl -fsS --compressed --retry 3 --retry-delay 3 --max-time 20 "$SEITE/$1?stand=${GITHUB_RUN_ID:-$$}"; }
 
-# "ls index.html" bricht ab, falls der Zugang nicht im Ordner der Website beginnt.
-{
-  echo "ls index.html"
-  echo "get .htaccess $VORHER"
+# Damit nie eine halbe Datei online steht, kommen erst alle Dateien mit dem Zusatz .neu an (hinlegen), danach werden alle
+# umbenannt (tauschen). Reißt die Verbindung beim Hinlegen ab, bleibt die alte Fassung ganz. testseite.sh nutzt beides mit.
+# Aufruf: hinlegen <Ordner im Webspace> <Datei> …, gibt die SFTP-Befehle aus
+hinlegen() {
+  echo "cd $1"
   echo "lcd $T"
+  shift
   # Immer mit Ziel, denn ohne legt sftp eine Datei aus einem Unterordner in den Hauptordner:
   # Aus variablen/index.php würde so eine zweite Startseite.
-  for datei in "${GEPACKT[@]}" "${DATEIEN[@]}"; do
+  for datei in "$@"; do
     case $datei in */*) echo "-mkdir ${datei%/*}" ;; esac
-    echo "put $datei $datei"
+    echo "put $datei $datei.neu"
   done
-  echo "-rm variablen/index.html" # die frühere Fassung ohne Passwort
+}
+# Aufruf: tauschen <Ordner im Webspace> <Datei> …
+tauschen() {
+  local ordner=$1 loeschen='' versuch grund
+  shift
+  for versuch in 1 2 3 4; do
+    grund=0
+    {
+      # Nach einem Fehlschlag kommen alle noch einmal an, denn einige sind dann schon umbenannt.
+      if [ $versuch = 1 ]; then echo "cd $ordner"; else hinlegen "$ordner" "$@"; fi
+      for datei in "$@"; do
+        [ -z "$loeschen" ] || echo "-rm $datei"
+        echo "rename $datei.neu $datei"
+      done
+      echo "-rm variablen/index.html" # die frühere Fassung ohne Passwort
+    } | strato || grund=$?
+    [ $grund != 0 ] || return 0
+    # 1 heißt: Der Server lehnt einen Befehl ab. Alles andere liegt an der Verbindung, dann genügt ein neuer Versuch.
+    if [ $grund = 1 ] && [ -z "$loeschen" ]; then
+      echo "::notice::Der Server ersetzt beim Umbenennen keine vorhandene Datei. Jede wird jetzt erst gelöscht und gleich danach umbenannt."
+      loeschen=ja
+    fi
+    [ $versuch = 4 ] || sleep 5
+  done
+  echo "::error::Das Umbenennen hat nicht geklappt, online liegen alte und neue Dateien nebeneinander, eine kann fehlen. Bitte gleich noch einmal starten."
+  return 1
+}
+
+# "ls index.html*" bricht ab, falls der Zugang nicht im Ordner der Website beginnt. Der Stern und das Minus vor "get"
+# sind für den Fall, dass ein früherer Lauf genau zwischen Löschen und Umbenennen abgerissen ist.
+{
+  echo "ls index.html*"
+  echo "-get .htaccess $VORHER"
+  hinlegen . "${GEPACKT[@]}" "${DATEIEN[@]}"
 } | strato
+tauschen . "${GEPACKT[@]}" "${DATEIEN[@]}"
 
 if ! online "" > /dev/null; then
   echo "::error::Die Website antwortet nicht. Die vorige .htaccess wird zurückgespielt."
