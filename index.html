@@ -741,7 +741,7 @@ const Buehne = (() => {
     if (schnee !== muetzen) { muetzen = schnee; for (const n of ['rad', 'leihrad']) { const l = strasse.leute[n]; einsetzen(l.e.firstChild, radler(n === 'rad' ? 'class="vo"' : `stroke="${GOLD}"`, schnee)); gelenke(l); } }
   }
 
-  // ---- Sprechblasen: Fragezeichen werden zu Zeiten, der Schnellste kommt zuletzt und in Gold ----
+  // ---- Sprechblasen: Fragezeichen werden zu Zeiten, die Empfehlung kommt zuletzt und in Gold ----
   function blase(traeger, name, text, gold, warte) {
     // Mit Schirm oder Mütze ist die Figur größer, ihr Schild sitzt dann höher
     const alt = traeger.blase, hoehe = `${Math.round(STR + (MASS[name === 'ziel' ? 'halt' : traeger.mass ?? name][2] + (muetzen && /kind|rad/.test(name) ? 6 : 0)) * s + 11)}px`;
@@ -764,7 +764,7 @@ const Buehne = (() => {
     if (!ruhe.matches && !document.hidden) e.animate([{ opacity: 0, scale: 0.4 }, { opacity: 1, scale: 1 }], { duration: 350, delay: warte, easing: 'cubic-bezier(.3,1.6,.5,1)', fill: 'backwards' });
   }
 
-  // Wer steht wo? Reihenfolge von links nach rechts, der Schnellste ganz rechts. bis: So weit reicht der Platz, dicht: ganz an den Rand
+  // Wer steht wo? Reihenfolge von links nach rechts, die Empfehlung ganz rechts. bis: So weit reicht der Platz, dicht: ganz an den Rand
   function aufstellen(wer, bis = b, dicht) {
     const n = wer.length, mass = wer.map(w => MASS[w === 'kind' && kleid === 'schirm' ? 'schirm' : w].map(v => v * s)), x = {};
     if (!n) return x;
@@ -888,7 +888,7 @@ const Buehne = (() => {
 
 const WARTEZEIT_S = 60; // Mindestpuffer an der Haltestelle
 const AN_HALTESTELLE_S = 120; // wer so nah dran ist, braucht keinen Puffer
-const GLEICHSTAND_S = 120; // bis zu diesem Unterschied gewinnt das Einfachere: erst laufen, dann Rad
+const GLEICHSTAND_S = 120; // bis zu diesem Unterschied gewinnt das Einfachere: erst laufen, dann Rad. Vorrang hat, was heute noch pünktlich zur Schule kommt
 const RAD_ZUSCHLAG_S = 120; // auf- und abschließen
 const LEIH_ZUSCHLAG_S = 180; // Leihrad ausleihen und abgeben
 const SCHON_DA_M = 100;
@@ -1100,8 +1100,8 @@ function trenne(ziel, schule, stadt, angeheftet) {
   return { zuhause: ziel, schule: kenntApg ? APG : null };
 }
 
-// Hinweis bei einer Störung, Überschrift und Zeile darunter. Nennt immer Verkehrsbetrieb und Stadt. Ohne ziel ist die Adresssuche
-// gescheitert, die wiederholt sich nicht von selbst.
+// Hinweis bei einer Störung, Überschrift und Zeile darunter. Nennt Verkehrsbetrieb und Stadt, außer wenn das Gerät offline ist.
+// Ohne ziel ist die Adresssuche gescheitert, die wiederholt sich nicht von selbst.
 function hinweis(stadt, art, ziel) {
   if (art === 'offline') return { oben: 'Prüfe deine Internetverbindung', unten: ziel ? 'Die App versucht es automatisch weiter' : 'Danach versuch es bitte noch einmal' };
   const oben = `${stadt.live === false ? 'Fahrplandaten' : 'Echtzeitdaten'} der ${stadt.betrieb} in ${stadt.name} fehlen gerade`;
@@ -1189,9 +1189,9 @@ async function wetter(latitude, longitude) {
   }
 }
 
-// Kann es unterwegs glatt sein? Bei Frost, Schnee und Eisregen, dazu bei Nässe nach einer Frostnacht. Denn der Boden ist länger
-// kalt als die Luft: Am 12.01.2026 fiel in Köln morgens Nieselregen bei 1 °C, davor lag die Nacht unter null.
-const NASS_MS = 3 * 3600000; // so lange nach dem letzten Regen gilt der Boden noch als nass
+// Kann es unterwegs glatt sein? Bei Frost, Schnee und Eisregen, bis 2 °C auch kurz nach Schnee und bei Nässe nach einer Frostnacht.
+// Denn der Boden ist länger kalt als die Luft: Am 12.01.2026 fiel in Köln morgens Nieselregen bei 1 °C, davor lag die Nacht unter null.
+const NASS_MS = 3 * 3600000; // so lange nach dem letzten Regen gilt der Boden noch als nass, und so lange liegt Schnee noch
 function kannGlattSein(lage, jetzt, ankunft = jetzt + 3600000) {
   if (!lage) return false;
   const { grad, code, nass, regen, frost } = lage;
@@ -1543,6 +1543,7 @@ const reichtBis = (plan, fahrt) => plan.itineraries.some(it => {
 });
 // Die letzte Verbindung, mit der man bis zu einem Zeitpunkt da ist. Sie gilt zehn Minuten lang. Verspätet sie sich in der Zeit oder
 // fällt aus, steht das in frisch, dem Fahrplan von jetzt an, den der Vergleich ohnehin abfragt. Das spart eine eigene Abfrage.
+// Reicht frisch nicht bis zu ihr, weil sie noch weit voraus liegt oder der Takt sehr dicht ist, gilt die gemerkte weiter.
 // Gemerkt wird je Ziel und Zeitpunkt: So verdrängen sich der Vergleich für heute und die Erinnerungen für die nächsten Schultage nicht.
 const MERK_MS = 600000, gemerkt = new Map();
 async function spaetesteFahrt(von, bis, ziel, gehen, frisch) {
@@ -1561,7 +1562,7 @@ async function spaetesteFahrt(von, bis, ziel, gehen, frisch) {
 
 // Wann muss man spätestens los, um vor dem Schulbeginn da zu sein? Je Weg, der längste Schlaf zuerst. Was nicht mehr reicht, fehlt.
 // Leihräder fehlen immer, denn bis dahin kann das Rad weg sein.
-const LUFT_MIN = 5; // wie bei „Das wird knapp“
+const LUFT_MIN = 5; // darunter heißt es in schulzeit() „Knapp“
 function spaetestens({ beginn, um, morgen }, { fuss, rad, fahrt, fehler }, jetzt, pos) {
   const bis = um - LUFT_MIN * 60000;
   const wege = [
@@ -1624,7 +1625,7 @@ function puenktlichkeit(fahrt, stadt) {
     : { art: 'spaet', text: `${-diff} min zu früh: ${zeiten}`, kurz: `${-diff} min zu früh` };
 }
 
-// Auf gleicher Höhe gewinnt, was hier weiter vorn steht.
+// Auf gleicher Höhe gewinnt, was hier weiter vorn steht, außer es käme heute zu spät zur Schule und ein anderer Weg nicht.
 const WEGE = { fuss: 'zu Fuß', rad: 'mit dem Rad', fahrt: 'mit Bus oder Bahn', leihrad: 'mit dem Leihrad' };
 
 // Ergebnis und Fehler getrennt, damit ein Ausfall nicht alles mitreißt. Was beim Lesen der Antwort scheitert, zählt als fehlerhafte Daten.
@@ -1792,7 +1793,7 @@ const { ruhe } = Buehne; // möchte weniger Bewegung
 const ALLE_MS = 120000; // Zeiten auffrischen, solange die App offen ist
 const HOECHSTENS = 10; // danach erst wieder nach Knopfdruck oder erneutem Öffnen
 const PAUSE_MS = 1800000; // nach einer halben Stunde neu vorschlagen, wohin es geht
-const ANDERES_MS = 14400000; // ein anderes Ziel gilt länger: Erst nach vier Stunden Pause weicht es dem Vorschlag
+const ANDERES_MS = 14400000; // ein anderes Ziel gilt länger: Erst nach vier Stunden Pause weicht es dem Vorschlag, und nur, wenn eine Schule gespeichert ist
 
 function lade(schluessel) {
   try { return JSON.parse(localStorage.getItem(schluessel)); } catch { return null; }
@@ -1989,7 +1990,7 @@ function bild() {
   if (phase === 'pw') return { held: { k: 'warten', titel: 'Wer ist zuerst da?', warten: true }, buehne: { ...ort, art: 'warten', laeuft: true, figuren: RENNER() } };
   if (!e) return ohneErgebnis(ort);
 
-  const figuren = [...e.karten].reverse().filter(k => k.eta !== '–').map(k => ({ wer: wer(k), text: e.veraltet ? '' : k.eta, gold: k.empfohlen })); // der Schnellste steht vorn
+  const figuren = [...e.karten].reverse().filter(k => k.eta !== '–').map(k => ({ wer: wer(k), text: e.veraltet ? '' : k.eta, gold: k.empfohlen })); // die Empfehlung steht vorn
   const art = istZiel(zuhause) ? 'heim' : 'normal', k = empfehlung(e), s = stand(k), plan = planMorgen();
   if (e.da) return { held: { k: 'da', titel: 'Du bist schon', zahl: 'da!', dazu: 'Dein Ziel ist weniger als 100 m entfernt' }, buehne: { ...ort, art: 'da', figuren: [{ wer: 'kind' }], ziel: ziel.schule ? 'schule' : istZiel(zuhause) ? 'haus' : 'fahne' } };
   if (e.veraltet) return { held: { k: 'alt', titel: 'Nicht mehr aktuell', zahl: e.stand, dazu: fehlschlaege ? 'letzter Stand, die App versucht es weiter' : 'letzter Stand, tippe auf Aktualisieren' }, buehne: { ...ort, art, figuren } };
@@ -2371,7 +2372,7 @@ function aufraeumen() {
 fenster.addEventListener('cancel', e => { e.preventDefault(); zurueck(); });
 fenster.addEventListener('close', () => { if (stapel.length) { stapel = []; aufraeumen(); nachher(); } }); // wenn der Browser es selbst schließt
 
-// Nach dem Schließen rechnen, falls sich etwas geändert hat
+// Nach dem Schließen rechnen, falls sich etwas geändert hat oder der Vorschlag nach langer Pause noch aussteht
 function nachher() {
   const { vorher } = geaendert, spaeter = vorschlagOffen;
   geaendert.vorher = null; vorschlagOffen = false;
@@ -2444,7 +2445,8 @@ function trageEin(z, text = '') {
   if (inEinfuehrung()) eHeim(true);
   maleFeld();
 }
-// Sperrt die Knöpfe, bis tun fertig ist. Fehler stehen danach unter dem Feld.
+// Sperrt die Knöpfe, bis tun fertig ist, in der Einführung auch die Schulzeile: Schließt sich die Schulliste, bricht das die Suche ab.
+// Fehler stehen danach unter dem Feld.
 async function arbeite(was, tun) {
   if (suche.laeuft) return;
   const nr = ++arbeitNr, gilt = () => nr === arbeitNr;
@@ -2622,7 +2624,8 @@ function abbrechen() {
   geheIn('pd');
 }
 
-// Zeiten auffrischen, ohne etwas umzubauen: Die Straße läuft, alles bleibt stehen, neue Zeiten rollen ein
+// Zeiten auffrischen, ohne etwas umzubauen: Die Straße läuft, alles bleibt stehen, neue Zeiten rollen ein.
+// Steht nur eine Panne da, etwa weit weg oder kein Standort, rechnet die App von selbst erst neu, wenn man nach langer Pause zurückkommt.
 async function auffrischen(vonHand = false) {
   if (aktiv || !ziel || inEinfuehrung() || phase === 'pz' || (!vonHand && !ergebnis && !fehlschlaege && !(panne && Date.now() - letzterVersuch > PAUSE_MS))) return;
   if (!vonHand && runden >= (fehlschlaege ? 30 : HOECHSTENS)) {
@@ -2809,7 +2812,7 @@ addEventListener('resize', () => {
 });
 document.fonts?.ready.then(() => male()); // die Schrift kann den Text höher oder breiter machen
 
-// „Über die App“ verweist auf ./#einfuehrung
+// „Über die App“ und die Hilfe verweisen auf ./#einfuehrung
 function neustart() {
   if (location.hash !== '#einfuehrung') return false;
   history.replaceState(null, '', location.pathname);
