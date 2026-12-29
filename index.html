@@ -1829,6 +1829,7 @@ let beginne = beginnzeiten(lade('beginnzeiten'), lade('beginn')); // Schulbeginn
 
 let ergebnis = null, letzterVersuch = 0, runden = 0;
 let vorschlagOffen = false; // der Vorschlag nach langer Pause steht noch aus, weil ein Fenster offen war
+let ungemerkt = null; // ein anderes Ziel, dessen Weg noch nicht zustande kam
 let stoerung = null; // { art, ziel } oder null
 let panne = null; // Fehler ohne Störung, etwa kein Standort
 let fehlschlaege = 0;
@@ -2563,7 +2564,7 @@ async function vergleicheNeu(wohin, { automatisch = false } = {}) {
     if (nr !== laufNr) return;
     await genug();
     if (nr !== laufNr) return;
-    letzterVersuch = Date.now(); runden = 0; panne = null;
+    letzterVersuch = Date.now(); runden = 0; panne = null; ungemerkt = null;
     if (zielart() === 'anderes') { letzte = merkeZiel(letzte, ziel); merke(fuerStadt('letzte'), letzte); }
     melde(neu.stoerung, ziel);
     ergebnis = neu;
@@ -2571,7 +2572,7 @@ async function vergleicheNeu(wohin, { automatisch = false } = {}) {
     if (nr !== laufNr) return;
     await genug();
     if (nr !== laufNr) return;
-    letzterVersuch = Date.now(); runden = 0; fehlschlaege = 0;
+    letzterVersuch = Date.now(); runden = 0; fehlschlaege = 0; ungemerkt = zielart() === 'anderes' ? ziel : null;
     if (e.art) { melde(e.art, ziel); panne = null; } else { stoerung = null; panne = e; }
     // Alte Zeiten nur behalten, wenn sie zu diesem Ziel gehören, und dann als veraltet
     ergebnis = (e.art || e.ort) && steht && alt.ergebnis?.ziel === ziel.name ? alsVeraltet(alt.ergebnis) : null;
@@ -2616,8 +2617,8 @@ async function auffrischen(vonHand = false) {
     if (nr !== laufNr) return;
     await new Promise(ok => setTimeout(ok, ruhe.matches ? 0 : Math.max(0, seit + 700 - Date.now())));
     if (nr !== laufNr) return;
-    // Kam der Weg zu einem anderen Ziel nach einer Panne erst jetzt zustande, gehört es wie in vergleicheNeu zu den letzten Zielen.
-    if (!ergebnis && zielart() === 'anderes') { letzte = merkeZiel(letzte, ziel); merke(fuerStadt('letzte'), letzte); }
+    // Kam der Weg zu einem anderen Ziel nach einer Störung oder Panne erst jetzt zustande, gehört es wie in vergleicheNeu zu den letzten Zielen.
+    if (ziel === ungemerkt) { letzte = merkeZiel(letzte, ziel); merke(fuerStadt('letzte'), letzte); ungemerkt = null; }
     melde(neu.stoerung, ziel); panne = null; ergebnis = neu; geklappt = !neu.stoerung;
   } catch (f) {
     if (nr !== laufNr) return;
