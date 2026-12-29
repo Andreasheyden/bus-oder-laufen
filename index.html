@@ -1216,7 +1216,7 @@ function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000, mitRad = false,
   const kleidung = mitRad ? ' Denk an eine Regenjacke.' : ' Denk an Schirm oder Jacke.';
   const hinweis = (bald ? ` ${wann} kann es ${schnee ? 'schneien' : 'regnen'}.` : '')
     + (glatt ? ` Es kann glatt sein${mitRad && !empfohlen ? ', lass das Rad besser stehen' : ''}.` : '')
-    + ((nass || bald) && !(glatt && mitRad) ? kleidung : '')
+    + ((nass || bald) && !(glatt && mitRad && !empfohlen) ? kleidung : '')
     + (danach && !glatt ? ` Du bist vor dem ${schnee ? 'Schnee' : 'Regen'} da.` : '');
   const faellt = nass ? `Es ${schnee ? 'schneit' : 'regnet'}` : bald ? `${wann} kann es ${schnee ? 'schneien' : 'regnen'}` : '';
   return {
@@ -1543,17 +1543,19 @@ const reichtBis = (plan, fahrt) => plan.itineraries.some(it => {
 });
 // Die letzte Verbindung, mit der man bis zu einem Zeitpunkt da ist. Sie gilt zehn Minuten lang. Verspätet sie sich in der Zeit oder
 // fällt aus, steht das in frisch, dem Fahrplan von jetzt an, den der Vergleich ohnehin abfragt. Das spart eine eigene Abfrage.
-let letzteFahrt = null;
+// Gemerkt wird je Ziel und Zeitpunkt: So verdrängen sich der Vergleich für heute und die Erinnerungen für die nächsten Schultage nicht.
+const MERK_MS = 600000, gemerkt = new Map();
 async function spaetesteFahrt(von, bis, ziel, gehen, frisch) {
-  const alt = letzteFahrt, schluessel = [ziel.pos, bis, gehen].join();
-  if (alt?.schluessel === schluessel && Date.now() - alt.um < 600000 && abstand(...punkt(alt.von), ...punkt(von)) < GLEICHER_ORT_M) {
+  const schluessel = [ziel.pos, bis, gehen].join(), alt = gemerkt.get(schluessel);
+  if (alt && Date.now() - alt.um < MERK_MS && abstand(...punkt(alt.von), ...punkt(von)) < GLEICHER_ORT_M) {
     const neu = alt.fahrt && await frisch?.catch(() => null);
     return Array.isArray(neu?.itineraries) && reichtBis(neu, alt.fahrt) ? spaeteste(neu, bis) : alt.fahrt;
   }
   const plan = await fahrplan(von, bis, ziel, gehen, { arriveBy: true });
   if (!Array.isArray(plan?.itineraries)) throw unlesbar();
-  const fahrt = spaeteste(plan, bis);
-  letzteFahrt = { schluessel, von, um: Date.now(), fahrt };
+  const fahrt = spaeteste(plan, bis), um = Date.now();
+  for (const [s, m] of gemerkt) if (um - m.um >= MERK_MS) gemerkt.delete(s); // Abgelaufenes fliegt raus, so bleibt die Liste kurz
+  gemerkt.set(schluessel, { von, um, fahrt });
   return fahrt;
 }
 
@@ -1790,7 +1792,7 @@ const { ruhe } = Buehne; // möchte weniger Bewegung
 const ALLE_MS = 120000; // Zeiten auffrischen, solange die App offen ist
 const HOECHSTENS = 10; // danach erst wieder nach Knopfdruck oder erneutem Öffnen
 const PAUSE_MS = 1800000; // nach einer halben Stunde neu vorschlagen, wohin es geht
-const ANDERES_MS = 14400000; // ein anderes Ziel gilt länger, aber nicht bis zum nächsten Morgen
+const ANDERES_MS = 14400000; // ein anderes Ziel gilt länger: Erst nach vier Stunden Pause weicht es dem Vorschlag
 
 function lade(schluessel) {
   try { return JSON.parse(localStorage.getItem(schluessel)); } catch { return null; }
@@ -1856,6 +1858,7 @@ if (!Array.isArray(protokoll)) protokoll = [];
 let beginne = beginnzeiten(lade('beginnzeiten'), lade('beginn')); // Schulbeginn je Wochentag
 
 let ergebnis = null, letzterVersuch = 0, runden = 0;
+let vorschlagOffen = false; // der Vorschlag nach langer Pause steht noch aus, weil ein Fenster offen war
 let stoerung = null; // { art, ziel } oder null
 let panne = null; // Fehler ohne Störung, etwa kein Standort
 let fehlschlaege = 0;
@@ -2370,8 +2373,8 @@ fenster.addEventListener('close', () => { if (stapel.length) { stapel = []; aufr
 
 // Nach dem Schließen rechnen, falls sich etwas geändert hat
 function nachher() {
-  const { vorher } = geaendert;
-  geaendert.vorher = null;
+  const { vorher } = geaendert, spaeter = vorschlagOffen;
+  geaendert.vorher = null; vorschlagOffen = false;
   if (!vorher || inEinfuehrung()) return male();
   const verschwunden = (vorher.art === 'heim' && !zuhause) || (vorher.art === 'schule' && !schule), ersetzt = (vorher.art === 'heim' && !istZiel(zuhause)) || (vorher.art === 'schule' && !istZiel(schule));
   if (geaendert.stadt || verschwunden || (!ziel && (zuhause || schule))) {
@@ -2379,6 +2382,7 @@ function nachher() {
     return ziel ? vergleicheNeu(null, { automatisch: true }) : geheIn('pz');
   }
   if (ersetzt) return vergleicheNeu(vorher.art === 'heim' ? zuhause : schule);
+  if (spaeter && (zuhause ?? schule)) return vergleicheNeu(null, { automatisch: true }); // der Vorschlag, der unter dem Fenster ausfiel
   if (vorher.rad !== radwahl() && ziel) return vergleicheNeu(ziel);
   if (vorher.beginne !== String(beginne) && ergebnis) {
     ergebnis = { ...ergebnis, spaetestens: null }; // die alten Zeiten gelten nicht mehr
@@ -2625,9 +2629,13 @@ async function auffrischen(vonHand = false) {
     if (ergebnis && !ergebnis.veraltet) { ergebnis = alsVeraltet(ergebnis); male(); } // keine Empfehlung mit abgelaufenen Zeiten stehen lassen
     return;
   }
-  // Nach langer Pause ist man meist woanders, dann gilt wieder der Vorschlag.
-  const pause = Date.now() - letzterVersuch, bleibt = zielart() === 'anderes' && !((zuhause ?? schule) && pause > ANDERES_MS);
-  if (pause > PAUSE_MS && !bleibt && !stapel.length) return vergleicheNeu(null, { automatisch: true });
+  // Nach langer Pause ist man meist woanders, dann gilt wieder der Vorschlag. Ein anderes Ziel weicht ihm nur, wenn eine Schule
+  // gespeichert ist: Ohne sie ist das andere Ziel oft der Schulweg selbst (Schule nicht in der Liste).
+  const pause = Date.now() - letzterVersuch, bleibt = zielart() === 'anderes' && !(schule && pause > ANDERES_MS);
+  if (pause > PAUSE_MS && !bleibt) {
+    if (!stapel.length) return vergleicheNeu(null, { automatisch: true });
+    vorschlagOffen = true; // Ein Fenster ist offen: Der Vorschlag kommt, wenn es zugeht (nachher).
+  }
   verwerfe();
   const nr = laufNr, seit = Date.now();
   aktiv = true; letzterVersuch = Date.now(); runden = vonHand ? 0 : runden + 1;
@@ -2640,6 +2648,8 @@ async function auffrischen(vonHand = false) {
     if (nr !== laufNr) return;
     await new Promise(ok => setTimeout(ok, ruhe.matches ? 0 : Math.max(0, seit + 700 - Date.now())));
     if (nr !== laufNr) return;
+    // Kam der Weg zu einem anderen Ziel nach einer Panne erst jetzt zustande, gehört es wie in vergleicheNeu zu den letzten Zielen.
+    if (!ergebnis && zielart() === 'anderes') { letzte = merkeZiel(letzte, ziel); merke(fuerStadt('letzte'), letzte); }
     melde(neu.stoerung, ziel); panne = null; ergebnis = neu; geklappt = !neu.stoerung;
   } catch (f) {
     if (nr !== laufNr) return;
@@ -2696,7 +2706,7 @@ const TU = {
   senden: () => { gesendet = true; male(); setTimeout(() => { gesendet = false; male(); }, 1600); },
   heute: () => { heuteNoch = !heuteNoch; offen = null; letzteStufe = stand()?.art ?? ''; male(); scrollTo({ top: 0, behavior: ruhe.matches ? 'auto' : 'smooth' }); },
   einst: () => oeffne('einst'), beginn: () => oeffne('beginn'), stadt: () => oeffne('stadt'), daten: () => oeffne('daten'),
-  schulwahl: () => oeffne('schule'), heimwahl: () => oeffne('zuhause'), eschule: () => oeffne('schule'),
+  schulwahl: () => oeffne('schule'), heimwahl: () => oeffne('zuhause'), eschule: () => { if (!suche.laeuft) oeffne('schule'); },
   zurueck, schulenladen: schulenHolen,
   rad: k => { fahrrad = k.dataset.rad; merke('rad', fahrrad === 'dabei'); merke('leihrad', fahrrad === 'leihrad'); maleFenster(); },
   stadtwahl: k => {
@@ -2752,7 +2762,7 @@ const TU = {
   eweiter: eWeiter,
   ezurueck: () => { arbeitNr++; suche.laeuft = ''; eStandort = ''; geheIn(phase === 'p3' ? 'p2' : 'p1'); },
   estadt: k => fliege(stadtMit(k.dataset.stadt), k),
-  eschuleweg: () => { eSchule = null; $('buehne').classList.remove('hatschule'); male(); $('s3').querySelector('[data-tu=eschule]').focus(); },
+  eschuleweg: () => { eSchule = null; $('buehne').classList.remove('hatschule'); male(); const zeile = $('s3').querySelector('[data-tu=eschule]'); (zeile.disabled ? $('s3').querySelector('h1') : zeile).focus(); }, // gesperrt nimmt die Zeile keinen Fokus an
   eabbruch: () => { // verwirft alles, auch eine neu gewählte Stadt
     if (stadt.id !== eVorher.id) setzeStadt(eVorher);
     eEnde();
