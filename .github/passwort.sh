@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 SEITE=${SEITE:-https://www.busoderlaufen.de}
 DATEI=${DATEI:-tuer.php}
 
-read -rsp 'Neues Passwort: ' wort
+IFS= read -rsp 'Neues Passwort: ' wort # ohne IFS= gingen Leerzeichen am Rand verloren, und das Passwort passte nie
 echo
 if [ ${#wort} -lt 8 ]; then
   echo 'Es braucht mindestens 8 Zeichen. Nichts geändert.'

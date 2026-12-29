@@ -115,21 +115,16 @@ strato() {
     -oConnectTimeout=20 -oUser="$STRATO_NUTZER" -b - "$STRATO_SERVER"
 }
 online() { curl -fsS --compressed --retry 3 --retry-delay 3 --max-time 20 "$SEITE/$1?stand=${GITHUB_RUN_ID:-$$}"; }
+eval "$(sed -n '/^hinlegen() {/,/^}/p; /^tauschen() {/,/^}/p' .github/hochladen.sh)" # derselbe Weg wie bei der echten Seite
 
 # "ls index.html" bricht ab, falls der Zugang nicht im Ordner der Website beginnt. Der Ordner dev liegt darin,
 # die Dateien der echten Seite bleiben unberührt.
 {
   echo "ls index.html"
   echo "-mkdir dev"
-  echo "cd dev"
-  echo "lcd $T"
-  # Immer mit Ziel, denn ohne legt sftp eine Datei aus einem Unterordner direkt in den Ordner dev.
-  for datei in "${TEST[@]}"; do
-    case $datei in */*) echo "-mkdir ${datei%/*}" ;; esac
-    echo "put $datei $datei"
-  done
-  echo "-rm variablen/index.html" # die frühere Fassung ohne Passwort
+  hinlegen dev "${TEST[@]}"
 } | strato
+tauschen dev "${TEST[@]}"
 
 # Vergleicht eine Datei online mit der hochgeladenen. Hakt die Verbindung kurz, gibt es zwei weitere Versuche.
 gleich() {
