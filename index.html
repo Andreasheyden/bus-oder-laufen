@@ -200,7 +200,7 @@ html:not([data-p]) #s1,[data-p=p1] #s1,[data-p=p2] #s2,[data-p=p3] #s3,[data-p=p
 .haupt,.neben{display:flex;align-items:center;width:100%;min-height:56px;padding:8px 16px;border-radius:16px;font-weight:600;text-decoration:none}
 .haupt{background:var(--knopf);color:var(--aufknopf)}
 .neben{box-shadow:inset 0 0 0 2px var(--ink);background:var(--card);color:var(--ink)}
-.haupt:disabled,.neben:disabled{opacity:.6;cursor:default}
+.haupt:disabled,.neben:disabled,.eingabe:disabled{opacity:.6;cursor:default}
 .still{display:flex;align-items:center;width:100%;min-height:48px;padding:4px 16px;font-weight:600;color:var(--ink);text-decoration:none}
 a.still span{text-decoration:underline;text-underline-offset:3px}
 .knoepfe{display:flex;flex-direction:column;gap:8px}
@@ -1197,11 +1197,13 @@ function kannGlattSein(lage, jetzt, ankunft = jetzt + 3600000) {
   const { grad, code, nass, regen, frost } = lage;
   return grad <= 0 || istSchnee(code) || EISREGEN.includes(code)
     || regen.some(r => r.schnee && r.bis > jetzt && r.von < ankunft)
+    || (grad <= 2 && regen.some(r => r.schnee && r.bis > jetzt - NASS_MS && r.von < ankunft)) // Schneepause: Er liegt noch
     || (frost && grad <= 2 && (nass || regen.some(r => r.bis > jetzt - NASS_MS && r.von < ankunft)));
 }
 
 // Wetter für einen Weg: Gewarnt wird vor Regen und Glätte bis zur Ankunft, nicht danach. Ohne Ankunft zählt die nächste Stunde.
-function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000, mitRad = false) {
+// empfohlen: Das Rad ist trotz Glätte der einzige Weg, dann rät die Karte nicht davon ab.
+function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000, mitRad = false, empfohlen = false) {
   if (!lage) return null;
   const { grad, code, nass, regen } = lage;
   const glatt = kannGlattSein(lage, jetzt, ankunft);
@@ -1213,7 +1215,7 @@ function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000, mitRad = false)
   const wann = bald && (kommt.von > jetzt ? `Ab etwa ${uhr(kommt.von)} Uhr` : 'Gleich');
   const kleidung = mitRad ? ' Denk an eine Regenjacke.' : ' Denk an Schirm oder Jacke.';
   const hinweis = (bald ? ` ${wann} kann es ${schnee ? 'schneien' : 'regnen'}.` : '')
-    + (glatt ? ` Es kann glatt sein${mitRad ? ', lass das Rad besser stehen' : ''}.` : '')
+    + (glatt ? ` Es kann glatt sein${mitRad && !empfohlen ? ', lass das Rad besser stehen' : ''}.` : '')
     + ((nass || bald) && !(glatt && mitRad) ? kleidung : '')
     + (danach && !glatt ? ` Du bist vor dem ${schnee ? 'Schnee' : 'Regen'} da.` : '');
   const faellt = nass ? `Es ${schnee ? 'schneit' : 'regnet'}` : bald ? `${wann} kann es ${schnee ? 'schneien' : 'regnen'}` : '';
@@ -1240,14 +1242,17 @@ function abstand(lat1, lon1, lat2, lon2) {
 // und steht heute oder morgen an, dann gilt das auch am Sonntagabend.
 const ZU_HAUSE_M = 300;
 const zuHause = ({ latitude, longitude }, zuhause) => Boolean(zuhause) && abstand(latitude, longitude, ...punkt(zuhause.pos)) <= ZU_HAUSE_M;
-function vorschlag({ latitude, longitude }, zuhause, schule, land, bald) {
+function vorschlag({ latitude, longitude, accuracy }, zuhause, schule, land, bald) {
   if (!zuhause || !schule) return zuhause ?? schule;
   const [h, s] = [zuhause, schule].map(z => abstand(latitude, longitude, ...punkt(z.pos)));
-  return h <= ZU_HAUSE_M && h <= s && (bald || !schulfrei(land)) ? schule : zuhause;
+  // Ist die Ortung ungenau, reicht an Schultagen vormittags ein Zuhause innerhalb der Ungenauigkeit. Später ist man eher auf dem Heimweg.
+  const daheim = h <= ZU_HAUSE_M || (h <= accuracy && !schulfrei(land) && minuten(uhr(Date.now())) < 720);
+  return daheim && h <= s && (bald || !schulfrei(land)) ? schule : zuhause;
 }
 
 // Ferien und unterrichtsfreie Einzeltage aus den Ferienordnungen der Länder, erster und letzter Tag (Stand 19.12.2026, Bayern 22.12.2026).
-// Sie reichen bis Sommer 2030. Bewegliche Ferientage legt jede Schule selbst fest, sie fehlen hier. In Bayern ist der Buß- und Bettag schulfrei.
+// Sie reichen bis Sommer 2030. Bewegliche Ferientage legt jede Schule selbst fest, sie fehlen hier. Nur in Frankfurt
+// nennt sie das Schulamt für die ganze Stadt, sie stehen bis Sommer 2028 bei HE (Stand 29.12.2026). In Bayern ist der Buß- und Bettag schulfrei.
 const FERIEN = {
   BE: `2026-12-23/2027-01-02 2027-02-01/2027-02-06 2027-03-22/2027-04-02 2027-05-07 2027-05-18/2027-05-19 2027-07-01/2027-08-14
     2027-10-11/2027-10-23 2027-12-22/2027-12-31 2028-01-31/2028-02-05 2028-04-10/2028-04-22 2028-05-26 2028-06-01/2028-06-02 2028-07-01/2028-08-12
@@ -1261,8 +1266,8 @@ const FERIEN = {
     2027-11-02/2027-11-05 2027-11-17 2027-12-24/2028-01-07 2028-02-28/2028-03-03 2028-04-10/2028-04-21 2028-06-06/2028-06-16 2028-07-31/2028-09-11
     2028-10-30/2028-11-03 2028-11-22 2028-12-23/2029-01-05 2029-02-12/2029-02-16 2029-03-26/2029-04-06 2029-05-22/2029-06-01 2029-07-30/2029-09-10
     2029-10-29/2029-11-02 2029-11-21 2029-12-24/2030-01-04 2030-03-04/2030-03-08 2030-04-15/2030-04-26 2030-06-11/2030-06-21 2030-07-29/2030-09-09`,
-  HE: `2026-12-23/2027-01-12 2027-03-22/2027-04-02 2027-06-28/2027-08-06
-    2027-10-04/2027-10-16 2027-12-23/2028-01-11 2028-04-03/2028-04-14 2028-07-03/2028-08-11
+  HE: `2026-12-23/2027-01-12 2027-02-05 2027-02-08 2027-03-22/2027-04-02 2027-05-07 2027-05-28 2027-06-28/2027-08-06
+    2027-10-04/2027-10-16 2027-12-23/2028-01-11 2028-02-28 2028-04-03/2028-04-14 2028-05-26 2028-06-16 2028-07-03/2028-08-11
     2028-10-09/2028-10-20 2028-12-27/2029-01-12 2029-03-29/2029-04-13 2029-07-16/2029-08-24
     2029-10-15/2029-10-26 2029-12-24/2030-01-11 2030-04-08/2030-04-22 2030-07-22/2030-08-30`,
   NW: `2026-12-23/2027-01-06 2027-03-22/2027-04-03 2027-05-18 2027-07-19/2027-08-31
@@ -1461,6 +1466,7 @@ const linie = f => {
   const name = f.routeShortName || f.displayName || '';
   return /^(U|S|RE|RB) ?\d/.test(name) ? name : `${f.mode === 'BUS' ? 'Bus' : 'Bahn'} ${name}`.trim();
 };
+const istRe = name => /^RE ?\d/.test(name); // „der“ wie beim Bus, denn RE heißt Regional-Express. S, U und RB sind „die“.
 // Womit man fährt. kurz nennt die Linie, wenn es nur eine ist
 function fahrzeug({ fahrten }) {
   const nurBus = fahrten.every(f => f.mode === 'BUS'), nurBahn = fahrten.every(f => f.mode !== 'BUS');
@@ -1506,8 +1512,9 @@ function alsFahrt(it) {
   return { hin: it.legs.slice(0, i).reduce((a, l) => a + l.duration, 0), ab: ms(fahrten[0].startTime), eta: ms(it.endTime), fahrten };
 }
 
-async function besteFahrt(von, jetzt, ziel, gehen) {
-  const plan = await fahrplan(von, jetzt, ziel, gehen);
+// frisch: der Fahrplan von jetzt an
+async function besteFahrt(frisch, jetzt) {
+  const plan = await frisch;
   if (!Array.isArray(plan?.itineraries)) throw unlesbar();
   const auswahl = plan.itineraries
     .map(alsFahrt)
@@ -1527,15 +1534,25 @@ async function besteFahrt(von, jetzt, ziel, gehen) {
 
 const losgehen = ({ ab, hin }) => ab - (hin + WARTEZEIT_S) * 1000;
 
-// Die letzte Verbindung, mit der man bis zu einem Zeitpunkt da ist. Sie gilt zehn Minuten lang, danach zählen neue Verspätungen.
+const spaeteste = (plan, bis) => plan.itineraries.map(alsFahrt).filter(o => o?.eta <= bis)
+  .sort((a, b) => losgehen(b) - losgehen(a) || a.eta - b.eta || a.fahrten.length - b.fahrten.length)[0] ?? null;
+// Reicht der Fahrplan bis zu dieser Fahrt? Dann steht sie selbst darin oder eine, für die man nicht früher los muss.
+const reichtBis = (plan, fahrt) => plan.itineraries.some(it => {
+  const erste = it.legs.find(l => l.mode !== 'WALK'), [gemerkt] = fahrt.fahrten, o = alsFahrt(it);
+  return (erste && fahrtId(erste) === fahrtId(gemerkt) && erste.scheduledStartTime === gemerkt.scheduledStartTime) || (o && losgehen(o) >= losgehen(fahrt));
+});
+// Die letzte Verbindung, mit der man bis zu einem Zeitpunkt da ist. Sie gilt zehn Minuten lang. Verspätet sie sich in der Zeit oder
+// fällt aus, steht das in frisch, dem Fahrplan von jetzt an, den der Vergleich ohnehin abfragt. Das spart eine eigene Abfrage.
 let letzteFahrt = null;
-async function spaetesteFahrt(von, bis, ziel, gehen) {
+async function spaetesteFahrt(von, bis, ziel, gehen, frisch) {
   const alt = letzteFahrt, schluessel = [ziel.pos, bis, gehen].join();
-  if (alt?.schluessel === schluessel && Date.now() - alt.um < 600000 && abstand(...punkt(alt.von), ...punkt(von)) < GLEICHER_ORT_M) return alt.fahrt;
+  if (alt?.schluessel === schluessel && Date.now() - alt.um < 600000 && abstand(...punkt(alt.von), ...punkt(von)) < GLEICHER_ORT_M) {
+    const neu = alt.fahrt && await frisch?.catch(() => null);
+    return Array.isArray(neu?.itineraries) && reichtBis(neu, alt.fahrt) ? spaeteste(neu, bis) : alt.fahrt;
+  }
   const plan = await fahrplan(von, bis, ziel, gehen, { arriveBy: true });
   if (!Array.isArray(plan?.itineraries)) throw unlesbar();
-  const [fahrt = null] = plan.itineraries.map(alsFahrt).filter(o => o?.eta <= bis)
-    .sort((a, b) => losgehen(b) - losgehen(a) || a.eta - b.eta || a.fahrten.length - b.fahrten.length);
+  const fahrt = spaeteste(plan, bis);
   letzteFahrt = { schluessel, von, um: Date.now(), fahrt };
   return fahrt;
 }
@@ -1576,7 +1593,7 @@ function verpasst({ fahrten: [erste], naechste }) {
   if (!naechste) return null;
   const [dann] = naechste.fahrten;
   const ort = dann.from.name === erste.from.name ? '' : ` ab ${haltestelle(dann.from.name)}`;
-  const was = !ort && linie(dann) === linie(erste) ? `${dann.mode === 'BUS' ? 'Der' : 'Die'} nächste fährt` : `Danach fährt ${linie(dann)}`;
+  const was = !ort && linie(dann) === linie(erste) ? `${dann.mode === 'BUS' || istRe(linie(dann)) ? 'Der' : 'Die'} nächste fährt` : `Danach fährt ${linie(dann)}`;
   return `Verpasst? ${was}${ort} um ${uhr(naechste.ab)}.`;
 }
 
@@ -1647,14 +1664,15 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt, { mitR
   }
   const jetzt = Date.now();
   const von = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
+  const frisch = fahrplan(von, jetzt, ziel, tempo.gehen);
   const [[fahrt, fehler], [fuss, fussFehler], [rad, radFehler], lage, ort, [leih, leihFehler], [planFahrt, planFehler]] = await Promise.all([
-    versuche(besteFahrt(von, jetzt, ziel, tempo.gehen)),
+    versuche(besteFahrt(frisch, jetzt)),
     versuche(direktweg(von, ziel.pos, 'WALK', tempo.gehen)),
     versuche(mitRad ? direktweg(von, ziel.pos, 'BIKE', tempo.rad) : null),
     wetter(latitude, longitude),
     ortsname(latitude, longitude, accuracy),
     versuche(leihrad ? leihweg(von, ziel.pos, stadt.leihrad, tempo) : null),
-    versuche(beginn ? spaetesteFahrt(von, beginn.um - LUFT_MIN * 60000, ziel, tempo.gehen) : null),
+    versuche(beginn ? spaetesteFahrt(von, beginn.um - LUFT_MIN * 60000, ziel, tempo.gehen, frisch) : null),
   ]);
   if (!fahrt && !fuss && !rad) {
     throw fehler ?? fussFehler ?? new Error(ziel.schule ? 'Für diese Schule konnten keine Verbindungen geladen werden.' : 'Von hier habe ich keinen Weg zum Ziel gefunden.');
@@ -1670,7 +1688,9 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt, { mitR
   const ohneRaeder = Object.fromEntries(Object.entries(etas).filter(([a]) => !raeder.includes(a)));
   const zurWahl = Object.keys(ohneRaeder).length ? ohneRaeder : etas;
   const frueheste = Math.min(...Object.values(zurWahl));
-  const art = Object.keys(WEGE).find(a => zurWahl[a] <= frueheste + GLEICHSTAND_S * 1000);
+  const gleichauf = Object.keys(WEGE).filter(a => zurWahl[a] <= frueheste + GLEICHSTAND_S * 1000);
+  // Kommt der einfachere Weg heute zu spät zur Schule, gewinnt der erste pünktliche. Wie in der Anzeige zählen nur ganze Minuten.
+  const art = (beginn && !beginn.morgen && gleichauf.find(a => zurWahl[a] < beginn.um + 60000)) || gleichauf[0];
   const da = Boolean(fuss && fuss.m < SCHON_DA_M && !(accuracy > 200));
   const glatt = !da && kannGlattSein(lage, jetzt, etas[art]);
 
@@ -1708,7 +1728,7 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt, { mitR
     kurz = kurzgrund(art, zurWahl, { Bus: 'mit dem Bus', Bahn: 'mit der Bahn' }[womit.titel] ?? 'mit Bus und Bahn');
     if (art === 'rad') titel = 'Nimm das Rad';
     if (art === 'leihrad') titel = `Nimm ein ${stadt.leihrad.name}`;
-    if (art === 'fahrt') titel = `Nimm ${linien.length > 1 ? '' : womit.nurBus ? 'den ' : 'die '}${linien.join(' + ')}`;
+    if (art === 'fahrt') titel = `Nimm ${linien.length > 1 ? '' : womit.nurBus || istRe(linien[0]) ? 'den ' : 'die '}${linien.join(' + ')}`;
     if (fehler) {
       titel = 'Ohne Bus und Bahn';
       grund = 'Die Verbindungen fehlen gerade, deshalb gibt es keine Empfehlung.';
@@ -1732,7 +1752,7 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt, { mitR
     }));
     if (mitRad) {
       karten.push(karte('rad', '🚲', 'Fahrrad', {
-        wetter: wetterUnterwegs(lage, jetzt, etas.rad, true),
+        wetter: wetterUnterwegs(lage, jetzt, etas.rad, true, !fehler && art === 'rad'),
         ...(rad && {
           weg: `direkt zum Ziel, ${strecke(rad.m)}`,
           zeilen: [[`Direkt zum Ziel, ${km(rad.m)}`, spanne(jetzt, jetzt + rad.s * 1000)],
@@ -1743,7 +1763,7 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt, { mitR
     }
     if (leihrad) {
       karten.push(karte('leihrad', '🚲', stadt.leihrad.name, {
-        wetter: wetterUnterwegs(lage, jetzt, etas.leihrad, true),
+        wetter: wetterUnterwegs(lage, jetzt, etas.leihrad, true, !fehler && art === 'leihrad'),
         ...(leih?.fehlt && { info: leih.fehlt }),
         ...(leih?.s && { weg: `${leih.zeilen[0][1]} Fußweg zum Rad`, zeilen: leih.zeilen, hinweis: `${leih.abgabe} ${stadt.leihrad.preis}`, leihen: leih.leihen, maps: leih.maps }),
       }));
@@ -1770,6 +1790,7 @@ const { ruhe } = Buehne; // möchte weniger Bewegung
 const ALLE_MS = 120000; // Zeiten auffrischen, solange die App offen ist
 const HOECHSTENS = 10; // danach erst wieder nach Knopfdruck oder erneutem Öffnen
 const PAUSE_MS = 1800000; // nach einer halben Stunde neu vorschlagen, wohin es geht
+const ANDERES_MS = 14400000; // ein anderes Ziel gilt länger, aber nicht bis zum nächsten Morgen
 
 function lade(schluessel) {
   try { return JSON.parse(localStorage.getItem(schluessel)); } catch { return null; }
@@ -1971,7 +1992,7 @@ function bild() {
   if (e.veraltet) return { held: { k: 'alt', titel: 'Nicht mehr aktuell', zahl: e.stand, dazu: fehlschlaege ? 'letzter Stand, die App versucht es weiter' : 'letzter Stand, tippe auf Aktualisieren' }, buehne: { ...ort, art, figuren } };
   if (plan) {
     const [w] = plan.wege, faehrt = w.art === 'fahrt';
-    const womit = !faehrt ? WEGE[w.art] : w.name.includes(' + ') ? `mit ${w.name}` : `mit ${w.faehrt === 'bus' ? 'dem' : 'der'} ${w.name}`;
+    const womit = !faehrt ? WEGE[w.art] : w.name.includes(' + ') ? `mit ${w.name}` : `mit ${w.faehrt === 'bus' || istRe(w.name) ? 'dem' : 'der'} ${w.name}`;
     return { held: { k: 'morgen', titel: `Morgen ${womit}`, zahl: w.los, dazu: ['losgehen,', faehrt ? `Abfahrt ${uhr(w.abfahrt)} ab ${w.haltestelle}` : `Ankunft ${uhr(w.an)}`] },
       buehne: { ...ort, art: 'normal', figuren: [{ wer: wer(w), text: faehrt ? uhr(w.abfahrt) : w.los, gold: true }] } };
   }
@@ -2444,7 +2465,7 @@ function seite2() {
     eStandort === 'laeuft' ? h`<button type="button" class="haupt" disabled>${kt('neu', 'Standort wird abgefragt …', 'kreist')}</button>` : knopf('eweiter', 'vor', eStandort ? 'Trotzdem weiter' : 'Weiter')}${knopf('ezurueck', 'rueck', 'Zurück', 'still')}</div>`;
 }
 function seite3() {
-  return h`<div class="gruppe"><h1 class="t titel" tabindex="-1">Zuhause und Schule</h1><p>Dann schlägt dir die App gleich das passende Ziel vor. Beides ist freiwillig und lässt sich später ändern.</p></div>${zuhausefeld('eadresse', 'done')}<div class="feld" data-k="schule"><p class="frage">Deine Schule</p><div class="zweiknopf"><button type="button" class="eingabe" data-tu="eschule" aria-haspopup="dialog">${sy('ranzen')}<span class="wtext">${eSchule ? schulname(eSchule) : 'Schule auswählen'}</span>${sy('rechts', 20)}</button>${
+  return h`<div class="gruppe"><h1 class="t titel" tabindex="-1">Zuhause und Schule</h1><p>Dann schlägt dir die App gleich das passende Ziel vor. Beides ist freiwillig und lässt sich später ändern.</p></div>${zuhausefeld('eadresse', 'done')}<div class="feld" data-k="schule"><p class="frage">Deine Schule</p><div class="zweiknopf"><button type="button" class="eingabe" data-tu="eschule" aria-haspopup="dialog"${suche.laeuft && h` disabled`}>${sy('ranzen')}<span class="wtext">${eSchule ? schulname(eSchule) : 'Schule auswählen'}</span>${sy('rechts', 20)}</button>${
     eSchule && h`<button type="button" class="weg-knopf" data-tu="eschuleweg" aria-label="Schule entfernen">${sy('kreuz', 20)}</button>`}</div></div><div class="knoepfe" data-k="knoepfe"><button type="button" class="haupt" data-tu="eweiter"${suche.laeuft && h` disabled`}>${
     suche.laeuft === 'suche' ? kt('neu', 'Adresse wird gesucht …', 'kreist') : kt('haken', 'Fertig')}</button>${knopf('ezurueck', 'rueck', 'Zurück', 'still')}</div>`;
 }
@@ -2599,13 +2620,14 @@ function abbrechen() {
 
 // Zeiten auffrischen, ohne etwas umzubauen: Die Straße läuft, alles bleibt stehen, neue Zeiten rollen ein
 async function auffrischen(vonHand = false) {
-  if (aktiv || !ziel || inEinfuehrung() || phase === 'pz' || (!vonHand && !ergebnis && !fehlschlaege)) return;
+  if (aktiv || !ziel || inEinfuehrung() || phase === 'pz' || (!vonHand && !ergebnis && !fehlschlaege && !(panne && Date.now() - letzterVersuch > PAUSE_MS))) return;
   if (!vonHand && runden >= (fehlschlaege ? 30 : HOECHSTENS)) {
     if (ergebnis && !ergebnis.veraltet) { ergebnis = alsVeraltet(ergebnis); male(); } // keine Empfehlung mit abgelaufenen Zeiten stehen lassen
     return;
   }
   // Nach langer Pause ist man meist woanders, dann gilt wieder der Vorschlag.
-  if (Date.now() - letzterVersuch > PAUSE_MS && zielart() !== 'anderes' && !stapel.length) return vergleicheNeu(null, { automatisch: true });
+  const pause = Date.now() - letzterVersuch, bleibt = zielart() === 'anderes' && !((zuhause ?? schule) && pause > ANDERES_MS);
+  if (pause > PAUSE_MS && !bleibt && !stapel.length) return vergleicheNeu(null, { automatisch: true });
   verwerfe();
   const nr = laufNr, seit = Date.now();
   aktiv = true; letzterVersuch = Date.now(); runden = vonHand ? 0 : runden + 1;
