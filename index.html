@@ -1202,7 +1202,7 @@ function kannGlattSein(lage, jetzt, ankunft = jetzt + 3600000) {
 }
 
 // Wetter für einen Weg: Gewarnt wird vor Regen und Glätte bis zur Ankunft, nicht danach. Ohne Ankunft zählt die nächste Stunde.
-// empfohlen: Das Rad ist trotz Glätte der einzige Weg, dann rät die Karte nicht davon ab.
+// empfohlen: Das Rad ist trotz Glätte der einzige Weg. Nur dann rät die Karte bei Glätte nicht davon ab, und der Hinweis nennt die Regenjacke.
 function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000, mitRad = false, empfohlen = false) {
   if (!lage) return null;
   const { grad, code, nass, regen } = lage;
@@ -1224,7 +1224,7 @@ function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000, mitRad = false,
     tipp: faellt || glatt ? {
       art: glatt ? 'schnee' : 'schirm',
       oben: glatt ? (faellt ? `${faellt} und ${bald ? '' : 'kann '}glatt sein` : 'Es kann glatt sein') : faellt,
-      unten: glatt ? `Plane mehr Zeit ein${faellt ? ` und denk an ${mitRad ? 'eine Regenjacke' : 'Schirm oder Jacke'}` : ''}` : mitRad ? 'Denk an eine Regenjacke' : 'Denk an Schirm oder Jacke',
+      unten: glatt ? `Plane mehr Zeit ein${faellt ? ` und denk an ${mitRad && empfohlen ? 'eine Regenjacke' : 'Schirm oder Jacke'}` : ''}` : mitRad ? 'Denk an eine Regenjacke' : 'Denk an Schirm oder Jacke',
     } : null,
     art: nass ? 'nass' : bald || glatt ? 'bald' : 'trocken',
     symbol: nass ? (code >= 95 ? '⛈️' : schnee ? '🌨️' : '🌧️') : bald ? (schnee ? '🌨️' : '🌦️') : glatt ? '❄️' : '',
@@ -2593,7 +2593,7 @@ async function vergleicheNeu(wohin, { automatisch = false } = {}) {
   try {
     const position = await standort();
     if (nr !== laufNr) return;
-    if (automatisch) { ziel = vorschlag(position, zuhause, schule, stadt.land, schulplan(position)); steht = true; }
+    if (automatisch) { ziel = vorschlag(position, zuhause, schule, stadt.land, schulplan(position)); steht = true; if (geaendert.vorher) geaendert.vorher.art = zielart(); } // ein inzwischen geöffnetes Fenster kennt nur die Vermutung
     if (phase === 'pw' && !warteText) { warteText = 1; male(); }
     const neu = await rechne(position, ziel);
     if (nr !== laufNr) return;
