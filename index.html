@@ -1174,7 +1174,7 @@ function kannGlattSein(lage, jetzt, ankunft = jetzt + 3600000) {
 }
 
 // Wetter für einen Weg: Gewarnt wird vor Regen und Glätte bis zur Ankunft, nicht danach. Ohne Ankunft zählt die nächste Stunde.
-// empfohlen: Das Rad ist trotz Glätte der einzige Weg. Nur dann rät die Karte bei Glätte nicht davon ab, und der Hinweis nennt die Regenjacke.
+// empfohlen: Das Rad ist trotz Glätte der einzige Weg. Nur dann raten Karte und Hinweis bei Glätte nicht davon ab.
 function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000, mitRad = false, empfohlen = false) {
   if (!lage) return null;
   const { grad, code, nass, regen } = lage;
@@ -1196,7 +1196,8 @@ function wetterUnterwegs(lage, jetzt, ankunft = jetzt + 3600000, mitRad = false,
     tipp: faellt || glatt ? {
       art: glatt ? 'schnee' : 'schirm',
       oben: glatt ? (faellt ? `${faellt} und ${bald ? '' : 'kann '}glatt sein` : 'Es kann glatt sein') : faellt,
-      unten: glatt ? `Plane mehr Zeit ein${faellt ? ` und denk an ${mitRad && empfohlen ? 'eine Regenjacke' : 'Schirm oder Jacke'}` : ''}` : mitRad ? 'Denk an eine Regenjacke' : 'Denk an Schirm oder Jacke',
+      unten: glatt && mitRad && !empfohlen ? 'Lass das Rad besser stehen'
+        : glatt ? `Plane mehr Zeit ein${faellt ? ` und denk an ${mitRad ? 'eine Regenjacke' : 'Schirm oder Jacke'}` : ''}` : mitRad ? 'Denk an eine Regenjacke' : 'Denk an Schirm oder Jacke',
     } : null,
     art: nass ? 'nass' : bald || glatt ? 'bald' : 'trocken',
     symbol: nass ? (code >= 95 ? '⛈️' : schnee ? '🌨️' : '🌧️') : bald ? (schnee ? '🌨️' : '🌦️') : glatt ? '❄️' : '',
@@ -2346,7 +2347,7 @@ function nachher() {
   const verschwunden = (vorher.art === 'heim' && !zuhause) || (vorher.art === 'schule' && !schule), ersetzt = (vorher.art === 'heim' && !istZiel(zuhause)) || (vorher.art === 'schule' && !istZiel(schule));
   if (geaendert.stadt || verschwunden || (!ziel && (zuhause || schule))) {
     geaendert.stadt = false; ziel = zuhause ?? schule; ergebnis = panne = stoerung = null; fehlschlaege = 0;
-    return ziel ? vergleicheNeu(null, { automatisch: true }) : geheIn('pz');
+    return ziel ? vergleicheNeu(null, { automatisch: true }) : ohneZiel();
   }
   if (ersetzt) return vergleicheNeu(vorher.art === 'heim' ? zuhause : schule);
   if (spaeter && (zuhause ?? schule)) return vergleicheNeu(null, { automatisch: true }); // der Vorschlag, der unter dem Fenster ausfiel
@@ -2530,6 +2531,8 @@ function geheIn(neu) {
 
 // Was noch unterwegs ist, soll nichts mehr anzeigen.
 function verwerfe() { laufNr++; aktiv = false; clearTimeout(warteUhr); for (const u of uhren) clearTimeout(u); uhren = []; }
+// Alle Ziele sind gelöscht. Auch was noch läuft, gilt einem gelöschten.
+function ohneZiel() { verwerfe(); sync = ''; if (Buehne.strasse.gas && !Buehne.strasse.ziel) Buehne.strasse.halten(); geheIn('pz'); }
 let uhren = [], warteUhr = 0, wartetSeit = 0;
 // Die laufende Straße. Sie kommt erst, wenn es länger als einen Augenblick dauert, und bleibt dann lang genug, um sie zu sehen.
 function warte(sofort) {
@@ -2553,26 +2556,31 @@ async function vergleicheNeu(wohin, { automatisch = false } = {}) {
   aktiv = true; heuteNoch = false; offen = null; sync = '';
   // An Schultagen vormittags geht es meist zur Schule. Bis der Standort da ist, zeigt der Umschalter diese Vermutung.
   ziel = automatisch ? (zuhause && schule && !schulfrei(stadt.land) && minuten(uhr(Date.now())) < 720 ? schule : zuhause ?? schule) : wohin;
+  const art = zielart(), anderes = () => art === 'anderes' && zielart() === art; // Zuhause oder Schule, unterwegs gelöscht, ist kein anderes Ziel
   warte(phase !== 'pd' || automatisch || !ergebnis);
   let steht = !automatisch; // Ziel steht fest, es fehlt nur noch die Verbindung
   try {
     const position = await standort();
     if (nr !== laufNr) return;
-    if (automatisch) { ziel = vorschlag(position, zuhause, schule, stadt.land, schulplan(position)); steht = true; if (geaendert.vorher) geaendert.vorher.art = zielart(); } // ein inzwischen geöffnetes Fenster kennt nur die Vermutung
+    if (automatisch) {
+      ziel = vorschlag(position, zuhause, schule, stadt.land, schulplan(position)); steht = true;
+      if (!ziel) return ohneZiel();
+      if (geaendert.vorher) geaendert.vorher.art = zielart(); // ein inzwischen geöffnetes Fenster kennt nur die Vermutung
+    }
     if (phase === 'pw' && !warteText) { warteText = 1; male(); }
     const neu = await rechne(position, ziel);
     if (nr !== laufNr) return;
     await genug();
     if (nr !== laufNr) return;
     letzterVersuch = Date.now(); runden = 0; panne = null; ungemerkt = null;
-    if (zielart() === 'anderes') { letzte = merkeZiel(letzte, ziel); merke(fuerStadt('letzte'), letzte); }
+    if (anderes()) { letzte = merkeZiel(letzte, ziel); merke(fuerStadt('letzte'), letzte); }
     melde(neu.stoerung, ziel);
     ergebnis = neu;
   } catch (e) {
     if (nr !== laufNr) return;
     await genug();
     if (nr !== laufNr) return;
-    letzterVersuch = Date.now(); runden = 0; fehlschlaege = 0; ungemerkt = zielart() === 'anderes' ? ziel : null;
+    letzterVersuch = Date.now(); runden = 0; fehlschlaege = 0; ungemerkt = anderes() ? ziel : null;
     if (e.art) { melde(e.art, ziel); panne = null; } else { stoerung = null; panne = e; }
     // Alte Zeiten nur behalten, wenn sie zu diesem Ziel gehören, und dann als veraltet
     ergebnis = (e.art || e.ort) && steht && alt.ergebnis?.ziel === ziel.name ? alsVeraltet(alt.ergebnis) : null;
