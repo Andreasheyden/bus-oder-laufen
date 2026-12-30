@@ -49,6 +49,8 @@ online() { curl -fsS --compressed --retry 3 --retry-delay 3 --max-time 20 "$SEIT
 
 # Damit nie eine halbe Datei online steht, kommen erst alle Dateien mit dem Zusatz .neu an (hinlegen), danach werden alle
 # umbenannt (tauschen). Reißt die Verbindung beim Hinlegen ab, bleibt die alte Fassung ganz. testseite.sh nutzt beides mit.
+# Reste mit .neu überschreibt der nächste Lauf. Steht eine Datei nicht mehr in der Liste, bleibt ihr Rest liegen, denn
+# aufgeräumt wird nur Eigenes: Ein Löschen aller .neu träfe auch fremde Dateien auf dem Webspace.
 # Aufruf: hinlegen <Ordner im Webspace> <Datei> …, gibt die SFTP-Befehle aus
 hinlegen() {
   echo "cd $1"
@@ -80,7 +82,6 @@ tauschen() {
         echo "rename $datei.neu $datei"
       done
       echo "-rm variablen/index.html" # die frühere Fassung ohne Passwort
-      echo "-rm *.neu" # Reste eines abgerissenen Laufs von Dateien, die nicht mehr in der Liste stehen (nur in diesem Ordner, nicht in Unterordnern)
     } | strato || grund=$?
     [ $grund != 0 ] || return 0
     # 1 heißt: Der Server lehnt einen Befehl ab. Alles andere liegt an der Verbindung, dann genügt ein neuer Versuch.
