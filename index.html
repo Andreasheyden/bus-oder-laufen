@@ -1830,7 +1830,7 @@ let beginne = beginnzeiten(lade('beginnzeiten'), lade('beginn')); // Schulbeginn
 
 let ergebnis = null, letzterVersuch = 0, runden = 0;
 let vorschlagOffen = false; // der Vorschlag nach langer Pause steht noch aus, weil ein Fenster offen war
-let ungemerkt = null; // ein anderes Ziel, dessen Weg noch nicht zustande kam
+let ungemerkt = null; // ein anderes Ziel, das noch keinen Weg hat und darum noch nicht zu den letzten Zielen gehört
 let stoerung = null; // { art, ziel } oder null
 let panne = null; // Fehler ohne Störung, etwa kein Standort
 let fehlschlaege = 0;
@@ -1923,7 +1923,7 @@ let offen = null; // aufgeklappter Weg
 let heuteNoch = false; // am Vorabend: doch die Zeiten von jetzt
 let gesendet = false; // eben auf WhatsApp getippt
 let letztesWetter = null; // bleibt beim nächsten Vergleich am Himmel stehen
-let vermutet = null; // solange die App das Ziel noch vorschlägt
+let vermutet = false; // Das Ziel ist nur geraten, der Standort für den Vorschlag fehlt noch.
 
 const linieText = text => text.replace(/\b(Bus|Bahn|S|U|RE|RB) (?=\d)/g, '$1\u00a0'); // „Bus 136“ bricht nie um
 function zurSchule(ankunft) {
@@ -2187,6 +2187,7 @@ let stapel = []; // offene Seiten, die letzte ist zu sehen
 let schliesst = 0; // Uhr, bis das Fenster unten angekommen ist
 const geaendert = {}; // was nach dem Schließen neu gerechnet werden muss
 let geloescht = {}; // eben Gelöschtes, bis zum Schließen lässt es sich zurückholen
+let gezeigt = []; // letzte Ziele, wie sie im Fenster stehen: Darunter kann beim Auffrischen eins dazukommen und das älteste herausfallen
 let schulen = null, schulfehler = false;
 // Adressfeld im Fenster oder in der Einführung, es gibt immer nur eins
 const LEER = { wahl: null, treffer: [], sucht: false, laeuft: '', meldung: '' };
@@ -2224,9 +2225,9 @@ const BLATT = {
       : h`<div class="kasten" aria-hidden="true">${[180, 140, 200, 160].map(b => h`<div class="leer"><i></i><i style="--b:${b}px"></i></div>`)}</div>`}`,
   zuhause: () => h`${kopfzeile('Zuhause', 'Abbrechen')}${zuhausefeld('adresse', 'done')}<button type="button" class="haupt" data-tu="heimspeichern" data-k="speichern"${suche.laeuft && h` disabled`}>${suche.laeuft === 'suche' ? kt('neu', 'Adresse wird gesucht …', 'kreist') : kt('haken', 'Adresse speichern')}</button>`,
   ziel: () => {
-    const andere = letzte.filter(z => z.name !== zuhause?.name && z.name !== schule?.name);
+    gezeigt = letzte.filter(z => z.name !== zuhause?.name && z.name !== schule?.name);
     return h`${kopfzeile('Anderes Ziel', 'Abbrechen')}<div class="feld" data-k="feld"><label for="adresse">Wohin möchtest du?</label>${adressfeld('adresse', 'lupe', 'go')}${suche.sucht && h`<p class="klein" data-k="sucht">Wird gesucht …</p>`}</div>${suche.meldung && meldung(suche.meldung)}${
-      suche.treffer.length ? vorschlaege('hin') : andere.length > 0 && h`<div class="gruppe" data-k="letzte"><div class="zeilekopf"><h3>Letzte Ziele</h3><button type="button" data-tu="letzteweg" aria-label="Letzte Ziele löschen">Löschen</button></div><div class="kasten">${andere.map(z => adresszeile('hin', z))}</div></div>`}`;
+      suche.treffer.length ? vorschlaege('hin') : gezeigt.length > 0 && h`<div class="gruppe" data-k="letzte"><div class="zeilekopf"><h3>Letzte Ziele</h3><button type="button" data-tu="letzteweg" aria-label="Letzte Ziele löschen">Löschen</button></div><div class="kasten">${gezeigt.map(z => adresszeile('hin', z))}</div></div>`}`;
   },
   stadt: () => h`${kopfzeile('Stadt wählen')}${staedteliste('stadtwahl', stadt)}`,
   daten: () => {
@@ -2349,9 +2350,9 @@ function nachher() {
     geaendert.stadt = false; ziel = zuhause ?? schule; ergebnis = panne = stoerung = null; fehlschlaege = 0;
     return ziel ? vergleicheNeu(null, { automatisch: true }) : ohneZiel();
   }
-  if (ersetzt) return vergleicheNeu(vorher.art === 'heim' ? zuhause : schule);
+  if (ersetzt) return vergleicheNeu(vorher.art === 'heim' ? zuhause : schule, { automatisch: vermutet });
   if (spaeter && (zuhause ?? schule)) return vergleicheNeu(null, { automatisch: true }); // der Vorschlag, der unter dem Fenster ausfiel
-  if (vorher.rad !== radwahl() && ziel) return vergleicheNeu(ziel);
+  if (vorher.rad !== radwahl() && ziel) return vergleicheNeu(ziel, { automatisch: vermutet });
   if (vorher.beginne !== String(beginne) && ergebnis) {
     ergebnis = { ...ergebnis, spaetestens: null }; // die alten Zeiten gelten nicht mehr
     runden = 0; male();
@@ -2426,7 +2427,7 @@ async function arbeite(was, tun) {
   suche = { ...suche, laeuft: '' }; if (text) suche.meldung = text;
   maleFeld();
 }
-const alsWahl = name => suche.treffer.find(z => z.name === name) ?? letzte.find(z => z.name === name);
+const alsWahl = name => suche.treffer.find(z => z.name === name) ?? gezeigt.find(z => z.name === name);
 function hin(z) { zu(); vergleicheNeu(z); }
 
 // ---- Einführung in drei Schritten ----
@@ -2512,7 +2513,6 @@ const SEITE = { p1: 's1', p2: 's2', p3: 's3' }, REIHE = ['p1', 'p2', 'p3', 'pw',
 function geheIn(neu) {
   const alt = phase, a = $(SEITE[alt] ?? 's4'), weiter = REIHE.indexOf(neu) >= REIHE.indexOf(alt);
   phase = neu;
-  if (neu !== 'pw') vermutet = null;
   const n = $(SEITE[neu] ?? 's4');
   male();
   for (const [i, e] of [...$('stufen').children].entries()) e.className = i <= REIHE.indexOf(neu) ? 'an' : '';
@@ -2547,6 +2547,12 @@ function warte(sofort) {
 }
 const genug = () => new Promise(ok => { clearTimeout(warteUhr); setTimeout(ok, wartetSeit ? Math.max(0, wartetSeit + (ruhe.matches ? 0 : 900) - Date.now()) : 0); });
 let davor = null; // wohin „Abbrechen“ zurückführt
+// Ein anderes Ziel gehört erst mit einem Weg zu den letzten Zielen, auch wenn der erst nach einer Störung oder Panne klappt.
+// Zuhause und Schule gehören nie dazu, auch nicht, wenn sie unterwegs gespeichert oder gelöscht wurden.
+function merkeAnderes() {
+  if (ziel === ungemerkt && zielart() === 'anderes') { letzte = merkeZiel(letzte, ziel); merke(fuerStadt('letzte'), letzte); }
+  ungemerkt = null;
+}
 
 // automatisch: Vorschlag nach Standort, sonst das genannte Ziel
 async function vergleicheNeu(wohin, { automatisch = false } = {}) {
@@ -2556,14 +2562,14 @@ async function vergleicheNeu(wohin, { automatisch = false } = {}) {
   aktiv = true; heuteNoch = false; offen = null; sync = '';
   // An Schultagen vormittags geht es meist zur Schule. Bis der Standort da ist, zeigt der Umschalter diese Vermutung.
   ziel = automatisch ? (zuhause && schule && !schulfrei(stadt.land) && minuten(uhr(Date.now())) < 720 ? schule : zuhause ?? schule) : wohin;
-  const art = zielart(), anderes = () => art === 'anderes' && zielart() === art; // Zuhause oder Schule, unterwegs gelöscht, ist kein anderes Ziel
+  vermutet = automatisch;
+  if (ziel !== alt.ziel) ungemerkt = zielart() === 'anderes' ? ziel : null; // Rechnet die App nur neu, etwa mit Rad, holt das nichts Gelöschtes zurück
   warte(phase !== 'pd' || automatisch || !ergebnis);
-  let steht = !automatisch; // Ziel steht fest, es fehlt nur noch die Verbindung
   try {
     const position = await standort();
     if (nr !== laufNr) return;
     if (automatisch) {
-      ziel = vorschlag(position, zuhause, schule, stadt.land, schulplan(position)); steht = true;
+      ziel = vorschlag(position, zuhause, schule, stadt.land, schulplan(position)); vermutet = false;
       if (!ziel) return ohneZiel();
       if (geaendert.vorher) geaendert.vorher.art = zielart(); // ein inzwischen geöffnetes Fenster kennt nur die Vermutung
     }
@@ -2572,18 +2578,17 @@ async function vergleicheNeu(wohin, { automatisch = false } = {}) {
     if (nr !== laufNr) return;
     await genug();
     if (nr !== laufNr) return;
-    letzterVersuch = Date.now(); runden = 0; panne = null; ungemerkt = null;
-    if (anderes()) { letzte = merkeZiel(letzte, ziel); merke(fuerStadt('letzte'), letzte); }
+    letzterVersuch = Date.now(); runden = 0; panne = null; merkeAnderes();
     melde(neu.stoerung, ziel);
     ergebnis = neu;
   } catch (e) {
     if (nr !== laufNr) return;
     await genug();
     if (nr !== laufNr) return;
-    letzterVersuch = Date.now(); runden = 0; fehlschlaege = 0; ungemerkt = anderes() ? ziel : null;
+    letzterVersuch = Date.now(); runden = 0; fehlschlaege = 0;
     if (e.art) { melde(e.art, ziel); panne = null; } else { stoerung = null; panne = e; }
     // Alte Zeiten nur behalten, wenn sie zu diesem Ziel gehören, und dann als veraltet
-    ergebnis = (e.art || e.ort) && steht && alt.ergebnis?.ziel === ziel.name ? alsVeraltet(alt.ergebnis) : null;
+    ergebnis = (e.art || e.ort) && !vermutet && alt.ergebnis?.ziel === ziel.name ? alsVeraltet(alt.ergebnis) : null;
   }
   fertig();
 }
@@ -2593,7 +2598,7 @@ function fertig() {
 }
 function abbrechen() {
   verwerfe();
-  if (davor) ({ ziel, ergebnis, stoerung, fehlschlaege, panne } = davor); else { ergebnis = null; stoerung = null; panne = null; fehlschlaege = 0; }
+  if (davor) { ({ ziel, ergebnis, stoerung, fehlschlaege, panne } = davor); vermutet = false; } else { ergebnis = null; stoerung = null; panne = null; fehlschlaege = 0; }
   davor = null;
   geheIn('pd');
 }
@@ -2625,8 +2630,7 @@ async function auffrischen(vonHand = false) {
     if (nr !== laufNr) return;
     await new Promise(ok => setTimeout(ok, ruhe.matches ? 0 : Math.max(0, seit + 700 - Date.now())));
     if (nr !== laufNr) return;
-    // Kam der Weg zu einem anderen Ziel nach einer Störung oder Panne erst jetzt zustande, gehört es wie in vergleicheNeu zu den letzten Zielen.
-    if (ziel === ungemerkt) { letzte = merkeZiel(letzte, ziel); merke(fuerStadt('letzte'), letzte); ungemerkt = null; }
+    merkeAnderes();
     melde(neu.stoerung, ziel); panne = null; ergebnis = neu; geklappt = !neu.stoerung;
   } catch (f) {
     if (nr !== laufNr) return;
@@ -2669,7 +2673,7 @@ function setzeStadt(s) {
   ladeStadt(); ergebnis = stoerung = panne = letztesWetter = null; fehlschlaege = 0;
 }
 const TU = {
-  neu: () => (panne && !ergebnis ? vergleicheNeu(ziel) : ergebnis ? auffrischen(true) : vergleicheNeu(ziel, { automatisch: !ziel })),
+  neu: () => (ergebnis ? auffrischen(true) : vergleicheNeu(ziel, { automatisch: !ziel || vermutet })),
   abbrechen,
   ziel: k => {
     const art = k.dataset.ziel ?? 'anderes', z = { heim: zuhause, schule }[art];
@@ -2716,7 +2720,7 @@ const TU = {
   }),
   treffer: k => trageEin(alsWahl(k.dataset.name)),
   hin: k => { geaendert.vorher = null; hin(alsWahl(k.dataset.name)); },
-  letzteweg: () => { letzte = []; merke(fuerStadt('letzte'), letzte); maleFenster(); },
+  letzteweg: () => { letzte = []; ungemerkt = null; merke(fuerStadt('letzte'), letzte); maleFenster(); },
   heimspeichern: () => arbeite('suche', async gilt => {
     const neu = await bestimmeZiel($('adresse').value, suche.wahl, stadt);
     if (!gilt()) return;
@@ -2747,7 +2751,7 @@ const TU = {
 };
 function speichere(s, was, wert) {
   merke(fuerStadt(was, s), wert);
-  if (s.id === stadt.id) { ({ zuhause, schule } = ladeZiele(s)); letzte = ladeLetzte(s); }
+  if (s.id === stadt.id) { ({ zuhause, schule } = ladeZiele(s)); letzte = ladeLetzte(s); if (was === 'letzte') ungemerkt = null; }
   maleFenster();
   (seiten.querySelector(`[data-was="${was}"][data-stadt="${s.id}"]`) ?? seiten.querySelector('.da h2')).focus({ preventScroll: true });
 }
