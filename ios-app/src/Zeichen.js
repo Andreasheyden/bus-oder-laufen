@@ -1,4 +1,4 @@
-// Symbole der Oberfläche, selbst gezeichnet: 24 × 24, Strich 2, runde Enden. Dieselben wie in der Web-App, dazu die Glocke.
+// Symbole der Oberfläche, selbst gezeichnet: 24 × 24, Strich 2, runde Enden. Dieselben wie in der Web-App, dazu Glocke und Code.
 import { useWindowDimensions } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
@@ -36,6 +36,7 @@ const PFADE = {
   karte: 'M9 4 3.5 6v14L9 18l6 2 5.5-2V4L15 6zM9 4v14M15 6v14',
   senden: 'M4 20.5l1.3-4.1A8 8 0 1 1 8.3 19.2z',
   glocke: 'M12 3.5a6 6 0 0 0-6 6v4L4.2 17.5h15.6L18 13.5v-4a6 6 0 0 0-6-6ZM9.8 20.5a2.5 2.5 0 0 0 4.4 0',
+  code: 'M7.5 7.5 3 12l4.5 4.5M16.5 7.5 21 12l-4.5 4.5M13.8 5l-3.6 14',
 };
 
 // Symbole wachsen mit der Schrift, aber nicht so weit, dass sie den Text verdrängen

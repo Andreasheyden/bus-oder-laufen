@@ -13,13 +13,15 @@ import {
   speichereGesehen, speichereLetzte, speichereOben, speichereProtokoll, speichereSchule, speichereSchultage, speichereStadt, speichereZiel,
 } from './speicher';
 import { loescheCountdown, verschiebeCountdown, zeigeCountdown } from './sperrbildschirm';
-import { standort } from './standort';
+import { rathaus, standort } from './standort';
 import { fuehle, istRuhe } from './bewegung';
 import { zeigeImWidget } from './widget';
 
 const ALLE_MS = 120000; // Zeiten auffrischen, solange die App offen ist
 const HOECHSTENS = 10; // danach erst wieder nach Knopfdruck oder erneutem Öffnen
 const PAUSE_MS = 1800000; // nach einer halben Stunde neu vorschlagen, wohin es geht
+export const DEV_MIN = 5; // Dev-Modus: danach geht er von selbst aus
+const ANDERES_MS = 14400000; // ein anderes Ziel gilt länger: Erst nach vier Stunden Pause weicht es dem Vorschlag, und nur, wenn eine Schule gespeichert ist
 
 const LEER = { text: '', wahl: null, treffer: [], sucht: false, laeuft: '', meldung: '' };
 export const z = {
@@ -38,6 +40,7 @@ export const z = {
   suche: { ...LEER }, // Adressfeld im Fenster oder in der Einführung, es gibt immer nur eins
   eStadt: stadtMit(null), eBild: null, eSchule: null, eStandort: null, schritte: 4, // Einführung. eBild: Stadt auf der Bühne, solange das neue Bild noch fliegt. eStandort: 'laeuft' oder { text, gesperrt }
   erinnerung: null, erinnerungFehler: '', // { um, id, fahrt } oder null
+  dev: 0, // Dev-Modus: bis wann er läuft, 0 heißt aus. Gespeichert wird das nicht, nach einem Neustart ist er aus.
   rollen: 0, // zählt hoch, wenn die Seite nach oben rollen soll
 };
 // Hier hängt sich die Oberfläche ein: Die Straße läuft und bremst.
@@ -45,9 +48,10 @@ export const strasse = { fahren() {}, anhalten() {} };
 
 let fassung = 0, takte = 0;
 const hoerer = new Set(), taktHoerer = new Set(), abo = menge => f => { menge.add(f); return () => menge.delete(f); };
-export function male() { if (z.ergebnis?.himmel) z.letztesWetter = z.ergebnis.himmel; imWidget(); fassung++; hoerer.forEach(f => f()); }
+export function male() { if (z.ergebnis?.himmel && !z.ergebnis.dev) z.letztesWetter = z.ergebnis.himmel; imWidget(); fassung++; hoerer.forEach(f => f()); }
 export const useAblauf = () => { useSyncExternalStore(abo(hoerer), () => fassung); return z; };
 export const useSekunde = () => useSyncExternalStore(abo(taktHoerer), () => takte); // zählt jede Sekunde, für Countdowns
+const takt = () => { takte++; taktHoerer.forEach(f => f()); };
 const nachOben = () => { z.rollen++; };
 
 // ---- Stadt, Ziele und Einstellungen ----
@@ -65,7 +69,10 @@ function schulplan(position, wohin = z.schule) {
   const plan = z.schule && wohin?.name === z.schule.name ? naechsterBeginn(z.beginne, z.stadt.land) : null;
   return plan?.morgen && !zuHause(position, z.zuhause) ? null : plan;
 }
-const rechne = (position, wohin) => vergleiche(position, wohin, z.stadt, { mitRad: radwahl() === 'dabei', leihrad: radwahl() === 'leihrad', beginn: schulplan(position, wohin) });
+async function rechne(position, wohin) {
+  const e = await vergleiche(position, wohin, z.stadt, { mitRad: radwahl() === 'dabei', leihrad: radwahl() === 'leihrad', beginn: schulplan(position, wohin) });
+  return position.dev ? { ...e, dev: true } : e; // Vom Rathaus aus gerechnet geht nichts ins Widget und in keine Erinnerung.
+}
 // Merkt sich eine Störung oder ihr Ende. Ohne Ziel ist die Adresssuche gescheitert.
 function melde(art, betroffen) {
   z.stoerung = art && { art, ziel: betroffen };
@@ -91,12 +98,44 @@ export function stand(k = empfehlung()) {
 }
 export const planMorgen = () => (z.ergebnis?.spaetestens?.morgen && !z.heuteNoch && !z.ergebnis.veraltet ? z.ergebnis.spaetestens : null);
 
+// ---- Dev-Modus: Zum Testen von unterwegs gilt ein paar Minuten lang das Rathaus der gewählten Stadt als Standort ----
+export function devRest() { // Millisekunden, bis er ausgeht
+  const rest = z.dev - Date.now();
+  return rest > 0 && rest <= DEV_MIN * 60000 ? rest : 0;
+}
+let vorn = Date.now(); // wann die App zuletzt vorn war
+const ort = async () => (devRest() ? rathaus(z.stadt) : standort());
+export const abRathaus = url => { // Ohne Start beginnt Google Maps am echten Standort.
+  if (!devRest() || !url.includes('/maps/dir/')) return url;
+  const { latitude, longitude } = rathaus(z.stadt);
+  return `${url}&origin=${latitude},${longitude}`;
+};
+let amRathaus = false; // Von dort aus hat die letzte Rechnung begonnen.
+let gewaehlt = false; // Das Ziel ist von Hand gewählt, nicht vorgeschlagen.
+const ortStimmt = () => amRathaus === devRest() > 0;
+// Der Dev-Modus ging an oder aus: Man steht woanders, also schlägt die App neu vor. Was man selbst gewählt hat, bleibt.
+// Nur nach langer Pause weicht auch das dem Vorschlag, wie beim Auffrischen. Ist ein Fenster offen, wartet alles, bis es zugeht (nachher).
+function pruefeOrt() {
+  if (ortStimmt() || !z.ziel || inEinfuehrung()) return;
+  const lang = langePause(vorn), bleibt = !lang && (gewaehlt || zielart() === 'anderes');
+  if (!z.stapel.length) vergleicheNeu(bleibt ? z.ziel : null, { automatisch: !bleibt });
+  else if (lang) vorschlagOffen = true;
+}
+
 // ---- Widget: zeigt die jeweils letzte Empfehlung. Ist sie veraltet, bleibt es dabei, nach der Abfahrt verschwindet sie dort von selbst. ----
-let gezeigt = null;
+// Der Dev-Modus rührt es nicht an. Nur wenn kein Ziel mehr gespeichert ist, wird es auch dann leer.
+let gezeigt = null, haelt = false, erster = false; // haelt: Er ging an oder aus, und noch ist nichts Neues da. erster: Seitdem ist auch noch nichts gescheitert.
+const passt = (e, f) => (f.art || f.ort) && !vermutet && e?.ziel === z.ziel.name; // Gilt e nach dem Fehler f weiter, wenn auch als veraltet? Nur, wenn es zu diesem Ziel gehört.
+// Scheitert nach dem Dev-Modus der erste Versuch, bleibt das Widget, wie es ist. Ab dem zweiten gilt dort dasselbe wie für alte Zeiten.
+function gescheitert(f) {
+  if (amRathaus) return;
+  if (!erster && !passt(gezeigt, f)) haelt = false;
+  erster = false;
+}
 function imWidget() {
   const e = z.ergebnis;
-  if (e === gezeigt || e?.veraltet) return;
-  gezeigt = e; zeigeImWidget(e, istZiel(z.zuhause) ? 'Nach Hause' : z.ziel?.schule ? schulname(z.ziel) : '');
+  if (e === gezeigt || e?.veraltet || e?.dev || (z.ziel && (devRest() || (haelt && !e)))) return;
+  haelt = false; gezeigt = e; zeigeImWidget(e, istZiel(z.zuhause) ? 'Nach Hause' : z.ziel?.schule ? schulname(z.ziel) : '');
 }
 
 // ---- Erinnerung ans Losgehen: Mitteilung und Countdown auf dem Sperrbildschirm ----
@@ -113,13 +152,16 @@ export async function erinnere(karte, erstmals = true) {
 export function vergissErinnerung() { loescheErinnerung(); loescheCountdown(); z.erinnerung = null; male(); }
 // Verspätet sich die Fahrt, wandert die Erinnerung mit, solange die App offen ist.
 function pruefeErinnerung() {
-  const k = z.erinnerung && z.ergebnis?.karten.find(x => x.zeiten && x.fahrtId === z.erinnerung.id);
+  const k = z.erinnerung && !z.ergebnis?.dev && z.ergebnis?.karten.find(x => x.zeiten && x.fahrtId === z.erinnerung.id);
   if (k && !z.ergebnis.veraltet && k.zeiten.losgehen > Date.now() && Math.abs(k.zeiten.losgehen - z.erinnerung.um) >= 1000) erinnere(k, false);
 }
 
 // ---- Vergleichen ----
 let laufNr = 0, aktiv = false; // Jede Abfrage bekommt eine Nummer. Was überholt ist, zeigt nichts mehr an.
 let letzterVersuch = 0, runden = 0, letzteStufe = '';
+let vorschlagOffen = false; // der Vorschlag nach langer Pause steht noch aus, weil ein Fenster offen war
+let vermutet = false; // Das Ziel ist nur geraten, der Standort für den Vorschlag fehlt noch.
+let ungemerkt = null; // ein anderes Ziel, das noch keinen Weg hat und darum noch nicht zu den letzten Zielen gehört
 let uhren = [], warteUhr = 0, wartetSeit = 0;
 let davor = null; // wohin „Abbrechen“ zurückführt
 
@@ -129,6 +171,21 @@ export function geheIn(neu) {
 }
 // Was noch unterwegs ist, soll nichts mehr anzeigen.
 function verwerfe() { laufNr++; aktiv = false; clearTimeout(warteUhr); for (const u of uhren) clearTimeout(u); uhren = []; }
+// Ein anderes Ziel gehört erst mit einem Weg zu den letzten Zielen, auch wenn der erst nach einer Störung oder Panne klappt.
+// Zuhause und Schule gehören nie dazu, auch nicht, wenn sie unterwegs gespeichert oder gelöscht wurden.
+function merkeAnderes() {
+  if (z.ziel === ungemerkt && zielart() === 'anderes') speichereLetzte(z.letzte = merkeZiel(z.letzte, z.ziel), z.stadt.id);
+  ungemerkt = null;
+}
+const vergiss = () => { ungemerkt = null; if (davor) davor.ungemerkt = null; }; // Gelöschte letzte Ziele kommen auch nach „Abbrechen“ nicht wieder.
+// Mit dem Standort wird aus der Vermutung ein Vorschlag. Ein inzwischen geöffnetes Fenster kennt nur die Vermutung und merkt
+// sich darum den Vorschlag, dazu, ob Zuhause oder Schule in diesem Fenster gerade gelöscht war und deshalb gefehlt hat.
+function schlageVor(position) {
+  z.ziel = vorschlag(position, z.zuhause, z.schule, z.stadt.land, schulplan(position)); vermutet = false;
+  if (z.ziel && vorher) Object.assign(vorher, { art: zielart(), fehlte: vorher.beide && !(z.zuhause && z.schule) });
+}
+// Alle Ziele sind gelöscht. Auch was noch läuft, gilt einem gelöschten.
+function ohneZiel() { verwerfe(); z.sync = ''; strasse.anhalten(); geheIn('pz'); }
 // Die laufende Straße. Sie kommt erst, wenn es länger als einen Augenblick dauert, und bleibt dann lang genug, um sie zu sehen.
 function warte(sofort) {
   const los = () => {
@@ -140,27 +197,33 @@ function warte(sofort) {
 }
 const genug = () => new Promise(ok => { clearTimeout(warteUhr); setTimeout(ok, wartetSeit ? Math.max(0, wartetSeit + (istRuhe() ? 0 : 900) - Date.now()) : 0); });
 
-// automatisch: Vorschlag nach Standort, sonst das genannte Ziel
-export async function vergleicheNeu(wohin, { automatisch = false } = {}) {
+// automatisch: Vorschlag nach Standort, sonst das genannte Ziel. vonHand: Jemand hat es eben gewählt.
+export async function vergleicheNeu(wohin, { automatisch = false, vonHand = false } = {}) {
   verwerfe();
+  // Was vom anderen Ort stammt, gilt nicht mehr, auch nicht nach „Abbrechen“ oder als alter Stand. Das Widget behält, was es zeigt.
+  if (!ortStimmt()) { amRathaus = !amRathaus; haelt = erster = true; davor = z.ergebnis = z.stoerung = z.panne = null; z.fehlschlaege = 0; }
   const nr = laufNr, { ziel, ergebnis, stoerung, fehlschlaege, panne } = z, alt = { ziel, ergebnis, stoerung, fehlschlaege, panne };
-  if (z.phase === 'pd' && ergebnis) davor = alt; else if (z.phase !== 'pw') davor = null;
+  if (z.phase === 'pd' && ergebnis) davor = { stand: alt, ungemerkt, gewaehlt }; else if (z.phase !== 'pw') davor = null;
   aktiv = true; z.heuteNoch = false; z.offen = null; z.sync = ''; z.erinnerungFehler = '';
   // An Schultagen vormittags geht es meist zur Schule. Bis der Standort da ist, zeigt der Umschalter diese Vermutung.
   z.ziel = automatisch ? (z.zuhause && z.schule && !schulfrei(z.stadt.land) && minuten(uhr(Date.now())) < 720 ? z.schule : z.zuhause ?? z.schule) : wohin;
+  vermutet = automatisch;
+  gewaehlt = !automatisch && (gewaehlt || vonHand); // Rechnet die App nur neu, etwa mit Rad oder neuer Adresse, bleibt es, wie es war.
+  if (z.ziel !== ziel) ungemerkt = zielart() === 'anderes' ? z.ziel : null; // Rechnet die App nur neu, etwa mit Rad, holt das nichts Gelöschtes zurück
   warte(z.phase !== 'pd' || automatisch || !ergebnis);
-  let steht = !automatisch; // Ziel steht fest, es fehlt nur noch die Verbindung
   try {
-    const position = await standort();
+    const position = await ort();
     if (nr !== laufNr) return;
-    if (automatisch) { z.ziel = vorschlag(position, z.zuhause, z.schule, z.stadt.land, schulplan(position)); steht = true; }
+    if (automatisch) {
+      schlageVor(position);
+      if (!z.ziel) return ohneZiel();
+    }
     if (z.phase === 'pw' && !z.warteText) { z.warteText = 1; male(); }
     const neu = await rechne(position, z.ziel);
     if (nr !== laufNr) return;
     await genug();
     if (nr !== laufNr) return;
-    letzterVersuch = Date.now(); runden = 0; z.panne = null;
-    if (zielart() === 'anderes') speichereLetzte(z.letzte = merkeZiel(z.letzte, z.ziel), z.stadt.id);
+    letzterVersuch = Date.now(); runden = 0; z.panne = null; merkeAnderes();
     melde(neu.stoerung, z.ziel);
     z.ergebnis = neu; fuehle.gut();
   } catch (f) {
@@ -170,7 +233,8 @@ export async function vergleicheNeu(wohin, { automatisch = false } = {}) {
     letzterVersuch = Date.now(); runden = 0; z.fehlschlaege = 0;
     if (f.art) { melde(f.art, z.ziel); z.panne = null; } else { z.stoerung = null; z.panne = f; }
     // Alte Zeiten nur behalten, wenn sie zu diesem Ziel gehören, und dann als veraltet
-    z.ergebnis = (f.art || f.ort) && steht && alt.ergebnis?.ziel === z.ziel.name ? alsVeraltet(alt.ergebnis) : null;
+    z.ergebnis = passt(alt.ergebnis, f) ? alsVeraltet(alt.ergebnis) : null;
+    gescheitert(f);
     fuehle.schlecht();
   }
   fertig();
@@ -182,37 +246,52 @@ function fertig() {
 }
 export function abbrechen() {
   verwerfe();
-  Object.assign(z, davor ?? { ergebnis: null, stoerung: null, panne: null, fehlschlaege: 0 });
+  if (davor) { vermutet = false; ({ ungemerkt, gewaehlt } = davor); }
+  Object.assign(z, davor?.stand ?? { ergebnis: null, stoerung: null, panne: null, fehlschlaege: 0 });
   davor = null;
   geheIn('pd');
 }
 
-// Zeiten auffrischen, ohne etwas umzubauen: Die Straße läuft, alles bleibt stehen, neue Zeiten rollen ein
+// Nach langer Pause ist man meist woanders, dann gilt wieder der Vorschlag. Ein anderes Ziel weicht ihm nur, wenn eine Schule
+// gespeichert ist: Ohne sie ist das andere Ziel oft der Schulweg selbst (Schule nicht in der Liste).
+const langePause = seit => Date.now() - seit > (zielart() !== 'anderes' ? PAUSE_MS : z.schule ? ANDERES_MS : Infinity);
+
+// Zeiten auffrischen, ohne etwas umzubauen: Die Straße läuft, alles bleibt stehen, neue Zeiten rollen ein.
+// Steht nur eine Panne da, etwa weit weg oder kein Standort, rechnet die App von selbst erst neu, wenn man nach langer Pause zurückkommt.
 export async function auffrischen(vonHand = false) {
-  if (aktiv || !z.ziel || inEinfuehrung() || z.phase === 'pz' || (!vonHand && !z.ergebnis && !z.fehlschlaege)) return;
+  if (!ortStimmt()) return pruefeOrt();
+  if (aktiv || !z.ziel || inEinfuehrung() || z.phase === 'pz' || (!vonHand && !z.ergebnis && !z.fehlschlaege && !(z.panne && Date.now() - letzterVersuch > PAUSE_MS))) return;
   if (!vonHand && runden >= (z.fehlschlaege ? 30 : HOECHSTENS)) {
     if (z.ergebnis && !z.ergebnis.veraltet) { z.ergebnis = alsVeraltet(z.ergebnis); male(); } // keine Empfehlung mit abgelaufenen Zeiten stehen lassen
     return;
   }
-  // Nach langer Pause ist man meist woanders, dann gilt wieder der Vorschlag.
-  if (Date.now() - letzterVersuch > PAUSE_MS && zielart() !== 'anderes' && !z.stapel.length) return vergleicheNeu(null, { automatisch: true });
+  if (langePause(letzterVersuch)) {
+    if (!z.stapel.length) return vergleicheNeu(null, { automatisch: true });
+    vorschlagOffen = true; // Ein Fenster ist offen: Der Vorschlag kommt, wenn es zugeht (nachher).
+  }
   verwerfe();
   const nr = laufNr, seit = Date.now();
   aktiv = true; letzterVersuch = Date.now(); runden = vonHand ? 0 : runden + 1;
   z.sync = 'dreht'; strasse.fahren(); male();
   let geklappt = false;
   try {
-    const position = await standort();
+    const position = await ort();
     if (nr !== laufNr) return;
+    if (vermutet) { // Bisher fehlte der Standort, erst jetzt steht fest, wohin es geht.
+      schlageVor(position);
+      if (!z.ziel) return ohneZiel();
+    }
     const neu = await rechne(position, z.ziel);
     if (nr !== laufNr) return;
     await new Promise(ok => setTimeout(ok, istRuhe() ? 0 : Math.max(0, seit + 700 - Date.now())));
     if (nr !== laufNr) return;
+    merkeAnderes();
     melde(neu.stoerung, z.ziel); z.panne = null; z.ergebnis = neu; geklappt = !neu.stoerung;
   } catch (f) {
     if (nr !== laufNr) return;
     if (f.art) { melde(f.art, z.ziel); z.panne = null; } else { z.panne = f; if (!f.ort) z.ergebnis = null; }
     if (z.ergebnis) z.ergebnis = alsVeraltet(z.ergebnis);
+    gescheitert(f);
   }
   aktiv = false; letzteStufe = stand()?.art ?? '';
   z.sync = geklappt ? 'geschafft' : ''; strasse.anhalten();
@@ -224,10 +303,12 @@ export async function auffrischen(vonHand = false) {
 // ---- Jede Sekunde: Countdown und automatisches Aktualisieren ----
 function ticken() {
   if (AppState.currentState !== 'active') return;
+  if (z.dev && devRest() && Date.now() >= vorn) takt(); else if (z.dev) { z.dev = 0; male(); } // Wurde die Uhr zurückgestellt, geht er aus, statt länger zu laufen.
+  pruefeOrt(); vorn = Date.now();
   if (z.erinnerung?.um <= Date.now()) { z.erinnerung = null; male(); }
   if (z.phase !== 'pd' || (!z.ergebnis && !z.fehlschlaege)) return;
   const s = stand(), k = z.ergebnis?.karten.find(x => x.zeiten), nebenbei = s ? null : stand(k);
-  if (s && s.art !== letzteStufe) { letzteStufe = s.art; male(); if (s.art === 'jetzt') fuehle.los(); } else { takte++; taktHoerer.forEach(f => f()); }
+  if (s && s.art !== letzteStufe) { letzteStufe = s.art; male(); if (s.art === 'jetzt') fuehle.los(); } else takt();
   const seit = Date.now() - letzterVersuch, weg = (s ?? nebenbei)?.art === 'weg';
   if ((weg && seit > 20000) || seit > (z.fehlschlaege ? naechsterVersuch(z.fehlschlaege) : ALLE_MS)) auffrischen();
 }
@@ -241,7 +322,7 @@ export const angeheftet = s => (z.oben[z.stadt.id] ?? []).includes(s.n);
 export function oeffne(name) {
   if (z.stapel.includes(name)) return;
   Keyboard.dismiss(); sucheLeeren();
-  if (!z.stapel.length) { z.geloescht = {}; vorher = { rad: radwahl(), beginne: String(z.beginne), art: zielart() }; }
+  if (!z.stapel.length) { z.geloescht = {}; vorher = { rad: radwahl(), beginne: String(z.beginne), art: zielart(), beide: Boolean(z.zuhause && z.schule) }; }
   // Angeheftete zuerst, sonst alphabetisch. Beim Antippen des Sterns bleibt die Reihenfolge stehen, sonst springt die Zeile unter dem Finger weg.
   if (name === 'schule') { z.schulsuche = ''; z.reihenfolge = [...SCHULEN[z.stadt.id]].sort((a, b) => angeheftet(b) - angeheftet(a)); }
   z.stapel = [...z.stapel, name]; male();
@@ -259,21 +340,30 @@ export function zu(ohneFolgen = false) {
   if (ohneFolgen === true) vorher = null;
   nachher(); sucheLeeren();
 }
-// Nach dem Schließen rechnen, falls sich etwas geändert hat
+// Nach dem Schließen rechnen, falls sich etwas geändert hat oder der Vorschlag nach langer Pause noch aussteht
 function nachher() {
-  const v = vorher, { zuhause, schule } = z;
-  vorher = null;
+  const v = vorher, { zuhause, schule } = z, spaeter = vorschlagOffen;
+  vorher = null; vorschlagOffen = false;
   if (!v || inEinfuehrung()) return male();
   const verschwunden = (v.art === 'heim' && !zuhause) || (v.art === 'schule' && !schule), ersetzt = (v.art === 'heim' && !istZiel(zuhause)) || (v.art === 'schule' && !istZiel(schule));
   if (stadtNeu || verschwunden || (!z.ziel && (zuhause || schule))) {
     stadtNeu = false; z.ziel = zuhause ?? schule; z.ergebnis = z.panne = z.stoerung = null; z.fehlschlaege = 0;
-    return z.ziel ? vergleicheNeu(null, { automatisch: true }) : geheIn('pz');
+    return z.ziel ? vergleicheNeu(null, { automatisch: true }) : ohneZiel();
   }
-  if (ersetzt) return vergleicheNeu(v.art === 'heim' ? zuhause : schule);
-  if (v.rad !== radwahl() && z.ziel) return vergleicheNeu(z.ziel);
+  // Der Vorschlag kam, als Zuhause oder Schule fehlte. Ist es wieder da, etwa mit „Rückgängig“, schlägt die App neu vor.
+  if (v.fehlte && zuhause && schule) return vergleicheNeu(null, { automatisch: true });
+  if (ersetzt) {
+    const neu = v.art === 'heim' ? zuhause : schule;
+    if (ortStimmt()) return vergleicheNeu(neu, { automatisch: vermutet });
+    z.ziel = neu; return pruefeOrt();
+  }
+  if (spaeter && (zuhause ?? schule)) return vergleicheNeu(null, { automatisch: true }); // der Vorschlag, der unter dem Fenster ausfiel
+  if (!ortStimmt() && z.ziel) return pruefeOrt(); // Dev-Modus umgeschaltet oder unter dem Fenster abgelaufen
+  if (v.rad !== radwahl() && z.ziel) return vergleicheNeu(z.ziel, { automatisch: vermutet });
   if (v.beginne !== String(z.beginne) && z.ergebnis) {
     z.ergebnis = { ...z.ergebnis, spaetestens: null }; // die alten Zeiten gelten nicht mehr
-    gezeigt = z.ergebnis; runden = 0; male();
+    if (!z.ergebnis.dev) gezeigt = z.ergebnis; // sonst steht dort weiter das letzte echte
+    runden = 0; male();
     return auffrischen();
   }
   male();
@@ -297,7 +387,8 @@ export function trageEin(wahl, meldung = '') {
   suchNr++; clearTimeout(suchTimer); Keyboard.dismiss();
   z.suche = { ...LEER, text: wahl.name, wahl, meldung }; male();
 }
-// Sperrt die Knöpfe, bis tun fertig ist. Fehler stehen danach unter dem Feld.
+// Sperrt die Knöpfe, bis tun fertig ist, in der Einführung auch die Schulzeile: Schließt sich die Schulliste, bricht das die Suche ab.
+// Fehler stehen danach unter dem Feld.
 async function arbeite(was, tun) {
   if (z.suche.laeuft) return;
   Keyboard.dismiss();
@@ -312,13 +403,13 @@ async function arbeite(was, tun) {
   male();
 }
 const bestimme = () => bestimmeZiel(z.suche.text, z.suche.wahl, z.stadt);
-function hin(w) { zu(true); vergleicheNeu(w); }
+function hin(w) { zu(true); if (w) vergleicheNeu({ ...w }, { vonHand: true }); } // eine Kopie: Auch das Ziel, das schon dasteht, zählt damit als neu gewählt
 
 // ---- Einführung in vier Schritten. Hat iOS schon nach Mitteilungen gefragt, entfällt der letzte. ----
 let eVorher = null;
 function eBisher() { z.eSchule = z.schule; z.suche = { ...LEER, wahl: z.zuhause, text: z.zuhause?.name ?? '' }; } // was in der gewählten Stadt schon gespeichert ist
 export async function einfuehrung() {
-  zu(true); verwerfe(); z.sync = '';
+  zu(true); verwerfe(); z.sync = ''; z.dev = 0; // Die Einführung fragt nach dem echten Standort.
   eVorher = z.eStadt = z.stadt; z.eStandort = null; eBisher();
   geheIn('p1');
   z.schritte = await erlaubnisOffen() ? 4 : 3; male();
@@ -364,14 +455,14 @@ function setzeStadt(s) {
 const alsWahl = name => z.suche.treffer.find(t => t.name === name) ?? z.letzte.find(t => t.name === name);
 let sendeUhr;
 export const tu = {
-  neu: () => { fuehle.knopf(); return z.panne && !z.ergebnis ? vergleicheNeu(z.ziel) : z.ergebnis ? auffrischen(true) : vergleicheNeu(z.ziel, { automatisch: !z.ziel }); },
+  neu: () => { fuehle.knopf(); return z.ergebnis ? auffrischen(true) : vergleicheNeu(z.ziel, { automatisch: !z.ziel || vermutet }); },
   abbrechen,
   ziel: (art = 'anderes') => {
     fuehle.wahl();
     const w = { heim: z.zuhause, schule: z.schule }[art];
     if (!w) return oeffne({ heim: 'zuhause', schule: 'schule', anderes: 'ziel' }[art]);
-    if (istZiel(w) && z.ergebnis && z.phase === 'pd') return auffrischen(true);
-    vergleicheNeu(w);
+    if (istZiel(w) && z.ergebnis && z.phase === 'pd') { gewaehlt = true; return auffrischen(true); }
+    vergleicheNeu(w, { vonHand: true });
   },
   weg: art => { fuehle.wahl(); z.offen = z.offen === art ? null : art; z.gesendet = false; male(); },
   senden: url => {
@@ -380,6 +471,7 @@ export const tu = {
   },
   heute: () => { fuehle.wahl(); z.heuteNoch = !z.heuteNoch; z.offen = null; letzteStufe = stand()?.art ?? ''; nachOben(); male(); },
   rad: wahl => { if (wahl === radwahl()) return; fuehle.wahl(); z.fahrrad = wahl; speichereFahrrad(wahl); male(); },
+  dev: an => { fuehle.wahl(); z.dev = an ? Date.now() + DEV_MIN * 60000 : 0; pruefeOrt(); male(); },
   stadtwahl: s => {
     fuehle.wahl();
     if (s.id === z.stadt.id) return zu();
@@ -402,7 +494,7 @@ export const tu = {
     z.oben = { ...z.oben, [z.stadt.id]: liste.includes(s.n) ? liste.filter(x => x !== s.n) : [...liste, s.n] };
     speichereOben(z.oben); male();
   },
-  // „Ich bin gerade zu Hause“ füllt nur das Feld. Gespeichert wird erst mit „Adresse speichern“ oder „Fertig“.
+  // „Ich bin gerade zu Hause“ füllt nur das Feld. Gespeichert wird erst mit „Adresse speichern“, „Weiter“ oder „Fertig“.
   hier: () => arbeite('hier', async gilt => {
     const hier = await adresseHier(await standort(), z.stadt);
     if (gilt()) { trageEin(hier, PRUEFE_ADRESSE); fuehle.gut(); }
@@ -410,7 +502,7 @@ export const tu = {
   treffer: name => { fuehle.wahl(); trageEin(alsWahl(name)); },
   hin: name => { fuehle.wahl(); hin(alsWahl(name)); },
   suche: () => arbeite('suche', async gilt => { const w = await bestimme(); if (gilt()) hin(w); }),
-  letzteweg: () => { speichereLetzte(z.letzte = [], z.stadt.id); male(); },
+  letzteweg: () => { vergiss(); speichereLetzte(z.letzte = [], z.stadt.id); male(); },
   heimspeichern: () => arbeite('suche', async gilt => {
     const neu = await bestimme();
     if (!gilt()) return;
@@ -455,7 +547,7 @@ export const tu = {
 };
 function speichere(s, was, wert) {
   ({ ziel: speichereZiel, schule: speichereSchule, letzte: speichereLetzte })[was](wert, s.id);
-  if (s.id === z.stadt.id) { Object.assign(z, ladeZiele(s)); z.letzte = ladeLetzte(s.id); }
+  if (s.id === z.stadt.id) { Object.assign(z, ladeZiele(s)); z.letzte = ladeLetzte(s.id); if (was === 'letzte') vergiss(); }
   male();
 }
 
@@ -467,7 +559,7 @@ function vonAussen(wohin) {
   zu(true);
   if (wohin === 'start') return vergleicheNeu(null, { automatisch: true });
   const w = z[wohin];
-  if (w) vergleicheNeu(w); else oeffne(wohin);
+  if (w) vergleicheNeu(w, { vonHand: true }); else oeffne(wohin);
 }
 export async function starte() {
   z.stadt = stadtMit(ladeStadt()); z.oben = ladeOben(); ladeStadtziele();

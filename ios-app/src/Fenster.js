@@ -3,10 +3,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Keyboard, PanResponder, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { einfuehrung, male, oeffne, radwahl, tippt, tu, z, zu, zurueck } from './ablauf';
-import { meldung } from './ansicht';
+import { DEV_MIN, devRest, einfuehrung, male, oeffne, radwahl, tippt, tu, useSekunde, z, zu, zurueck } from './ablauf';
+import { devUhr, meldung } from './ansicht';
 import { Schulen, Staedte, Vorschlaege, Zuhausefeld } from './Auswahl';
-import { Druck, Eingabe, Fliess, Kasten, Klein, Knopf, S, Segment, Stark, Tipp, Ueberschrift, Wort, Zeichen, Zeile, trennbar, useGross } from './Bausteine';
+import { Druck, Eingabe, Fliess, Kasten, Klein, Knopf, S, Schalter, Segment, Stark, Tipp, Ueberschrift, Wort, Zeichen, Zeile, trennbar, useGross } from './Bausteine';
 import { sanft, useRuhe } from './bewegung';
 import { AUSGESCHALTET } from './erinnerung';
 import { ImFenster, useFarben } from './farben';
@@ -18,6 +18,19 @@ import UeberApp from './UeberApp';
 const TAGE = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag'];
 const beginnKurz = () => (!z.beginne.some(Boolean) ? 'Eintragen' : z.beginne.every(b => b === z.beginne[0]) ? z.beginne[0] : 'Je Wochentag');
 
+// Zum Testen von unterwegs. Gerechnet wird, wenn das Fenster zugeht.
+function Devmodus() {
+  useSekunde();
+  const F = useFarben(), an = devRest() > 0, { kurz, lang } = devUhr(), ab = `ab Rathaus ${z.stadt.name}`;
+  const text = an ? `Rechnet ${ab}, geht in ${kurz}\u00a0min von selbst aus` : `Zum Testen: rechnet ${DEV_MIN} Minuten lang ${ab}`;
+  return (
+    <View style={S.zeile}>
+      <Zeichen name="code" farbe={F.ink} />
+      <View style={S.wtext} accessibilityElementsHidden><Wort>Dev-Modus</Wort><Klein style={{ fontVariant: ['tabular-nums'] }}>{text}</Klein></View>
+      <Schalter an={an} name={`Dev-Modus, ${an ? `rechnet noch ${lang} ${ab}` : text}`} tun={tu.dev} />
+    </View>
+  );
+}
 function Einstellungen() {
   const F = useFarben(), gross = useGross(), rad = radwahl(), { leihrad } = z.stadt;
   const text = { nein: 'Vergleicht nur Bus, Bahn und Fußweg', dabei: 'Vergleicht auch den Weg mit deinem Rad', leihrad: `Vergleicht auch mit dem nächsten freien ${leihrad?.name}, ${leihrad?.alter}` }[rad];
@@ -37,6 +50,7 @@ function Einstellungen() {
         <Zeile name="nadel" titel="Stadt" wert={z.stadt.name} tun={() => oeffne('stadt')} />
       </Kasten>
       <Kasten><Zeile name="schloss" titel="Gespeicherte Daten" klein="Ansehen und löschen" tun={() => oeffne('daten')} /></Kasten>
+      <Kasten><Devmodus /></Kasten>
     </>
   );
 }
@@ -67,7 +81,7 @@ function Schulbeginn({ plan }) {
           {problem ? <Tipp {...meldung(problem, 'glocke')} link={problem === AUSGESCHALTET && { text: 'Einstellungen öffnen', einstellungen: true }} />
             : womit && !eingetragen ? <Tipp name="uhr" titel="Trag noch deinen Schulbeginn ein" text="Erst dann kann die App dich erinnern" />
             : womit && plan.naechste ? <Tipp name="glocke" titel="Nächste Erinnerung" text={zeitpunkt(plan.naechste)} /> : null}
-          {womit ? <Klein>Die Zeiten kommen aus dem Fahrplan, Verspätungen siehst du morgens in der App. In den Schulferien und an Feiertagen bleibt es still, bewegliche Ferientage deiner Schule kennt die App aber nicht. Geplant wird für die nächsten 30 Schultage. Öffne die App also ab und zu, dann geht es weiter.</Klein> : null}
+          {womit ? <Klein>Die Zeiten kommen aus dem Fahrplan, Verspätungen siehst du morgens in der App. In den Schulferien und an Feiertagen bleibt es still, bewegliche Ferientage kennt die App aber nur für Frankfurt. Geplant wird für die nächsten 30 Schultage. Öffne die App also ab und zu, dann geht es weiter.</Klein> : null}
         </>
       )}
     </>

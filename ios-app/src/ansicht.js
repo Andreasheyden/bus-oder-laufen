@@ -1,6 +1,6 @@
 // Was gerade zu sehen ist: Texte, Zeilen und Szene aus dem Zustand z. Dieselben Regeln und Worte wie in der Web-App, bewusst ohne React.
-import { empfehlung, gewaehlterWeg, istZiel, planMorgen, radwahl, stand, z, zielart, zurSchule } from './ablauf';
-import { UMKREIS_M, WEGE, WETTER, beginnAm, hinweis, istSchnee, nachricht, route, schulfrei, schulname, uhr, whatsapp } from './logik';
+import { devRest, empfehlung, gewaehlterWeg, istZiel, planMorgen, radwahl, stand, z, zielart, zurSchule } from './ablauf';
+import { UMKREIS_M, WEGE, WETTER, beginnAm, hinweis, istRe, istSchnee, nachricht, route, schulfrei, schulname, uhr, whatsapp } from './logik';
 import { STADTBILD, tageszeit } from './stadtbild';
 
 export const linieText = text => text.replace(/\b(Bus|Bahn|S|U|RE|RB) (?=\d)|\b(Zu) (?=Fuß)/g, '$1$2\u00a0'); // „Bus 136“ und „Zu Fuß“ brechen nie um
@@ -25,13 +25,13 @@ function lage() {
   if (phase === 'pw') return { held: { k: 'warten', titel: 'Wer ist zuerst da?', warten: true }, buehne: { ...ort, art: 'warten', laeuft: true, figuren: RENNER() } };
   if (!e) return ohneErgebnis(ort);
 
-  const figuren = [...e.karten].reverse().filter(k => k.eta !== '–').map(k => ({ wer: wer(k), text: e.veraltet ? '' : k.eta, gold: k.empfohlen })); // der Schnellste steht vorn
+  const figuren = [...e.karten].reverse().filter(k => k.eta !== '–').map(k => ({ wer: wer(k), text: e.veraltet ? '' : k.eta, gold: k.empfohlen })); // die Empfehlung steht vorn
   const art = istZiel(z.zuhause) ? 'heim' : 'normal', k = empfehlung(e), s = stand(k), plan = planMorgen();
   if (e.da) return { held: { k: 'da', titel: 'Du bist schon', zahl: 'da!', dazu: 'Dein Ziel ist weniger als 100 m entfernt' }, buehne: { ...ort, art: 'da', figuren: [{ wer: 'kind' }], ziel: z.ziel.schule ? 'schule' : istZiel(z.zuhause) ? 'haus' : 'fahne' } };
   if (e.veraltet) return { held: { k: 'alt', titel: 'Nicht mehr aktuell', zahl: e.stand, dazu: z.fehlschlaege ? 'letzter Stand, die App versucht es weiter' : 'letzter Stand, tippe auf Aktualisieren' }, buehne: { ...ort, art, figuren } };
   if (plan) {
     const [w] = plan.wege, faehrt = w.art === 'fahrt';
-    const womit = !faehrt ? WEGE[w.art] : w.name.includes(' + ') ? `mit ${w.name}` : `mit ${w.faehrt === 'bus' ? 'dem' : 'der'} ${w.name}`;
+    const womit = !faehrt ? WEGE[w.art] : w.name.includes(' + ') ? `mit ${w.name}` : `mit ${w.faehrt === 'bus' || istRe(w.name) ? 'dem' : 'der'} ${w.name}`;
     return { held: { k: 'morgen', titel: `Morgen ${womit}`, zahl: w.los, dazu: ['losgehen,', faehrt ? `Abfahrt ${uhr(w.abfahrt)} ab ${w.haltestelle}` : `Ankunft ${uhr(w.an)}`] },
       buehne: { ...ort, art: 'normal', figuren: [{ wer: wer(w), text: faehrt ? uhr(w.abfahrt) : w.los, gold: true }] } };
   }
@@ -82,6 +82,11 @@ export function standzeile() {
 }
 
 // ---- Seite unter der Bühne ----
+// Wie lange der Dev-Modus noch läuft: 4:32 zum Ansehen, für VoiceOver in ganzen Minuten
+export function devUhr() {
+  const s = Math.ceil(devRest() / 1000), min = Math.ceil(s / 60);
+  return { kurz: `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, lang: min === 1 ? 'eine Minute' : `${min} Minuten` };
+}
 export function einstellungstext() {
   const { beginne, schule, stadt } = z, beginn = beginnAm(beginne), eingetragen = beginne.some(Boolean);
   return [{ nein: 'Kein Fahrrad', dabei: 'Fahrrad dabei', leihrad: 'Leihrad' }[radwahl()],
@@ -133,7 +138,7 @@ export function hauptknopf(e) {
   const { panne, stoerung } = z, anderes = { tu: 'ziel', name: 'nadel', text: 'Anderes Ziel wählen' };
   if (e?.da) return anderes;
   const weg = !planMorgen() && gewaehlterWeg(e);
-  if (weg) return { tu: 'senden', name: 'senden', text: `${linieText(weg.kurz)} per WhatsApp senden`, url: whatsapp(nachricht(e, z.ziel, z.zuhause, weg.art)), fertig: z.gesendet };
+  if (weg) return { tu: 'senden', name: 'senden', text: `${linieText(weg.kurz)} per WhatsApp senden`, url: whatsapp(`${e.dev ? `Test ab Rathaus ${z.stadt.name}: ` : ''}${nachricht(e, z.ziel, z.zuhause, weg.art)}`), fertig: z.gesendet };
   if (planMorgen()) return null;
   if (stoerung?.ziel) return { tu: 'url', name: 'karte', text: 'Route in Google Maps öffnen', url: route(stoerung.ziel.pos, 'transit') };
   if (panne?.weit) return { tu: 'stadt', name: 'nadel', text: 'Stadt wechseln' };

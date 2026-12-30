@@ -1,13 +1,13 @@
 // Die Hauptseite: oben die Straße mit der Empfehlung, darunter ein Blatt mit allen Wegen. Aufbau und Maße wie in der Web-App.
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, Keyboard, ScrollView, StyleSheet, Switch, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Alert, Keyboard, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { version } from '../package.json';
-import { abbrechen, empfehlung, erinnere, inEinfuehrung, istZiel, oeffne, planMorgen, stand, strasse, tu, useSekunde, vergissErinnerung, z, zielart, darfSchliessen } from './ablauf';
-import { WARTETEXTE, RENNER, ankunftsliste, ansage, bild, einstellungstext, hauptknopf, hinweise, kopf, linieText, marke, meldung, morgenHeute, planliste, standzeile, zielname } from './ansicht';
-import { Balken, Druck, Fliess, Kasten, Klappe, Klein, Knopf, Kreist, Marke, Pfeil, Rein, S, Segment, Stark, Tipp, Ueberschrift, Warteliste, Wechsel, Wort, Zeichen, Zeile, Ziffern, mehrzeilig, oswald, useGross, webseite } from './Bausteine';
+import { abbrechen, devRest, empfehlung, erinnere, inEinfuehrung, istZiel, oeffne, planMorgen, stand, strasse, tu, useSekunde, vergissErinnerung, z, zielart, darfSchliessen } from './ablauf';
+import { WARTETEXTE, RENNER, ankunftsliste, ansage, bild, devUhr, einstellungstext, hauptknopf, hinweise, kopf, linieText, marke, meldung, morgenHeute, planliste, standzeile, zielname } from './ansicht';
+import { Balken, Druck, Fliess, Kasten, Klappe, Klein, Knopf, Kreist, Marke, Pfeil, Rein, S, Schalter, Segment, Stark, Tipp, Ueberschrift, Warteliste, Wechsel, Wort, Zeichen, Zeile, Ziffern, mehrzeilig, oswald, useGross, webseite } from './Bausteine';
 import { PULS, film, sanft, useRuhe } from './bewegung';
 import Buehne, { platzUnten } from './Buehne';
 import { Flug, Schritt1, Schritt2, Schritt3, Schritt4 } from './Einfuehrung';
@@ -55,9 +55,12 @@ export function Wandel({ texte, da, stil }) {
 }
 function Heldtext({ held, farbe, geht, melde }) {
   const { k, titel, gold, zahl, warten, dazu, tief, laeuft } = held, { fontScale } = useWindowDimensions(), ruhe = useRuhe(), start = k === 'start', stark = [S.stark, { color: farbe }];
-  // Wie weit jede Zeile reicht, für Sonne und Mond
-  const lagen = useRef({}), merke = (id, neu) => { lagen.current[id] = { ...lagen.current[id], ...neu }; melde?.(Object.values(lagen.current).filter(l => l.y != null).flatMap(l => (l.zeilen ?? []).map(t => ({ rechts: 16 + l.x + t.rechts, mitte: l.y + t.mitte, groesse: t.groesse })))); };
-  const ort = id => e => { const { x, y } = e.nativeEvent.layout; merke(id, { x, y }); };
+  // Wie weit jede Zeile reicht, für Sonne, Mond und Sterne. Die Zeile unter der Zahl hat bis zu zwei Teile, die in ihrem Kasten liegen
+  const lagen = useRef({}), merke = (id, neu) => {
+    const alle = lagen.current; alle[id] = { ...alle[id], ...neu };
+    melde?.(Object.values(alle).flatMap(l => { const kasten = l.in ? alle[l.in] : { x: 0, y: 0 }; return l.y == null || kasten?.y == null ? [] : (l.zeilen ?? []).map(t => ({ rechts: 16 + kasten.x + l.x + t.rechts, mitte: kasten.y + l.y + t.mitte, groesse: t.groesse })); }));
+  };
+  const ort = (id, kasten) => e => { const { x, y } = e.nativeEvent.layout; merke(id, { x, y, in: kasten }); };
   const schrift = (id, groesse) => e => merke(id, { zeilen: e.breite ? [{ rechts: e.breite, mitte: e.hoehe / 2, groesse }] : e.nativeEvent.lines.map(t => ({ rechts: t.x + t.width, mitte: t.y + t.height / 2, groesse })) });
   const film = i => !ruhe && (geht ? GEHT : KOMMT[i]);
   return (
@@ -73,7 +76,7 @@ function Heldtext({ held, farbe, geht, melde }) {
       </> : zahl ? <Animated.View style={film(1)} onLayout={ort('zahl')}><Zahl zahl={zahl} laeuft={laeuft && !geht} tief={tief} farbe={farbe} messe={schrift('zahl', 88)} /></Animated.View> : null}
       {dazu ? (
         <Animated.View style={[{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 4 }, film(start ? 1 : 2)]} onLayout={ort('dazu')}>
-          {[dazu].flat().map((t, i) => <Text key={i} maxFontSizeMultiplier={2.4} lineBreakStrategyIOS="push-out" onTextLayout={i ? undefined : schrift('dazu', 16)} style={[stark, start && { maxWidth: 245 * Math.min(2.4, fontScale) }]}>{linieText(t)}</Text>)}
+          {[dazu].flat().map((t, i) => <Text key={i} maxFontSizeMultiplier={2.4} lineBreakStrategyIOS="push-out" onLayout={ort(`teil${i}`, 'dazu')} onTextLayout={schrift(`teil${i}`, 16)} style={[stark, start && { maxWidth: 245 * Math.min(2.4, fontScale) }]}>{linieText(t)}</Text>)}
         </Animated.View>
       ) : null}
     </>
@@ -138,8 +141,6 @@ function Kopf({ hell, zeit, b }) {
 }
 
 // ---- Wege: Antippen wählt den Weg fürs Verschicken und klappt die Schritte auf ----
-// Ohne alignSelf setzt React Native den Schalter an den oberen Rand der Zeile
-const Schalter = ({ an, name, tun }) => { const F = useFarben(); return <Switch style={{ alignSelf: 'center' }} value={an} onValueChange={tun} accessibilityLabel={name} trackColor={{ false: F.leer, true: F.dunkel ? '#e3b93f' : '#2e9e5b' }} ios_backgroundColor={F.leer} />; };
 export function Erinnerung({ karte, eingerueckt }) {
   const F = useFarben(), an = z.erinnerung && (!karte || z.erinnerung.id === karte.fahrtId);
   const titel = karte ? 'Ans Losgehen erinnern' : `Erinnerung um ${uhr(z.erinnerung.um)} Uhr`, klein = !karte ? z.erinnerung.fahrt : an ? `Um ${uhr(z.erinnerung.um)} Uhr, dazu ein Countdown auf dem Sperrbildschirm` : 'Mitteilung und Countdown auf dem Sperrbildschirm';
@@ -151,7 +152,7 @@ export function Erinnerung({ karte, eingerueckt }) {
     </View>
   );
 }
-const erinnerbar = k => Boolean(k?.zeiten) && !z.ergebnis?.veraltet && (stand(k)?.art === 'fahrt' || z.erinnerung?.id === k.fahrtId);
+const erinnerbar = k => Boolean(k?.zeiten) && !z.ergebnis?.veraltet && !z.ergebnis?.dev && (stand(k)?.art === 'fahrt' || z.erinnerung?.id === k.fahrtId);
 const LIVE = { spaet: '#d98200' };
 function LosIn({ karte }) {
   useSekunde();
@@ -189,7 +190,7 @@ function Weg({ w }) {
 }
 
 const zeitpunkt = um => `${new Date(um).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Berlin' })}, ${uhr(um)} Uhr`;
-// An jedem Schultag erinnern: steht dabei, wenn es zur eigenen Schule geht und der Schulbeginn eingetragen ist
+// An jedem Schultag erinnern: steht dabei, wenn es zur eigenen Schule geht und Zuhause und Schulbeginn eingetragen sind
 function Schultage({ plan }) {
   const klein = z.schultage && plan.fehler ? plan.fehler : z.schultage && plan.naechste ? `Nächste Erinnerung ${zeitpunkt(plan.naechste)}` : z.schultage ? 'Eingeschaltet' : 'Zehn Minuten, bevor du losmusst';
   return <Zeile name="glocke" titel="An jedem Schultag erinnern" klein={klein} tun={() => oeffne('beginn')} />;
@@ -217,7 +218,7 @@ function Ergebnis({ plan: schultagsplan }) {
     </>
   );
   const plan = planMorgen(), m = e && marke(e), name = zielname(), knopf = hauptknopf(e), mh = morgenHeute(), k0 = empfehlung(e);
-  const wege = !e || e.da ? [] : plan ? planliste(plan) : ankunftsliste(e), verwaist = z.erinnerung && !wege.some(w => w.karte?.fahrtId === z.erinnerung.id);
+  const wege = !e || e.da ? [] : plan ? planliste(plan) : ankunftsliste(e), verwaist = z.erinnerung && (e?.dev || !wege.some(w => w.karte?.fahrtId === z.erinnerung.id));
   const gescheitert = z.erinnerungFehler && { ...meldung(z.erinnerungFehler, 'glocke'), link: z.erinnerungFehler === AUSGESCHALTET && { text: 'Einstellungen öffnen', einstellungen: true } };
   return (
     <>
@@ -290,6 +291,29 @@ function Stufen() {
   );
 }
 
+// ---- Dev-Modus: Solange er läuft, steht das über allem und rollt nicht mit. Symbol und Text stehen in denselben Spalten wie in den Zeilen darunter. ----
+let devEnde = 0; // wann zuletzt „Dev-Modus beendet“ angesagt wurde
+function Devleiste({ verdeckt }) {
+  useSekunde();
+  const an = devRest() > 0, text = useRef({}), war = useRef(an);
+  if (an) text.current = { ...devUhr(), stadt: z.stadt.name }; // Beim Zuklappen bleibt stehen, was dastand
+  useEffect(() => { if (war.current && !an) { devEnde = Date.now(); AccessibilityInfo.announceForAccessibility('Dev-Modus beendet'); } war.current = an; }, [an]);
+  const { kurz, lang, stadt } = text.current, farbe = { color: NAVY }, { width: b, fontScale } = useWindowDimensions(), eng = b < 350 * fontScale; // eng: Die Restzeit steht unter dem Titel
+  const rest = <View accessibilityElementsHidden><Ziffern maxFontSizeMultiplier={1.5} style={[S.stark, farbe, { fontVariant: ['tabular-nums'] }]}>{kurz}</Ziffern></View>;
+  return (
+    <View style={{ backgroundColor: GOLD }} accessibilityElementsHidden={verdeckt || !an}>
+      <Klappe auf={an}>
+        <View style={[S.zeile, { paddingLeft: 32, paddingRight: 0 }]}>
+          <Zeichen name="code" farbe={NAVY} />
+          <View style={S.wtext} accessible accessibilityLabel={`Dev-Modus, ab Rathaus ${stadt}, noch ${lang}`}><Stark maxFontSizeMultiplier={1.5} style={farbe}>Dev-Modus</Stark>{eng && rest}<Klein maxFontSizeMultiplier={1.5} style={farbe}>Ab Rathaus {stadt}</Klein></View>
+          {!eng && rest}
+          <Druck onPress={() => tu.dev(false)} accessibilityLabel="Dev-Modus beenden" style={{ minHeight: 48, marginVertical: -4, paddingRight: 32, justifyContent: 'center' }}><Stark maxFontSizeMultiplier={1.5} style={farbe}>Beenden</Stark></Druck>
+        </View>
+      </Klappe>
+    </View>
+  );
+}
+
 export default function Seite({ plan }) {
   const { width: b, height: hoch } = useWindowDimensions(), rand = useSafeAreaInsets(), F = useFarben(), ruhe = useRuhe(), { phase } = z;
   const { held, buehne } = bild(), sky = himmel(buehne.zeit, buehne.wetter), hell = Boolean(sky.hell), farbe = hell ? NAVY : '#ffffff';
@@ -312,18 +336,23 @@ export default function Seite({ plan }) {
     return () => auf.remove();
   }, [phase, ruhe, rand.top]);
   const hoer = ansage(held ?? {});
-  useEffect(() => { if (hoer) AccessibilityInfo.announceForAccessibility(hoer); }, [hoer]);
-  const seite = inEinfuehrung() ? phase : 'pd', Schritt = { p1: Schritt1, p2: Schritt2, p3: Schritt3, p4: Schritt4 }[phase], fenster = z.stapel.length > 0;
+  useEffect(() => {
+    if (hoer && Math.abs(Date.now() - devEnde) < 5000) AccessibilityInfo.announceForAccessibilityWithOptions(hoer, { queue: true }); // Erst ausreden lassen
+    else if (hoer) AccessibilityInfo.announceForAccessibility(hoer);
+  }, [hoer]);
+  const seite = inEinfuehrung() ? phase : 'pd', Schritt = { p1: Schritt1, p2: Schritt2, p3: Schritt3, p4: Schritt4 }[phase], fenster = z.stapel.length > 0, dev = devRest() > 0;
   const gleitet = !ruhe && sanft('backgroundColor', 400, 'ease-out');
   return (
     <View style={{ flex: 1, backgroundColor: F.card }}>
-      <StatusBar style={fenster ? 'light' : vorbei ? (F.dunkel ? 'light' : 'dark') : hell ? 'dark' : 'light'} animated />
-      <Animated.View style={[{ height: rand.top, backgroundColor: vorbei ? F.card : oben }, !ruhe && sanft('backgroundColor', 200, 'ease-out')]} />
+      <StatusBar style={fenster ? 'light' : dev ? 'dark' : vorbei ? (F.dunkel ? 'light' : 'dark') : hell ? 'dark' : 'light'} animated />
+      <Animated.View style={[{ height: rand.top, backgroundColor: dev ? GOLD : vorbei ? F.card : oben }, !ruhe && sanft('backgroundColor', 200, 'ease-out')]} />
+      <Devleiste verdeckt={fenster} />
       <ScrollView
         ref={rolle} style={{ flex: 1 }} contentInsetAdjustmentBehavior="never" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets showsVerticalScrollIndicator={false} contentContainerStyle={{ minHeight: hoch - rand.top }}
         scrollEventThrottle={16} onScroll={e => { const { y } = e.nativeEvent.contentOffset, neu = y > hoehe; gerollt.current = y; unten.current = rand.top + hoehe - y; if (neu !== vorbei) setVorbei(neu); }} accessibilityElementsHidden={fenster}
       >
-        <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: -1000, height: 1001, backgroundColor: oben }, gleitet]} />
+        <Animated.View style={[{ position: 'absolute', left: 0, right: 0, top: -1000, height: 1017, backgroundColor: oben }, gleitet]} />
+        <Animated.View style={[{ height: dev ? 16 : 0 }, !ruhe && sanft('height', 200)]} />
         <Animated.View style={[{ height: hoehe, overflow: 'hidden', backgroundColor: oben }, !ruhe && sanft('height', 500)]}>
           <Buehne was={lage.current.was} b={b} hoehe={hoehe} zeilen={masse.zeilen.map(t => ({ ...t, mitte: t.mitte + OBEN + (phase === 'p1' ? -32 : 0) }))} hatheim={Boolean(phase === 'p3' ? z.suche.text.trim() : z.zuhause)} hatschule={Boolean(phase === 'p3' ? z.eSchule : z.schule)} />
           <Held held={held} farbe={farbe} oben={OBEN} melde={melde} />

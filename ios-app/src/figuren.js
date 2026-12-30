@@ -68,7 +68,7 @@ export const FAEHRT = ['bus', 'bahn', 'zug'], LEUTE = ['bus', 'bahn', 'zug', 'le
 // So viel Platz braucht jede Zeichnung: links, oben, Breite, Höhe
 export const KASTEN = { kind: [-150, -570, 380, 600], rad: [-170, -440, 345, 450], leihrad: [-170, -440, 345, 450], bus: [-4, -336, 1100, 356], bahn: [-4, -432, 1220, 440], zug: [-4, -346, 1300, 354], halt: [-64, -440, 128, 446] };
 
-// Wer steht wo? Reihenfolge von links nach rechts, der Schnellste ganz rechts. b: Breite, s: Maßstab der Figuren,
+// Wer steht wo? Reihenfolge von links nach rechts, die Empfehlung ganz rechts. b: Breite, s: Maßstab der Figuren,
 // bis: So weit reicht der Platz, dicht: ganz an den Rand
 export function aufstellen(wer, { b, s, schirm }, bis = b, dicht) {
   const n = wer.length, mass = wer.map(w => MASS[w === 'kind' && schirm ? 'schirm' : w].map(v => v * s)), x = {};

@@ -13,7 +13,7 @@ import { useFarben } from './farben';
 import { schulname } from './logik';
 
 const NUTZEN = [
-  ['bus', 'Bus und Bahn live', 'Echte Abfahrten mit Verspätungen für Berlin, Frankfurt, Köln, München und Stuttgart'],
+  ['bus', 'Bus und Bahn live', 'Echte Abfahrten mit Verspätungen für Berlin, Bonn, Frankfurt, Köln, München, Nürnberg und Stuttgart'],
   ['gehen', 'Lohnt sich das Warten?', 'Die App vergleicht mit dem Fußweg und warnt dich bei Regen'],
   ['uhr', 'Rechtzeitig los', 'Ein Countdown zeigt, wann du losgehen musst'],
   ['schloss', 'Kostenlos und ohne Konto', 'Keine Werbung. Deine Ziele bleiben auf diesem iPhone'],
@@ -53,7 +53,7 @@ export function Schritt3({ feld }) {
       <View style={S.gruppe}>
         <Stark>Deine Schule</Stark>
         <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Druck onPress={() => oeffne('schule')} accessibilityLabel={eSchule ? `Schule ändern, ${schulname(eSchule)}` : 'Schule auswählen'} style={[S.reihe, { flex: 1, minHeight: 56, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 12, borderWidth: 2, borderColor: F.ink, backgroundColor: F.card }]}>
+          <Druck onPress={() => { if (!z.suche.laeuft) oeffne('schule'); }} disabled={Boolean(suche.laeuft)} accessibilityLabel={eSchule ? `Schule ändern, ${schulname(eSchule)}` : 'Schule auswählen'} style={[S.reihe, { flex: 1, minHeight: 56, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 12, borderWidth: 2, borderColor: F.ink, backgroundColor: F.card }]}>
             <Zeichen name="ranzen" farbe={F.ink} /><Fliess maxFontSizeMultiplier={2} style={[S.wtext, { color: F.ink }]}>{!eSchule ? 'Schule auswählen' : gross ? trennbar(schulname(eSchule)) : schulname(eSchule)}</Fliess><Zeichen name="rechts" farbe={F.blass} gross={20} />
           </Druck>
           {eSchule && <Druck onPress={tu.eschuleweg} accessibilityLabel="Schule entfernen" style={{ width: 56, minHeight: 56, borderRadius: 12, borderWidth: 2, borderColor: F.line, alignItems: 'center', justifyContent: 'center' }}><Zeichen name="kreuz" farbe={F.ink} gross={20} /></Druck>}

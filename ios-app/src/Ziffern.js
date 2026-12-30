@@ -8,6 +8,9 @@ import { film, useRuhe } from './bewegung';
 const KOMMT = film({ opacity: 0, transform: [{ translateY: -8 }] }, { opacity: 1, transform: [{ translateY: 0 }] }, 250);
 const GEHT = film({ opacity: 1, transform: [{ translateY: 0 }] }, { opacity: 0, transform: [{ translateY: 8 }] }, 250, 'ease-in');
 
+// Die alte Ziffer darf breiter sein als die neue: Neben der schmalen 1 fehlte ihr sonst der rechte Rand
+const ALT = { position: 'absolute', left: 0, top: 0, right: -80 };
+
 function Ziffer({ z, ...text }) {
   const ruhe = useRuhe(), [s, setS] = useState({ z, alt: null, nr: 0 });
   if (s.z !== z) setS({ z, alt: ruhe ? null : s.z, nr: s.nr + 1 });
@@ -18,7 +21,7 @@ function Ziffer({ z, ...text }) {
   }, [s.nr]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <View>
-      {s.alt != null && <Animated.Text key={`a${s.nr}`} {...text} style={[text.style, { position: 'absolute', left: 0, top: 0 }, GEHT]}>{s.alt}</Animated.Text>}
+      {s.alt != null && <Animated.Text key={`a${s.nr}`} {...text} style={[text.style, ALT, GEHT]}>{s.alt}</Animated.Text>}
       {ruhe ? <Text {...text}>{s.z}</Text> : <Animated.Text key={s.nr} {...text} style={[text.style, s.nr ? KOMMT : null]}>{s.z}</Animated.Text>}
     </View>
   );

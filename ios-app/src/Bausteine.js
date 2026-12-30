@@ -1,7 +1,8 @@
 // Bausteine der Oberfläche. In jeder Box steht das Symbol an der ersten Linie (16), der Text an der zweiten (56).
 import { memo, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions } from 'react-native';
+import { Linking, Pressable, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
+import { abRathaus } from './ablauf';
 import { DREHEN, PULS, REIN, sanft, useRuhe } from './bewegung';
 import { useFarben } from './farben';
 import Ziffern from './Ziffern';
@@ -18,7 +19,7 @@ export const S = StyleSheet.create({
   reihe: { flexDirection: 'row', alignItems: 'center', gap: 16 }, wtext: { flex: 1, minWidth: 0 }, gruppe: { gap: 8 }, oben: { flexDirection: 'row', gap: 16 },
   zeile: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 56, paddingVertical: 8, paddingHorizontal: 16 },
 });
-export const webseite = (url, sonst = () => {}) => Linking.openURL(url).catch(sonst);
+export const webseite = (url, sonst = () => {}) => Linking.openURL(abRathaus(url)).catch(sonst);
 export const einstellungen = () => Linking.openSettings().catch(() => {});
 
 // Schrift wächst mit der Einstellung des iPhones, in Zeilen und Knöpfen höchstens auf das Doppelte: Sonst brechen lange Wörter mittendrin um
@@ -121,6 +122,8 @@ export function Zeile({ name, titel, wert, klein, tun, ende = 'rechts', ...p }) 
     </Druck>
   );
 }
+// Ohne alignSelf setzt React Native den Schalter an den oberen Rand der Zeile
+export const Schalter = ({ an, name, tun }) => { const F = useFarben(); return <Switch style={{ alignSelf: 'center' }} value={an} onValueChange={tun} accessibilityLabel={name} trackColor={{ false: F.leer, true: F.dunkel ? '#e3b93f' : '#2e9e5b' }} ios_backgroundColor={F.leer} />; };
 // Klappt weich auf. Der Inhalt entsteht erst beim ersten Öffnen.
 export function Klappe({ auf, children }) {
   const ruhe = useRuhe(), [h, setH] = useState(0), [war, setWar] = useState(auf);

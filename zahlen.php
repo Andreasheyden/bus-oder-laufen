@@ -12,7 +12,7 @@ const AUSFAELLE = ['fahrplan', 'live', 'wetter'];
 const WERTE = ['aufruf', 'vergleich', 'route', ...AUSFAELLE];
 // Ausfälle beim Verkehr kommen zusätzlich je Stadt, etwa fahrplan_koeln. Neue Städte hier eintragen.
 const VERKEHR = ['fahrplan', 'live'];
-const STAEDTE = ['berlin' => 'Berlin', 'frankfurt' => 'Frankfurt', 'koeln' => 'Köln', 'muenchen' => 'München', 'stuttgart' => 'Stuttgart'];
+const STAEDTE = ['berlin' => 'Berlin', 'bonn' => 'Bonn', 'frankfurt' => 'Frankfurt', 'koeln' => 'Köln', 'muenchen' => 'München', 'nuernberg' => 'Nürnberg', 'stuttgart' => 'Stuttgart'];
 const STAEDTE_SEIT = '22.12.2026';
 const ZEITRAEUME = ['heute' => 1, '7 Tage' => 7, '30 Tage' => 30];
 const HOECHSTENS = 100;   // je Wert und Meldung, damit eine einzelne Meldung die Zahlen nicht sprengt

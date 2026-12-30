@@ -19,12 +19,13 @@ const Bild = memo(function Bild({ xml, kasten: [x, y, w, h], m = 1, style }) {
 });
 
 // ---- Himmel, Stadt und Straße ----
-// Kleine Punkte in drei Gruppen, die beim Rechnen versetzt funkeln
+// Kleine Punkte in drei Gruppen, die beim Rechnen versetzt funkeln. aus: die Nummern der Sterne, vor denen Text steht
 const FUNKELN = { animationName: { from: { opacity: 1 }, to: { opacity: 0.25 } }, animationDuration: 1400, animationTimingFunction: 'ease-in-out', animationIterationCount: 'infinite', animationDirection: 'alternate' };
-const Sterne = memo(function Sterne({ sterne, laeuft }) {
+const Sterne = memo(function Sterne({ sterne, aus, laeuft }) {
+  const weg = aus.split(' ');
   return [0, 1, 2].map(t => (
     <Animated.View key={t} style={[fest(0, 0, 0, 0), laeuft && FUNKELN, laeuft && { animationDelay: t * -500 }]}>
-      {sterne.filter(s => s.takt === t).map(s => <View key={`${s.x} ${s.y}`} style={[fest(s.x - s.r, s.y - s.r, 2 * s.r, 2 * s.r), { borderRadius: s.r, backgroundColor: '#ffffff', opacity: s.o }]} />)}
+      {sterne.filter((s, i) => s.takt === t && !weg.includes(String(i))).map(s => <View key={`${s.x} ${s.y}`} style={[fest(s.x - s.r, s.y - s.r, 2 * s.r, 2 * s.r), { borderRadius: s.r, backgroundColor: '#ffffff', opacity: s.o }]} />)}
     </Animated.View>
   ));
 });
@@ -40,25 +41,27 @@ function Bau({ xml, xmlDunkel, kasten, m, x, da, warte = 200, licht = true, ruhe
   );
 }
 
+// Auf der ersten Seite stehen Sonne und Mond tiefer, auf den anderen etwas höher, damit zur Zeile unter der Zahl Platz bleibt. Dort rücken auch die Wolken mit.
+const versatz = art => (art === 'start' ? 12 : art === 'weit' ? 0 : -8);
 const DUNKEL = '#4a4a92', STADT = [-235, -160, 470, 162], HAUS = [-134, -300, 268, 302], SCHULE = [-314, -396, 628, 398];
-const Ebene = memo(function Ebene({ e, b, H, g, art, eng, mithaus, laeuft, hatheim, hatschule, gross, neu, ruhe }) {
+const Ebene = memo(function Ebene({ e, b, H, g, art, eng, aus, mithaus, laeuft, hatheim, hatschule, gross, neu, ruhe }) {
   const unten = H - STR, stadt = art === 'stadt', k = gross ? 1.15 * g : 0.94 * g, zeigt = stadt ? 1.15 * g : 0.94 * g, wahl = art === 'ziele' || art === 'wohin', pop = !ruhe && sanft('transform', 500);
   const strich = useAnimatedStyle(() => ({ transform: [{ translateX: -(BILD.strasse.value.s % e.strichweite) }] }));
   const nah = useAnimatedStyle(() => ({ opacity: Math.min(1, BILD.strasse.value.tempo * 1.6), transform: [{ translateX: -(BILD.strasse.value.s % e.nahBreite) }] }));
-  const mond = e.gestirn && { opacity: eng || stadt || art === 'ziele' || (art === 'start' && b < 360) ? 0 : 1, transform: [{ translateY: art === 'start' ? 12 : 0 }] };
+  const mond = e.gestirn && { opacity: eng || stadt || art === 'ziele' || (art === 'start' && b < 360) ? 0 : 1, transform: [{ translateY: versatz(art) }] };
   return (
     <Animated.View style={[fest(0, 0, b, H), neu && !ruhe && EIN]}>
       <View style={[fest(0, -1000, b, 1001), { backgroundColor: e.oben }]} />
       <View style={[fest(0, 0, b, unten), { backgroundImage: e.himmel }]} />
       <View style={fest(0, unten, 0, 0)}>
-        <Sterne sterne={e.sterne} laeuft={laeuft && !ruhe} />
+        <Sterne sterne={e.sterne} aus={aus} laeuft={laeuft && !ruhe} />
         {e.gestirn && (
-          <Animated.View style={[fest(0, 0, 0, 0), mond, !ruhe && sanft('opacity', 300)]}>
+          <Animated.View style={[fest(0, 0, 0, 0), mond, !ruhe && sanft(['opacity', 'transform'], 300)]}>
             {e.gestirn.art === 'mond' ? <Bild xml={'<path d="M0 0a24 24 0 1 1-24-34 19 19 0 0 0 24 34" fill="#f4e3a8"/>'} kasten={[-48, -36, 50, 52]} m={g} style={fest(e.gestirn.x - 48 * g, e.gestirn.y - 36 * g)} />
               : <View style={[fest(e.gestirn.x - 26 * g, e.gestirn.y - 26 * g, 52 * g, 52 * g), { borderRadius: 26 * g, backgroundColor: '#ffd45c' }]} />}
           </Animated.View>
         )}
-        {e.wolken ? <Bild xml={e.wolken} kasten={[0, -unten, b, unten]} style={fest(0, -unten)} /> : null}
+        {e.wolken ? <Animated.View style={[fest(0, -unten), { transform: [{ translateY: Math.min(0, versatz(art)) }] }, !ruhe && sanft('transform', 300)]}><Bild xml={e.wolken} kasten={[0, -unten, b, unten]} /></Animated.View> : null}
         {e.stadt && (
           <Animated.View style={[fest(STADT[0] * k, STADT[1] * k), { transformOrigin: [-STADT[0] * k, -STADT[1] * k, 0], transform: [{ translateX: stadt ? e.stadt.mitte : e.stadt.x }, { scale: zeigt / k }] }, pop]}>
             <Bild xml={e.stadt.xml} kasten={STADT} m={k} />
@@ -163,7 +166,7 @@ function Fest({ name, children }) {
   return <Animated.View style={[fest(0, 0, 0, 0), lage]}>{children}</Animated.View>;
 }
 
-// ---- Sprechblasen: Fragezeichen werden zu Zeiten, der Schnellste kommt zuletzt und in Gold ----
+// ---- Sprechblasen: Fragezeichen werden zu Zeiten, die Empfehlung kommt zuletzt und in Gold ----
 const istZeit = t => /:/.test(t ?? '');
 const RAUS = film({ opacity: 1, transform: [{ scale: 1 }] }, { opacity: 0, transform: [{ scale: 0.4 }] }, 120, 'ease-in');
 function Schild({ wer, wert, text, gold = false, warte = 0, unten, ruhe }) {
@@ -192,7 +195,7 @@ export const mass = b => { const g = b >= 560 ? 1.2 : 1; return { g, k: g > 1 ? 
 // So viel Platz unter dem Text brauchen Straße, Figuren mit Schildern und das höchste Bauwerk
 export const platzUnten = b => { const { g, k } = mass(b); return Math.round(STR + Math.max(154 * 0.94 * g + 11, 103 * k + 51)); };
 
-// zeilen: Wie weit die Texte darüber reichen, je { rechts, mitte, groesse } ab der Oberkante. Brauchen sie den Platz von Sonne und Mond, verschwinden die, auch auf einer niedrigen Bühne, sonst stünden sie hinter der Uhrzeit.
+// zeilen: Wie weit die Texte darüber reichen, je { rechts, mitte, groesse } ab der Oberkante. Brauchen sie den Platz von Sonne und Mond, verschwinden die, auch auf einer niedrigen Bühne, sonst stünden sie hinter der Uhrzeit. Ebenso jeder Stern, der sonst hinter Buchstaben stünde.
 export default memo(function Buehne({ was, b, hoehe, zeilen = [], gross = false, hatheim = false, hatschule = false }) {
   const ruhe = useRuhe(), { g, k } = mass(b), m = M * k, H = Math.max(g > 1 ? 480 : 440, hoehe);
   const { art, stadt, zeit, wetter = 'klar', figuren = [], ziel, haltText } = was, weit = art === 'weit', schluessel = [stadt, zeit, wetter, weit, b, H, g, gross].join();
@@ -204,7 +207,9 @@ export default memo(function Buehne({ was, b, hoehe, zeilen = [], gross = false,
   const wer = figuren.map(f => f.wer), nurHalt = art === 'halt' || art === 'unterwegs';
   const mithaus = art === 'heim' && wer.reduce((a, w) => a + (MASS[w][0] + MASS[w][1]) * k + 10, 16) + 79 * g <= b;
 
-  const ab = hoehe - H + (art === 'start' ? 12 : 0) + 152 * g, eng = !weit && (ab < 0 || zeilen.some(t => t.rechts > b - 80 * g - 8 && t.mitte + t.groesse * 0.47 > ab - 8 && t.mitte - t.groesse * 0.39 < ab + 52 * g + 8));
+  const verdeckt = (x, von, bis, rand) => zeilen.some(t => t.rechts > x - rand && t.mitte + t.groesse * 0.47 > von - rand && t.mitte - t.groesse * 0.39 < bis + rand);
+  const ab = hoehe - H + versatz(art) + 152 * g, eng = !weit && (ab < 0 || verdeckt(b - 80 * g, ab, ab + 52 * g, 8));
+  const dunkel = sterne => sterne.flatMap(({ x, y }, i) => (verdeckt(x, hoehe - STR + y, hoehe - STR + y, 4) ? i : [])).join(' ');
 
   const vorher = useRef(null);
   useLayoutEffect(() => { regie('masse', { b, g, k, ruhe, schirm }); }, [b, g, k, ruhe, schirm]);
@@ -230,7 +235,7 @@ export default memo(function Buehne({ was, b, hoehe, zeilen = [], gross = false,
     <View style={{ position: 'absolute', left: 0, bottom: 0, width: b, height: H }} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {ebenen.map(({ schluessel: s, H: h, gross: gr, neu, e }) => (
         <View key={s} style={{ position: 'absolute', left: 0, bottom: 0, width: b, height: h }}>
-          <Ebene e={e} b={b} H={h} g={g} art={art} eng={eng} mithaus={mithaus} laeuft={Boolean(was.laeuft)} hatheim={hatheim} hatschule={hatschule} gross={gr} neu={neu} ruhe={ruhe} />
+          <Ebene e={e} b={b} H={h} g={g} art={art} eng={eng} aus={dunkel(e.sterne)} mithaus={mithaus} laeuft={Boolean(was.laeuft)} hatheim={hatheim} hatschule={hatschule} gross={gr} neu={neu} ruhe={ruhe} />
         </View>
       ))}
       <View style={fest(0, H - STR, 0, 0)}>

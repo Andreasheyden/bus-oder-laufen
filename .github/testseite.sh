@@ -42,7 +42,7 @@ label.debug.debug input:checked { background:#fff; }
 label.debug.debug input:checked::after { left:23px; background:#9c1c10; }
 label.debug.debug input:focus-visible { outline:2px solid #fff; outline-offset:3px; }
 </style>
-<script>{ const MITTE = { MITTEN_DER_APP}, RATHAUS = { berlin: [52.51857, 13.40816], frankfurt: [50.1105, 8.68144], koeln: [50.93836, 6.95927], muenchen: [48.13739, 11.57606], stuttgart: [48.77482, 9.17749] };
+<script>{ const MITTE = { MITTEN_DER_APP}, RATHAUS = { berlin: [52.51857, 13.40816], bonn: [50.73506, 7.1031], frankfurt: [50.1105, 8.68144], koeln: [50.93836, 6.95927], muenchen: [48.13739, 11.57606], nuernberg: [49.45514, 11.07819], stuttgart: [48.77482, 9.17749] };
 const lies = was => { try { return localStorage.getItem(was); } catch { return null; } };
 const an = lies("debug") === "an";
 const rathaus = () => { const stadt = (lies("stadt") ?? "").replaceAll("\"", ""); return RATHAUS[stadt] ?? MITTE[stadt] ?? RATHAUS.koeln; };

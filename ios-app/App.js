@@ -13,7 +13,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 export default function App() {
   const [schriftDa, schriftFehler] = useFonts({ Oswald_500Medium }), { phase, stadt, schultage, zuhause, schule, beginne } = useAblauf();
   useEffect(() => { starte(); }, []);
-  const plan = useSchultagsplan({ womit: schultage, zuhause, schule, beginne, stadt }), bereit = Boolean((schriftDa || schriftFehler) && phase);
+  const plan = useSchultagsplan({ geladen: Boolean(phase), womit: schultage, zuhause, schule, beginne, stadt }), bereit = Boolean((schriftDa || schriftFehler) && phase);
   useEffect(() => { if (bereit) SplashScreen.hideAsync().catch(() => {}); }, [bereit]);
   if (!bereit) return null;
   return <SafeAreaProvider initialMetrics={initialWindowMetrics}><View style={{ flex: 1 }}><Seite plan={plan} /><Fenster plan={plan} /></View></SafeAreaProvider>;
