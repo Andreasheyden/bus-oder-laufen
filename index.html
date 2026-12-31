@@ -122,7 +122,7 @@ p,.klein{text-wrap:pretty}
 .held>*{opacity:0;filter:blur(4px);transform:translateY(8px);transition:opacity .15s ease-in,transform .15s ease-in,filter .15s}
 .held.da{visibility:visible;transition:visibility 0s}
 .held.da>*{opacity:1;filter:none;transform:none;transition:opacity .25s ease-out .1s,transform .3s ease-out .1s,filter .25s .1s}
-.held.da>:nth-child(2){transition-delay:.13s}.held.da>:nth-child(3){transition-delay:.16s}
+.held.da>:nth-child(2){transition-delay:.13s}.held.da>:nth-child(3){transition-delay:.16s}.held.da>:nth-child(4){transition-delay:.19s}
 .held .stark{text-wrap:balance}.held[data-k=start] .stark{max-width:17.5rem}.teil{display:inline-block}
 .zahl{font-size:5.5rem;line-height:6rem;letter-spacing:-1px;margin-left:-2px;white-space:nowrap}
 .einheit{font-size:2rem;line-height:2.5rem;letter-spacing:0}
@@ -291,6 +291,7 @@ main{display:contents}
 .held{left:48px;right:48px;top:112px;padding:0}.held[data-k=start]{padding-top:0;top:80px}
 .titel,.held[data-k=start] .titel{font-size:3rem;line-height:3.5rem}.as .titel{font-size:2rem;line-height:2.5rem}
 .zahl{font-size:9rem;line-height:9.5rem}.einheit{font-size:3rem;line-height:3.5rem}.punkte{height:9.5rem}
+/* Hier reicht der Text bis ins Leuchten am Horizont */.buehne:not(.hell) .held .stark{text-shadow:0 0 8px rgb(0 0 40/.7)}
 .held .stark{font-size:1.25rem;line-height:1.75rem;text-wrap:wrap}.held[data-k=start] .stark{max-width:32rem}
 .schild{min-height:32px;padding:0 12px;border-radius:12px;font-size:1.25rem;line-height:2rem}
 .lade{left:auto;right:0;width:440px}.bi{padding:0 24px 24px}.bi>.zeilekopf:first-child{margin:0 -24px;padding:8px 24px 0}
@@ -518,6 +519,7 @@ const Buehne = (() => {
   const feld = document.getElementById('buehne'), hinten = document.getElementById('hinten'), vorn = document.getElementById('vorn');
   let b = 390, H = 440, g = 1, s = 1, STR = 52, soll = 0, text = 0, hoechste = 80; // Breite, Höhe des Bildes, Maßstab der Stadt, Maßstab der Figuren, Höhe der Straße, verlangte Höhe, Unterkante des Textes, höchste Figur
   const zweispaltig = matchMedia('(min-width: 1024px), (orientation: landscape) and (max-height: 500px) and (min-width: 640px)');
+  const groesste = wetter => ({ regen: 103, schnee: 86 })[wetter] ?? 80; // höchste Figur, mit Schirm oder Mütze
   function messen() {
     b = feld.clientWidth || 390;
     const hoch = zweispaltig.matches ? feld.clientHeight : soll, neben = zweispaltig.matches && hoch > 500;
@@ -534,10 +536,18 @@ const Buehne = (() => {
     feld.style.setProperty('--str', `${STR}px`);
   }
 
+  // Neben dem Blatt wächst das Bild nicht mit dem Text. Bleibt unter ihm Platz für die Figuren mit ihren Blasen, im Querformat so klein, wie sie werden dürfen? Große Schrift macht auch die Blasen höher.
+  const passt = (unten, wetter) => {
+    const figur = groesste(wetter), hoch = feld.clientHeight, blase = 2 * parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return !zweispaltig.matches || hoch - unten - 45 >= (hoch > 500 ? STR + figur * s + Math.max(0, blase - 32) : 20 + figur * 0.5);
+  };
+
   // Ein Bild der Stadt, alles hinter den Figuren. art 'weit': Hügel und Wegweiser statt der Stadt
   function ebene({ stadt, zeit, wetter, art }) {
     const f = himmel(zeit, wetter), bild = STADTBILD[stadt] ?? STADTBILD.koeln, oben = STR - H, weit = art === 'weit', schmal = b < 360, neben = weit && b > 380; // neben: Platz rechts vom Wegweiser
     const nass = wetter === 'regen', schnee = wetter === 'schnee', bx = g > 1 ? b * 0.6 : bild.x * b / 390, bau = f.hell ? '#6c8fbd' : mische(f.bau, '#4b4a9e', 0.35);
+    // Wird die Bühne für langen oder großen Text höher, wächst nur der dunkle Himmel oben. Das Leuchten am Horizont bleibt so hoch wie sonst, damit der Text darüber gut lesbar bleibt.
+    const dehnt = zweispaltig.matches ? 1 : Math.min(1, ((g > 1 ? 480 : 440) - STR) / (H - STR)), lage = o => o && 1 - (1 - o) * dehnt;
     const reihe = haeuser(b + 10, bild, f.fenster, bild.luecke?.map(l => bx + l * g), g);
     // Hier steht Text, dort fällt weder Regen noch Schnee: Kopfzeile, linke Seite bis über die Dächer, ganze Zeile darunter
     const textfeld = (x, y) => y < oben + 64 || (x < b * 0.77 && y < -140 * g) || (y > -214 * g && y < -140 * g) || (schmal && y < -172);
@@ -557,7 +567,7 @@ const Buehne = (() => {
     const e = document.createElement('div');
     e.className = `ebene${f.hell ? ' hell' : ''}`;
     e.dataset.oben = f.stufen[0][1];
-    einsetzen(e, `<div class="himmel" style="background:radial-gradient(72% 72% at 68% 100%,${f.schein}${hex(f.kraft)},${f.schein}${hex(f.kraft * 0.36)} 45%,${f.schein}00),linear-gradient(${f.stufen.map(([o, c]) => `${c} ${o * 100}%`).join(',')})"></div>
+    einsetzen(e, `<div class="himmel" style="background:radial-gradient(72% ${rund(72 * dehnt)}% at 68% 100%,${f.schein}${hex(f.kraft)},${f.schein}${hex(f.kraft * 0.36)} 45%,${f.schein}00),linear-gradient(${f.stufen.map(([o, c]) => `${c} ${rund(lage(o) * 100)}%`).join(',')})"></div>
       <svg width="${b}" height="${H}" viewBox="0 ${oben} ${b} ${H}">${STERNE.slice(0, f.sterne ?? 0).map(([x, q], i) => `<circle class="stern s${i % 3}" cx="${r(x * b / 390)}" cy="${q > 235 ? q - 388 : oben + q * (g > 1 ? 1.2 : 1)}" r="${(i % 3 ? 1 : 1.6) * (g > 1 ? 1.4 : 1)}" fill="#fff" opacity="${i % 2 ? 0.5 : 0.85}"/>`).join('')}
       ${zeit === 'nacht' && wetter === 'klar' ? `<path class="gestirn" transform="translate(${r(b - (neben ? 60 : 34) * g)} ${r(weit ? -96 * g + y : oben + 190 * g)}) scale(${g})" d="M0 0a24 24 0 1 1-24-34 19 19 0 0 0 24 34" fill="#f4e3a8"/>` : ''}${zeit === 'tag' && wetter === 'klar' ? `<circle class="gestirn" cx="${r(b - (neben ? 78 : 46) * g)}" cy="${weit ? -114 * g + y : r(oben + 178 * g)}" r="${26 * g}" fill="#ffd45c"/>` : ''}
       ${wetter === 'wolken' ? wolken([104, 130, 0.95, f.hell ? '#fff' : '#7c86a6', f.hell ? 0.85 : 0.4], [80, 182, 0.7, f.hell ? '#fff' : '#7c86a6', f.hell ? 0.7 : 0.3]) : ''}${nass ? wolken([104, 130, 0.95, trueb, zeit === 'tag' ? 0.75 : 0.4], [80, 182, 0.7, trueb, zeit === 'tag' ? 0.6 : 0.3]) : ''}${schnee ? wolken([104, 130, 0.95, '#e8edf8', 0.55]) : ''}
@@ -781,7 +791,7 @@ const Buehne = (() => {
   let jetzt = null, blasenMass = '';
   function zeige(was, still) {
     const { art, stadt, wetter = 'klar', figuren = [], ziel, haltText } = was, neu = art !== jetzt?.art;
-    soll = was.hoehe ?? soll; text = was.text ?? text; hoechste = { regen: 103, schnee: 86 }[wetter] ?? 80; messen(); leinwand();
+    soll = was.hoehe ?? soll; text = was.text ?? text; hoechste = groesste(wetter); messen(); leinwand();
     if (blasenMass !== (blasenMass = [b, s, STR].join())) { // andere Breite: Alle Blasen sitzen neu
       for (const l of [...Object.values(strasse.leute), ...Object.values(strasse.fest)]) { l.blase = null; if (l.blasen) l.blasen = []; }
       document.getElementById('blasen').replaceChildren();
@@ -834,7 +844,7 @@ const Buehne = (() => {
   messen(); figurenBauen();
   ruhe.addEventListener('change', () => strasse.sofort());
   document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(strasse.an); strasse.an = 0; } else if (jetzt?.laeuft) strasse.fahren(true); else strasse.sofort(); });
-  return { zeige, einrollen, kleinbild, ziffern, tageszeit, strasse, ruhe, zweispaltig, get zeit() { return hier?.zeit; },
+  return { zeige, messen, passt, einrollen, kleinbild, ziffern, tageszeit, strasse, ruhe, zweispaltig, get zeit() { return hier?.zeit; },
     // Wo Sonne und Mond neben dem Text stehen, von der Oberkante der Bühne. Das Bild ist mindestens H hoch und hängt am unteren Rand.
     get gestirn() { const ab = (zweispaltig.matches ? feld.clientHeight : soll) - H + (feld.dataset.art === 'start' ? 12 : 0); return { links: b - 80 * g, rechts: b, oben: ab + 152 * g, unten: ab + 204 * g }; },
     get sterne() { const ab = (zweispaltig.matches ? feld.clientHeight : soll) - STR; return [...feld.querySelectorAll('.stern')].map(e => { const x = +e.getAttribute('cx'), y = ab + +e.getAttribute('cy'); return { e, links: x, rechts: x, oben: y, unten: y }; }); } };
@@ -906,6 +916,11 @@ const uhr = t =>
 const min = s => `${Math.max(0, Math.round(s / 60))} min`;
 // Dauer zwischen zwei Zeitpunkten nach den angezeigten Uhrzeiten, also ohne Sekunden. So passen Satz, Uhrzeiten und Minuten immer zusammen.
 const spanne = (von, bis) => min((Math.floor(bis / 60000) - Math.floor(von / 60000)) * 60);
+// Wie lange es insgesamt noch dauert, von jetzt an: „In 56 min am Ziel“, ab einer Stunde „In 1 h 12 min am Ziel“
+const amZiel = (jetzt, an) => {
+  const m = Math.max(0, Math.floor(an / 60000) - Math.floor(jetzt / 60000)), h = Math.floor(m / 60);
+  return `In ${[h > 0 && `${h}\u00a0h`, (m % 60 > 0 || !h) && `${m % 60}\u00a0min`].filter(Boolean).join('\u00a0')} am Ziel`;
+};
 const km = m => `${(m / 1000).toFixed(1).replace('.', ',').replace(',0', '')}\u00a0km`;
 const kmh = (art, wert) => `${wert.toFixed(art === 'gehen' ? 1 : 0).replace('.', ',')} km/h`;
 
@@ -1980,7 +1995,7 @@ const himmelsart = w => (!w ? 'klar' : istSchnee(w.code) ? 'schnee' : w.nass ? '
 const wer = k => ({ fuss: 'kind', fahrt: k.faehrt }[k.art] ?? k.art);
 const RENNER = () => ['kind', ...(radwahl() === 'nein' ? [] : [radwahl() === 'dabei' ? 'rad' : 'leihrad']), 'bus'].map(w => ({ wer: w, text: '?' }));
 
-// Überschrift, große Zahl und Zeile darunter, dazu was auf der Straße passiert
+// Überschrift, große Zahl und Zeilen darunter, dazu was auf der Straße passiert
 function bild() {
   const e = ergebnis, wetter = himmelsart(e?.himmel ?? letztesWetter), ort = { stadt: stadt.id, wetter };
   if (phase === 'p1') return { held: { k: 'start', titel: 'Bus oder laufen?', dazu: 'Du tippst einmal und weißt, wie du am schnellsten zur Schule und nach Hause kommst.' }, buehne: { ...ort, art: 'start', figuren: ['kind', 'leihrad', 'bus'].map(w => ({ wer: w, text: '?' })) } };
@@ -2007,11 +2022,11 @@ function bild() {
     return { held: { k: 'ohne', titel: 'Ohne Bus und Bahn', zahl: erste.dauer, dazu: `${WEGE[erste.art]}, Ankunft ${erste.eta}` }, buehne: { ...ort, art: 'halt', figuren } };
   }
   if (!s) return { held: { k: `lauf-${k.art}`, titel: e.titel, zahl: k.dauer, dazu: e.kurz, hoer: `Ankunft ${k.eta}` }, buehne: { ...ort, art, figuren } };
-  const ab = uhr(k.zeiten.abfahrt), abfahrt = `Abfahrt ${ab} ab ${k.haltestelle}`, unterwegs = { ...ort, art: 'unterwegs', haltText: ab };
+  const ab = uhr(k.zeiten.abfahrt), abfahrt = `Abfahrt ${ab} ab ${k.haltestelle}`, ganz = amZiel(Date.now(), k.ankunft), unterwegs = { ...ort, art: 'unterwegs', haltText: ab };
   return {
-    fahrt: { held: { k: 'fahrt', titel: e.titel, zahl: s.wert, dazu: ['bis zum Losgehen,', abfahrt], hoer: `Losgehen um ${uhr(k.zeiten.losgehen)}` }, buehne: { ...ort, art, figuren } },
-    jetzt: { held: { k: 'jetzt', titel: 'Jetzt losgehen!', gold: true, zahl: s.wert, dazu: [`${k.linie},`, abfahrt] }, buehne: { ...ort, art, figuren } },
-    unterwegs: { held: { k: 'unterwegs', titel: e.titel, zahl: s.wert, dazu: [`bis zur Abfahrt um ${ab}`, `ab ${k.haltestelle}`] }, buehne: { ...unterwegs, figuren: [{ wer: 'kind' }, { wer: k.faehrt }] } },
+    fahrt: { held: { k: 'fahrt', titel: e.titel, zahl: s.wert, dazu: ['bis zum Losgehen,', abfahrt], ganz, hoer: `Losgehen um ${uhr(k.zeiten.losgehen)}` }, buehne: { ...ort, art, figuren } },
+    jetzt: { held: { k: 'jetzt', titel: 'Jetzt losgehen!', gold: true, zahl: s.wert, dazu: [`${k.linie},`, abfahrt], ganz }, buehne: { ...ort, art, figuren } },
+    unterwegs: { held: { k: 'unterwegs', titel: e.titel, zahl: s.wert, dazu: [`bis zur Abfahrt um ${ab}`, `ab ${k.haltestelle}`], ganz }, buehne: { ...unterwegs, figuren: [{ wer: 'kind' }, { wer: k.faehrt }] } },
     weg: { held: { k: 'weg', titel: 'Gerade abgefahren', zahl: ab, dazu: k.naechste?.replace(/\.$/, '') ?? 'Neue Zeiten kommen gleich' }, buehne: { ...unterwegs, figuren: [{ wer: 'kind' }] } },
   }[s.art];
 }
@@ -2025,12 +2040,12 @@ function ohneErgebnis(ort) {
   return { held: { k: 'bereit', titel: 'Wer ist zuerst da?', zahl: 'Los geht’s!', dazu: 'Ein Tipp, dann vergleicht die App' }, buehne: { ...ort, art: 'warten', figuren: RENNER() } };
 }
 
-function heldHtml({ titel, gold, zahl, warten, dazu, hoer, marke }) {
+function heldHtml({ titel, gold, zahl, warten, dazu, ganz, hoer, marke }) {
   if (marke) return h`<p class="t titel">${marke}</p>`;
   const [, wert, min] = zahl?.match(/^(\d+)( min)$/) ?? [, zahl];
   return h`<h1 class="t titel${gold && ' jetzt'}" tabindex="-1">${linieText(titel)}</h1>${warten ? h`<div class="punkte" aria-hidden="true"><i></i><i></i><i></i></div><p class="stark wandel">${
     ['Standort wird bestimmt …', 'Verbindungen werden verglichen …', 'Das dauert etwas länger …'].map((t, i) => h`<span class="${i === warteText ? 'da' : i < warteText ? 'vorbei' : ''}">${t}</span>`)}</p>`
-    : zahl && h`<p class="t zahl"><span data-zahl="">${wert}</span>${min && h`<span class="einheit">\u00a0min</span>`}</p>`}${dazu && h`<p class="stark">${[dazu].flat().map((t, i) => h`${i > 0 && ' '}<span class="teil">${linieText(t)}</span>`)}</p>`}${hoer && h`<p class="hoer">${hoer}</p>`}`;
+    : zahl && h`<p class="t zahl"><span data-zahl="">${wert}</span>${min && h`<span class="einheit">\u00a0min</span>`}</p>`}${dazu && h`<p class="stark">${[dazu].flat().map((t, i) => h`${i > 0 && ' '}<span class="teil">${linieText(t)}</span>`)}</p>`}${ganz && h`<p class="stark ganz">${ganz}</p>`}${hoer && h`<p class="hoer">${hoer}</p>`}`;
 }
 // Texte auf der Bühne: dieselbe Lage gleicht sich an, eine andere blendet über
 function maleHeld(held) {
@@ -2089,9 +2104,15 @@ function male(still) {
     zahl.style.fontSize = '';
     if (zahl.scrollWidth > zahl.clientWidth + 1) zahl.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(zahl).fontSize) * zahl.clientWidth / zahl.scrollWidth)}px`;
   }
+  // Erst Breite und Format der Bühne übernehmen, nach dem Drehen gelten sonst noch Höhe und Abstand von vorher
+  if (Buehne.zweispaltig.matches) $('buehne').style.height = '';
+  Buehne.messen();
+  // Reicht der Platz neben dem Blatt nicht, etwa bei großer Schrift, bleibt die Gesamtzeit weg. Die Ankunft steht auch in der Liste.
+  const ganz = text?.querySelector('.ganz');
+  if (ganz) ganz.hidden = !Buehne.passt(text.offsetTop + text.offsetHeight, buehne.wetter);
   const breit = innerWidth >= 560, mindestens = phase === 'p1' ? Math.min(408, Math.max(332, innerHeight - 456)) : /p[23]/.test(phase) ? 240 : breit ? 480 : 440;
   hoehe = Math.max(mindestens, text?.offsetHeight ?? 0);
-  $('buehne').style.height = Buehne.zweispaltig.matches ? '' : `${hoehe}px`;
+  if (!Buehne.zweispaltig.matches) $('buehne').style.height = `${hoehe}px`;
   const unten = text ? text.offsetTop + text.offsetHeight : 0, neu = JSON.stringify([buehne, hoehe, unten]);
   if (neu !== letzteBuehne) { letzteBuehne = neu; Buehne.zeige({ ...buehne, hoehe, text: unten }, still); }
   // Braucht der Text den Platz von Sonne und Mond, etwa bei großer Schrift, verschwinden sie. Ebenso jeder Stern, der sonst hinter Buchstaben stünde
@@ -2698,7 +2719,11 @@ function ticken() {
   if (s && s.art !== letzteStufe) {
     letzteStufe = s.art; male();
     if (s.art === 'jetzt' && navigator.userActivation?.hasBeenActive) navigator.vibrate?.(80);
-  } else if (s && !planMorgen()) { const e = $('helden').querySelector('.held.da [data-zahl]'); if (e) Buehne.ziffern(e, s.wert || uhr(empfehlung().zeiten.abfahrt), true); }
+  } else if (s && !planMorgen()) {
+    const ganz = $('helden').querySelector('.held.da .ganz');
+    if (ganz && ganz.textContent !== amZiel(Date.now(), empfehlung().ankunft)) male(); // einmal in der Minute
+    const e = $('helden').querySelector('.held.da [data-zahl]'); if (e) Buehne.ziffern(e, s.wert || uhr(empfehlung().zeiten.abfahrt), true);
+  }
   if (nebenbei) { const li = $('s4').querySelector('[data-k=los]'); if (li) { li.firstChild.textContent = nebenbei.was; Buehne.ziffern(li.lastChild, nebenbei.wert, true); } }
   const seit = Date.now() - letzterVersuch, weg = (s ?? nebenbei)?.art === 'weg';
   if ((weg && seit > 20000) || seit > (fehlschlaege ? naechsterVersuch(fehlschlaege) : ALLE_MS)) auffrischen();
