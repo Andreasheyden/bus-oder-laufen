@@ -561,10 +561,21 @@ function vonAussen(wohin) {
   const w = z[wohin];
   if (w) vergleicheNeu(w, { vonHand: true }); else oeffne(wohin);
 }
+// iOS startet die App auch unbemerkt im Hintergrund, etwa wenn der Countdown auf dem Sperrbildschirm abgelaufen ist. Bei gesperrtem iPhone gibt
+// der Schlüsselbund dann nichts her: Die App hielte sich für neu, zeigte beim Öffnen die Einführung und löschte die Erinnerungen an Schultagen.
+// Sie legt deshalb erst los, wenn man sie vor sich hat. Liefert den Verweis, mit dem man sie geöffnet hat, etwa über das Widget.
+const nachVorn = () => new Promise(fertig => {
+  let verweis = null;
+  const horcher = [
+    Linking.addEventListener('url', ({ url }) => { verweis = url; }),
+    AppState.addEventListener('change', zustand => { if (zustand === 'active') { horcher.forEach(h => h.remove()); fertig(verweis); } }),
+  ];
+});
 export async function starte() {
+  const verweis = AppState.currentState === 'background' ? await nachVorn() : null;
   z.stadt = stadtMit(ladeStadt()); z.oben = ladeOben(); ladeStadtziele();
   Object.assign(z, { fahrrad: ladeFahrrad(), protokoll: ladeProtokoll(), beginne: ladeBeginne(), schultage: ladeSchultage() });
-  const wohin = ausVerweis(await Linking.getInitialURL().catch(() => null));
+  const wohin = ausVerweis(verweis ?? await Linking.getInitialURL().catch(() => null));
   offeneErinnerung().then(e => { if (e) { z.erinnerung = e; male(); } });
   if (!z.ziel && !ladeGesehen()) await einfuehrung(); // wer schon ein Ziel hat, kennt die App
   else {
