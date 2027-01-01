@@ -3,7 +3,7 @@
 //   POST  aufruf=1&vergleich=1&route=3   zählt mit, nur von der eigenen Seite
 //         abruf_transitous=4             Abrufe bei fremden Diensten, je Dienst
 //         fahrplan=1&fahrplan_koeln=1    Ausfälle beim Verkehr zusätzlich je Stadt, die in der App gewählt ist
-//   GET   zeigt die letzten 30 Tage, aber nur mit Passwort (tuer.php)
+//   GET   zeigt die letzten 30 Tage oder ?jahr=2027 und ?jahr=2027&monat=01, aber nur mit Passwort (tuer.php)
 //         ?json  sagt .github/pruefen.mjs ohne Passwort, ob heute etwas auffällt, ohne die Zahlen zu nennen
 // Häufen sich Ausfälle, geht eine Mail an die Adresse im Impressum.
 declare(strict_types=1);
@@ -18,6 +18,7 @@ const STAEDTE_SEIT = '22.12.2026';
 // Abrufe bei fremden Diensten kommen als abruf_transitous und so weiter. Neue Dienste hier und in index.html eintragen.
 const DIENSTE = ['transitous' => 'Transitous', 'openmeteo' => 'Open-Meteo', 'nextbike' => 'nextbike', 'mobidata' => 'MobiData BW'];
 const ZEITRAEUME = ['heute' => 1, '7 Tage' => 7, '30 Tage' => 30];
+const MONATE = [1 => 'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const HOECHSTENS = 100;   // je Wert und Meldung, damit eine einzelne Meldung die Zahlen nicht sprengt
 const TAGE = 400;         // so lange bleiben die Summen gespeichert, steht auch in der Datenschutzerklärung
 const VIELE_ROUTEN = 500; // ab 720 am Tag bittet Transitous um Absprache, siehe transitous.org/api
@@ -53,6 +54,23 @@ function jeStadt(): array
 function jeDienst(): array
 {
     return array_map(fn($dienst) => "abruf_$dienst", array_keys(DIENSTE));
+}
+
+// Summe eines Werts über alle Tage von … bis …, beide als 2027-01-31
+function summe(array $tage, string $was, string $von, string $bis): int
+{
+    $summe = 0;
+    foreach ($tage as $tag => $werte) {
+        if ($tag >= $von && $tag <= $bis) {
+            $summe += $werte[$was] ?? 0;
+        }
+    }
+    return $summe;
+}
+
+function zelle(int $wert, bool $auffaellig = false): string
+{
+    return '<td' . ($auffaellig ? ' class="auffaellig"' : '') . '>' . number_format($wert, 0, ',', '.') . '</td>';
 }
 
 function zaehle(array $werte): void
@@ -165,49 +183,64 @@ if (isset($_GET['json'])) {
 }
 tuer();
 
-$erster = $tage ? min(array_keys($tage)) : date('Y-m-d');
-$zeilen = '';
-$abrufZeilen = '';
-$staedte = []; // je Schlüssel aus jeStadt() und Zeitraum
-$summen = ['Aufrufe heute' => 0, 'in 7 Tagen' => 0, 'in 30 Tagen' => 0];
-for ($i = 0; $i < 30; $i++) {
-    $zeit = strtotime("-$i days");
-    $tag = date('Y-m-d', $zeit);
-    if ($tag < $erster) {
+// Auswahl: ohne Jahr die letzten 30 Tage, mit Jahr seine Monate, mit Jahr und Monat die einzelnen Tage.
+// Zur Wahl steht nur, wozu es Zahlen gibt. Ein Monat ohne Jahr meint den letzten dieses Namens.
+$heute = date('Y-m-d');
+$erster = $tage ? min(array_keys($tage)) : $heute;
+$monate = array_unique(array_map(fn($tag) => substr($tag, 0, 7), array_keys($tage)));
+rsort($monate);
+$jahre = array_unique(array_map(fn($m) => substr($m, 0, 4), $monate));
+$jahr = in_array($_GET['jahr'] ?? '', $jahre, true) ? $_GET['jahr'] : '';
+$monat = '';
+foreach ($monate as $m) {
+    if (substr($m, 5) === ($_GET['monat'] ?? '') && ($jahr === '' || substr($m, 0, 4) === $jahr)) {
+        [$jahr, $monat] = explode('-', $m);
         break;
     }
-    $werte = $tage[$tag] ?? [];
-    foreach (jeStadt() as $was) {
-        foreach (ZEITRAEUME as $zeitraum => $tageZahl) {
-            if ($i < $tageZahl) {
-                $staedte[$was][$zeitraum] = ($staedte[$was][$zeitraum] ?? 0) + ($werte[$was] ?? 0);
-            }
-        }
+}
+$monatswahl = array_unique(array_map(fn($m) => substr($m, 5), array_filter($monate, fn($m) => $jahr === '' || substr($m, 0, 4) === $jahr)));
+sort($monatswahl);
+$ganzesJahr = $jahr !== '' && $monat === '';
+$von = $jahr === '' ? date('Y-m-d', strtotime('-29 days')) : ($ganzesJahr ? "$jahr-01-01" : "$jahr-$monat-01");
+$bis = $jahr === '' ? $heute : ($ganzesJahr ? "$jahr-12-31" : date('Y-m-t', strtotime($von)));
+
+$reihen = []; // Tag oder Monat => Werte, die neuesten oben
+for ($tag = min($bis, $heute); $tag >= max($von, $erster); $tag = date('Y-m-d', strtotime("$tag -1 day"))) {
+    $zeit = strtotime($tag);
+    $titel = $ganzesJahr ? explode(' ', 'Jan Feb Mär Apr Mai Jun Jul Aug Sep Okt Nov Dez')[(int) date('n', $zeit) - 1] : ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][(int) date('w', $zeit)] . date(' d.m.', $zeit);
+    $reihen[$titel] = $reihen[$titel] ?? [];
+    foreach ($tage[$tag] ?? [] as $was => $anzahl) {
+        $reihen[$titel][$was] = ($reihen[$titel][$was] ?? 0) + $anzahl;
     }
-    $aufrufe = $werte['aufruf'] ?? 0;
-    $summen['in 30 Tagen'] += $aufrufe;
-    $summen['in 7 Tagen'] += $i < 7 ? $aufrufe : 0;
-    $summen['Aufrufe heute'] += $i === 0 ? $aufrufe : 0;
-    $kopf = '<tr><th scope="row">' . ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][(int) date('w', $zeit)] . date(' d.m.', $zeit) . '</th>';
+}
+$zeilen = '';
+$abrufZeilen = '';
+foreach ($reihen as $titel => $werte) {
+    $kopf = "<tr><th scope=\"row\">$titel</th>";
     $zeilen .= $kopf;
     foreach (WERTE as $was) {
         $wert = $werte[$was] ?? 0;
-        $auffaellig = $was === 'route' ? $wert >= VIELE_ROUTEN : $wert && in_array($was, AUSFAELLE, true);
-        $zeilen .= '<td' . ($auffaellig ? ' class="auffaellig"' : '') . ">$wert</td>";
+        $zeilen .= zelle($wert, $was === 'route' ? !$ganzesJahr && $wert >= VIELE_ROUTEN : $wert && in_array($was, AUSFAELLE, true));
     }
     $zeilen .= "</tr>\n";
     $abrufe = array_map(fn($was) => $werte[$was] ?? 0, jeDienst());
     if (array_sum($abrufe)) { // Tage vor der Zählung fehlen, statt als 0 dazustehen
-        $abrufZeilen .= $kopf . '<td>' . implode('</td><td>', [...$abrufe, array_sum($abrufe)]) . "</td></tr>\n";
+        $abrufZeilen .= $kopf . implode('', array_map('zelle', [...$abrufe, array_sum($abrufe)])) . "</tr>\n";
     }
 }
+
+$zeitraeume = $jahr === '' ? array_map(fn($n) => [date('Y-m-d', strtotime('-' . ($n - 1) . ' days')), $heute], ZEITRAEUME) : [[$von, $bis]];
+// Die drei Summen ganz oben: Titel => Wert und Zeitraum
+$oben = $jahr === ''
+    ? ['Aufrufe heute' => ['aufruf', 'heute'], 'in 7 Tagen' => ['aufruf', '7 Tage'], 'in 30 Tagen' => ['aufruf', '30 Tage']]
+    : ['Aufrufe' => ['aufruf', 0], 'Vergleiche' => ['vergleich', 0], 'Routen' => ['route', 0]];
 $stadtZeilen = '';
 foreach (STAEDTE as $stadt => $name) {
     $stadtZeilen .= "<tr><th scope=\"row\">$name</th>";
     foreach (VERKEHR as $art) {
-        foreach (array_keys(ZEITRAEUME) as $zeitraum) {
-            $wert = $staedte["{$art}_$stadt"][$zeitraum] ?? 0;
-            $stadtZeilen .= '<td' . ($wert ? ' class="auffaellig"' : '') . ">$wert</td>";
+        foreach ($zeitraeume as $zeitraum) {
+            $wert = summe($tage, "{$art}_$stadt", ...$zeitraum);
+            $stadtZeilen .= zelle($wert, $wert > 0);
         }
     }
     $stadtZeilen .= "</tr>\n";
@@ -231,6 +264,11 @@ foreach (STAEDTE as $stadt => $name) {
   header a { display:block; width:100%; max-width:600px; margin:auto; color:var(--navy); font:500 24px/1.3 var(--schmal); text-decoration:none; }
   main { max-width:640px; margin:0 auto; padding:24px 20px; }
   h1 { margin:0 0 16px; color:var(--navy); font:500 32px/1.25 var(--schmal); }
+  form { display:flex; gap:8px; margin:0 0 12px; }
+  label { flex:1; min-width:0; font-size:13px; }
+  select { display:block; width:100%; min-height:44px; margin-top:4px; padding:0 32px 0 10px; border:1px solid var(--linie); border-radius:0; -webkit-appearance:none; appearance:none; color:var(--navy); font:16px Helvetica,Arial,sans-serif;
+    background:linear-gradient(45deg,transparent 50%,var(--navy) 50%) right 17px center/6px 6px no-repeat,linear-gradient(-45deg,transparent 50%,var(--navy) 50%) right 12px center/6px 6px no-repeat,var(--karte); }
+  form button { align-self:end; min-height:44px; padding:0 14px; border:0; background:var(--navy); color:var(--karte); font:bold 16px Helvetica,Arial,sans-serif; }
   dl { display:flex; gap:8px; margin:0 0 20px; }
   dl div { flex:1; display:flex; flex-direction:column; justify-content:space-between; padding:10px; background:var(--karte); }
   dt { font-size:13px; }
@@ -254,14 +292,20 @@ foreach (STAEDTE as $stadt => $name) {
 <header><a href="./">‹ Bus oder laufen?</a></header>
 <main>
 <h1>Nutzung der Web-App</h1>
+<form autocomplete="off">
+<label>Jahr<select name="jahr"><option value="">Letzte 30 Tage</option><?php foreach ($jahre as $j) { ?><option<?= $j === $jahr ? ' selected' : '' ?>><?= $j ?></option><?php } ?></select></label>
+<label>Monat<select name="monat"><option value=""><?= $jahr === '' ? 'Monat wählen' : 'Alle Monate' ?></option><?php foreach ($monatswahl as $m) { ?><option value="<?= $m ?>"<?= $m === $monat ? ' selected' : '' ?>><?= MONATE[(int) $m] ?></option><?php } ?></select></label>
+<noscript><button>Anzeigen</button></noscript>
+</form>
+<script>document.querySelector('form').addEventListener('change', e => e.currentTarget.submit());</script>
 <dl>
-<?php foreach ($summen as $zeitraum => $summe) { ?>
-<div><dt><?= $zeitraum ?></dt><dd><?= $summe ?></dd></div>
+<?php foreach ($oben as $titel => [$was, $zeitraum]) { ?>
+<div><dt><?= $titel ?></dt><dd><?= number_format(summe($tage, $was, ...$zeitraeume[$zeitraum]), 0, ',', '.') ?></dd></div>
 <?php } ?>
 </dl>
 <div class="breit"><table>
 <thead>
-<tr><th scope="col" rowspan="2">Tag</th><th scope="col" rowspan="2">Aufrufe</th><th scope="col" rowspan="2">Vergleiche</th><th scope="col" rowspan="2">Routen</th><th scope="colgroup" colspan="3"><span>Ausfälle</span></th></tr>
+<tr><th scope="col" rowspan="2"><?= $ganzesJahr ? 'Monat' : 'Tag' ?></th><th scope="col" rowspan="2">Aufrufe</th><th scope="col" rowspan="2">Vergleiche</th><th scope="col" rowspan="2">Routen</th><th scope="colgroup" colspan="3"><span>Ausfälle</span></th></tr>
 <tr><th scope="col">Fahrplan</th><th scope="col">Live</th><th scope="col">Wetter</th></tr>
 </thead>
 <tbody>
@@ -271,22 +315,27 @@ foreach (STAEDTE as $stadt => $name) {
 <h2>Abrufe bei fremden Diensten</h2>
 <div class="breit"><table>
 <thead>
-<tr><th scope="col">Tag</th><?php foreach (DIENSTE as $name) { ?><th scope="col"><?= str_replace(['-', ' '], ['-<br>', '<br>'], $name) ?></th><?php } ?><th scope="col">Zusammen</th></tr>
+<tr><th scope="col"><?= $ganzesJahr ? 'Monat' : 'Tag' ?></th><?php foreach (DIENSTE as $name) { ?><th scope="col"><?= str_replace(['-', ' '], ['-<br>', '<br>'], $name) ?></th><?php } ?><th scope="col">Zusammen</th></tr>
 </thead>
 <tbody>
-<?= $abrufZeilen ?: '<tr><th scope="row" colspan="' . (count(DIENSTE) + 2) . '">Noch keine gezählt</th></tr>' ?>
+<?= $abrufZeilen ?: '<tr><th scope="row" colspan="' . (count(DIENSTE) + 2) . '">Noch nicht gezählt</th></tr>' ?>
 </tbody>
 </table></div>
 <h2>Ausfälle Verkehr nach Stadt</h2>
 <div class="breit"><table>
 <thead>
+<?php if ($jahr === '') { ?>
 <tr><th scope="col" rowspan="2">Stadt</th><th scope="colgroup" colspan="3"><span>Fahrplan</span></th><th scope="colgroup" colspan="3"><span>Live</span></th></tr>
 <tr><th scope="col">heute</th><th scope="col">7 Tage</th><th scope="col">30 Tage</th><th scope="col">heute</th><th scope="col">7 Tage</th><th scope="col">30 Tage</th></tr>
+<?php } else { ?>
+<tr><th scope="col">Stadt</th><th scope="col">Fahrplan</th><th scope="col">Live</th></tr>
+<?php } ?>
 </thead>
 <tbody>
 <?= $stadtZeilen ?>
 </tbody>
 </table></div>
+<p><b>Jahr und Monat:</b> Ohne Auswahl stehen hier die letzten 30 Tage, mit einem Jahr seine Monate, mit Jahr und Monat die einzelnen Tage. Gespeichert bleiben die Summen <?= TAGE ?> Tage.</p>
 <p><b>Aufrufe:</b> So oft wurde die Web-App geöffnet oder nach einer halben Stunde Pause wieder hervorgeholt. Wie viele verschiedene Menschen das sind, wird nicht erfasst.</p>
 <p><b>Vergleiche und Routen:</b> Eine offene App rechnet etwa alle zwei Minuten neu. Beim Öffnen fragt sie dafür bis zu sechs Routen bei Transitous ab, danach meist nur eine. Ab 720 am Tag bittet Transitous um Absprache.</p>
 <p><b>Abrufe bei fremden Diensten:</b> So oft hat die Web-App dort Daten geholt, gezählt seit Januar 2027. Transitous liefert die Routen, die Adresssuche und den Straßennamen zum Standort, Open-Meteo das Wetter. Freie Leihräder kommen von nextbike, in Frankfurt von MobiData BW. Open-Meteo ist bis 10.000 Abrufe am Tag kostenlos.</p>

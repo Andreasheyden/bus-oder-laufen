@@ -88,7 +88,7 @@ erwarte "gleichzeitige Meldungen gehen nicht verloren" "$(heute)" '{"aufruf":61,
 melde 'fahrplan=2&fahrplan_muenchen=2&live=1&live_koeln=1' > /dev/null
 melde 'fahrplan_paris=5&live_=1&live_koeln=abc' > /dev/null
 erwarte "Ausfälle je Stadt kommen an, unbekannte Städte nicht" "$(heute)" '{"aufruf":61,"vergleich":1,"route":103,"fahrplan":62,"live":1,"fahrplan_muenchen":2,"live_koeln":1}'
-erwarte "ohne Abrufe bleibt die Tabelle leer" "$(curl -fsS -b "$kekse" "$zahlen" | grep -c 'Noch keine gezählt')" 1
+erwarte "ohne Abrufe bleibt die Tabelle leer" "$(curl -fsS -b "$kekse" "$zahlen" | grep -c 'Noch nicht gezählt')" 1
 melde 'route=5&abruf_transitous=7&abruf_openmeteo=2' > /dev/null
 melde 'abruf_nextbike=3&abruf_mobidata=1&abruf_paris=9&abruf_=4&abruf_transitous[]=2' > /dev/null
 erwarte "Abrufe je Dienst kommen an, unbekannte Dienste nicht" "$(heute)" '{"aufruf":61,"vergleich":1,"route":108,"fahrplan":62,"live":1,"fahrplan_muenchen":2,"live_koeln":1,"abruf_transitous":7,"abruf_openmeteo":2,"abruf_nextbike":3,"abruf_mobidata":1}'
@@ -101,6 +101,24 @@ erwarte "Seite zeigt die Abrufe je Dienst und zusammen" "$(grep -c '</th><td>7</
 erwarte "Tage vor der Zählung stehen dort nicht als 0" "$(grep -c '<th scope="row">.. [0-9.]*</th>' <<< "$seite")" 3
 erwarte "Seite zeigt München je Stadt" "$(grep -c '<th scope="row">München</th><td class="auffaellig">2</td><td class="auffaellig">2</td><td class="auffaellig">2</td><td>0</td><td>0</td><td>0</td></tr>' <<< "$seite")" 1
 erwarte "Seite zeigt Köln je Stadt" "$(grep -c '<th scope="row">Köln</th><td>0</td><td>0</td><td>0</td><td class="auffaellig">1</td><td class="auffaellig">1</td><td class="auffaellig">1</td></tr>' <<< "$seite")" 1
+# Auswahl nach Jahr und Monat, an festen Tagen ausprobiert
+tage=$ordner/zahlen-daten/tage.json
+cp "$tage" "$ordner/tage"
+echo '{"2025-11-30":{"aufruf":2},"2025-12-01":{"aufruf":1200,"vergleich":20,"route":600,"live":1,"live_koeln":1,"abruf_transitous":40},"2025-12-24":{"aufruf":5,"abruf_openmeteo":1},"2026-01-01":{"aufruf":7}}' > "$tage"
+waehle() { curl -fsS -b "$kekse" -o "$ordner/antwort" "$zahlen?$1"; }
+waehle 'jahr=2025&monat=12'
+erwarte "ein Monat zeigt seine 31 Tage, 2 davon mit Abrufen" "$(steht '<th scope="row">.. [0-9.]*</th>') $(steht '<dd>1.205</dd>') $(steht '<td class="auffaellig">600</td>')" '33 1 1'
+erwarte "je Stadt zählt nur dieser Monat" "$(steht '<th scope="row">Köln</th><td>0</td><td class="auffaellig">1</td></tr>')" 1
+waehle 'jahr=2025'
+erwarte "ein Jahr zeigt seine Monate" "$(steht '<th scope="row">Dez</th><td>1.205</td><td>20</td><td>600</td><td>0</td><td class="auffaellig">1</td><td>0</td></tr>') $(steht '<th scope="row">Nov</th><td>2</td>') $(steht '<th scope="row">Dez</th><td>40</td><td>1</td><td>0</td><td>0</td><td>41</td></tr>')" '1 1 1'
+erwarte "zur Wahl steht nur, wozu es Zahlen gibt" "$(grep -o '<option[^>]*>[^<]*' "$ordner/antwort" | sed 's/.*>//' | tr '\n' ' ')" 'Letzte 30 Tage 2026 2025 Alle Monate November Dezember '
+waehle 'monat=12'
+erwarte "ein Monat ohne Jahr meint den letzten" "$(steht '<option selected>2025</option>') $(steht '<option value="12" selected>Dezember</option>')" '1 1'
+waehle 'jahr=2026&monat=12'
+erwarte "fehlt der Monat in diesem Jahr, kommt das ganze Jahr" "$(steht '<th scope="row">Jan</th><td>7</td>') $(steht 'Noch nicht gezählt')" '1 1'
+waehle 'jahr[]=2025&monat[]=12'
+erwarte "Unsinn in der Auswahl zeigt die letzten 30 Tage" "$(steht 'Aufrufe heute') $(steht 'selected')" '1 0'
+cp "$ordner/tage" "$tage"
 meldungen=$({ echo "$seite"; cat "$ordner/protokoll"; } | grep -c -i 'warning\|notice\|deprecated\|fatal' || true)
 erwarte "keine PHP-Meldungen" "$meldungen" 0
 
