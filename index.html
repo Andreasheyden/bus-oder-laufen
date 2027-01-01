@@ -1001,8 +1001,8 @@ const UMKREIS_M = 60000; // weiter weg ergibt ein Vergleich mit dem Fußweg kein
 const ausfall = (art, text) => Object.assign(new Error(text), { art });
 const unlesbar = () => ausfall('daten', 'Die Fahrplanauskunft liefert gerade fehlerhafte Daten.');
 
-// Wie oft fremde Dienste seit dem letzten Nachsehen abgefragt wurden. Wege bei Transitous zählen zusätzlich als „route“,
-// denn ab 720 Wegen am Tag bittet Transitous um Absprache (transitous.org/api).
+// Wie oft fremde Dienste seit der letzten Meldung abgefragt wurden. Suchen nach Wegen zählen bei Transitous zusätzlich als „route“,
+// denn ab 720 davon am Tag bittet Transitous um Absprache (transitous.org/api).
 let abrufe = {};
 function merkeAbruf(was) {
   abrufe[was] = (abrufe[was] ?? 0) + 1;
@@ -1017,24 +1017,24 @@ function neueAbrufe() {
 let laufend = 0;
 const wartend = [];
 
-async function api(pfad, parameter) {
+async function api(pfad, parameter, frist) {
   if (laufend >= 4) await new Promise(dran => wartend.push(dran)); else laufend += 1;
-  try { return await frage(pfad, parameter); } finally {
+  try { return await frage(pfad, parameter, frist); } finally {
     if (wartend.length) wartend.shift()(); else laufend -= 1; // der Nächste übernimmt den Platz
   }
 }
-async function frage(pfad, parameter) {
+async function frage(pfad, parameter, frist = 20000) {
   merkeAbruf('abruf_transitous');
-  if (pfad === 'v5/plan') merkeAbruf('route');
+  if (pfad.endsWith('/plan')) merkeAbruf('route');
   const query = Object.entries(parameter)
     .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
     .join('&');
   const abbruch = new AbortController();
-  const timer = setTimeout(() => abbruch.abort(), 20000);
+  const timer = setTimeout(() => abbruch.abort(), frist);
   let text, status;
   try {
     const antwort = await fetch(`${API}/${pfad}?${query}`, {
-      signal: abbruch.signal,
+      signal: abbruch.signal, cache: 'no-store', // Beim Nachsehen ist die Adresse jedes Mal dieselbe, die Antwort aber nicht.
     });
     status = antwort.status;
     if (antwort.ok) text = await antwort.text();
@@ -1044,7 +1044,7 @@ async function frage(pfad, parameter) {
   } finally {
     clearTimeout(timer);
   }
-  if (text === undefined) throw ausfall('antwort', `Die Fahrplanauskunft antwortet gerade nicht (Fehler ${status}).`);
+  if (text === undefined) throw Object.assign(ausfall('antwort', `Die Fahrplanauskunft antwortet gerade nicht (Fehler ${status}).`), { status });
   try { return JSON.parse(text); } catch { throw unlesbar(); }
 }
 
@@ -1377,21 +1377,24 @@ async function ortsname(latitude, longitude, accuracy) {
   }
 }
 
-// Fuß- und Radweg bleiben gleich, solange man am selben Ort ist. Beim Auffrischen fragt die App dann nur den Fahrplan neu ab.
+// Fuß- und Radweg bleiben gleich, solange man am selben Ort ist. Meist bringt die Suche sie mit. Einzeln fragt die App danach nur,
+// wenn die Suche scheitert oder lange dauert, wenn das Rad erst später dazukommt, und für Leihräder.
 const GLEICHER_ORT_M = 50;
-const wege = {}; // je fach der zuletzt geholte
-// modus: WALK oder BIKE, tempo: eigenes Tempo in km/h oder leer
-async function direktweg(von, nach, modus, tempo, fach = modus) {
+const amSelbenOrt = (a, b) => abstand(...punkt(a), ...punkt(b)) < GLEICHER_ORT_M;
+const wege = {}; // Fußweg und Rad je Ziel, beim Leihrad je fach der zuletzt geholte. Ist weg leer, gibt es keinen.
+const alsWeg = treffer => (treffer ? { s: treffer.duration, m: treffer.legs.reduce((a, l) => a + (l.distance || 0), 0) } : null);
+const ohneZweck = f => f?.art === 'offline' || f?.status === 429; // kein Netz oder gebremst: Dann hilft auch keine weitere Abfrage.
+// modus: WALK oder BIKE, tempo: eigenes Tempo in km/h oder leer, fehler: woran die Suche gescheitert ist
+async function direktweg(von, nach, modus, tempo, fach = modus + nach, fehler = null) {
   const alt = wege[fach];
-  if (alt?.nach === nach && alt.tempo === tempo && abstand(...punkt(alt.von), ...punkt(von)) < GLEICHER_ORT_M) return alt.weg;
-  const plan = await api('v5/plan', {
-    fromPlace: von, toPlace: nach, directModes: modus, transitModes: '', maxDirectTime: 21600,
+  if (alt?.nach === nach && alt.tempo === tempo && amSelbenOrt(alt.von, von)) return alt.weg;
+  if (ohneZweck(fehler)) throw fehler;
+  const plan = await api('v6/plan', {
+    fromPlace: von, toPlace: nach, directModes: modus, transitModes: '', maxDirectTime: 21600, detailedLegs: false,
     ...tempoAngabe(modus === 'BIKE' ? 'cyclingSpeed' : 'pedestrianSpeed', tempo),
   });
-  const treffer = plan.direct?.[0];
-  if (!treffer) return null;
-  const weg = { s: treffer.duration, m: treffer.legs.reduce((a, l) => a + (l.distance || 0), 0) };
-  wege[fach] = { von, nach, tempo, weg };
+  const weg = alsWeg(plan.direct?.[0]);
+  if (weg) wege[fach] = { von, nach, tempo, weg };
   return weg;
 }
 
@@ -1477,13 +1480,120 @@ async function leihweg(von, nach, { liste }, tempo) {
   };
 }
 
-// gehen: eigenes Tempo zu Fuß oder leer. Es gilt auch für die Wege zu und von den Haltestellen.
+// Eine Suche macht Transitous viel Arbeit, das Nachsehen bei einer bekannten Verbindung kaum. Auf Bitte von dort (1.1.2027) fragt die
+// App deshalb einmal nach allem, was der Vergleich braucht, und danach nur noch, ob die gezeigten Verbindungen stimmen.
+const SUCHE_GILT_MS = 900000; // danach sucht sie neu
+const VORAUS_MS = 1800000; // So weit voraus reicht eine Suche. Kurz bevor sie verfällt, sind es noch 15 Minuten.
+const SCHULE_NAH_MS = 3600000; // Beginnt die Schule so bald, reicht die Suche bis dahin und findet auch die letzte Verbindung davor.
+const NOCH_DA_S = 300; // So lange sieht die App noch nach dem, was man laut Auskunft eben verpasst hat.
+const NEBENBEI_MS = 300000; // So alt darf sein, was nur am Rand steht: die nächste und die letzte vor dem Schulbeginn.
+const BALD_MS = 900000; // Muss man für die letzte so bald los, sieht die App auch nach ihr jedes Mal.
+const VIEL_SPAETER_MS = 180000; // Kommt eine Verbindung so viel später an als bei der Suche, ist vielleicht eine andere besser.
+const NAH_S = 1200, WEIT_S = 1800; // So lange darf man zur Haltestelle laufen, das zweite gilt nur, wenn näher nichts Passendes fährt.
+
 // zeit: ab wann man losgehen kann, mit arriveBy: bis wann man da sein will
-const fahrplan = (von, zeit, ziel, gehen, rest) => api('v5/plan', {
-  fromPlace: von, toPlace: ziel.pos, time: new Date(zeit).toISOString(), ...rest,
-  transitModes: VERKEHRSMITTEL, directModes: '', numItineraries: 6, maxPreTransitTime: 1800, maxPostTransitTime: 1800,
-  ...tempoAngabe('pedestrianSpeed', gehen),
-});
+// tempo.gehen: eigenes Tempo zu Fuß oder leer. Es gilt auch für die Wege zu und von den Haltestellen.
+let abgelegen = null; // wo in der Nähe nichts Passendes fuhr: { von, nach }
+async function sucheFahrten(von, zeit, ziel, tempo, rest) {
+  const um = Date.now(), nach = ziel.pos;
+  const plane = async (umkreis, mehr) => {
+    const plan = await api('v6/plan', {
+      fromPlace: von, toPlace: nach, time: new Date(zeit).toISOString(), transitModes: VERKEHRSMITTEL, directModes: '', numItineraries: 6,
+      maxPreTransitTime: umkreis, maxPostTransitTime: umkreis, detailedLegs: false, ...tempoAngabe('pedestrianSpeed', tempo.gehen), ...mehr,
+    });
+    if (!Array.isArray(plan?.itineraries)) throw unlesbar();
+    return plan;
+  };
+  let umkreis = abgelegen?.nach === nach && amSelbenOrt(abgelegen.von, von) ? WEIT_S : NAH_S;
+  let plan = await plane(umkreis, rest);
+  for (const modus of rest.directModes?.split(',') ?? []) {
+    const treffer = plan.direct?.find(d => d.legs.some(l => l.mode === 'BIKE') === (modus === 'BIKE'));
+    // Kam überhaupt nichts zurück, fragt die App nach Fußweg und Rad danach lieber noch einmal einzeln.
+    if (treffer || plan.itineraries.length) wege[modus + nach] = { von, nach, tempo: modus === 'BIKE' ? tempo.rad : tempo.gehen, weg: alsWeg(treffer) };
+  }
+  // Passt in der Nähe eine halbe Stunde lang nichts, lohnt vielleicht ein weiterer Weg zur Haltestelle.
+  const nah = erreichbar(plan, um);
+  if (umkreis < WEIT_S && !nah.some(o => (rest.arriveBy ? zeit - o.eta : o.warten * 1000) < VORAUS_MS)) {
+    abgelegen = { von, nach };
+    umkreis = WEIT_S;
+    plan = await plane(umkreis, { ...rest, directModes: '' }).catch(f => { if (!nah.length) throw f; return plan; });
+  }
+  // um: von wann die Angaben sind, soll: Ankunft bei der Suche
+  return { von, nach, gehen: tempo.gehen, um, umkreis, itineraries: plan.itineraries.map(it => ({ ...it, um, soll: ms(it.endTime) })) };
+}
+
+// Sieht nach, wie eine bekannte Verbindung gerade fährt, und schreibt es ihr an. false heißt, die App sollte neu suchen: Sie fällt aus, ein
+// Umstieg klappt nicht mehr, sie kommt viel später an als bei der Suche, ihr fehlen plötzlich die Live-Daten, oder Transitous findet sie nicht mehr.
+let stumm = 0, stummUm = 0; // wie viele Durchgänge hintereinander das Nachsehen gescheitert ist, und wann zuletzt
+async function siehNach({ gehen, umkreis }, it, jetzt) {
+  // Transitous nennt das Nachsehen noch einen Versuch. Geht es nicht, sucht die App eine Viertelstunde lang jedes Mal neu.
+  if (stumm > 3 && jetzt - stummUm < SUCHE_GILT_MS) return false;
+  const live = () => it.legs.find(l => l.mode !== 'WALK')?.realTime, vorher = live();
+  try {
+    const neu = await api('v6/refresh-itinerary', {
+      itineraryId: it.id, maxPreTransitTime: umkreis, maxPostTransitTime: umkreis, detailedLegs: false, ...tempoAngabe('pedestrianSpeed', gehen),
+    }, 8000);
+    if (!Array.isArray(neu?.legs)) throw unlesbar();
+    alsFahrt(neu); // scheitert an unbrauchbaren Abschnitten
+    const geplatzt = neu.legs.some((l, i) => i && ms(l.startTime) < ms(neu.legs[i - 1].endTime)); // Die zweite fährt ab, bevor die erste da ist.
+    if (it.um <= jetzt) Object.assign(it, neu, { id: it.id, um: jetzt, geplatzt }); // Haben sich zwei Antworten überholt, gilt die neuere.
+    stumm = 0;
+  } catch (f) {
+    if (ohneZweck(f)) throw f;
+    if (stummUm !== jetzt) stumm += 1;
+    stummUm = jetzt;
+    if (f.art === 'verbindung') throw f;
+    return false;
+  }
+  return Boolean(alsFahrt(it)) && ms(it.endTime) - it.soll < VIEL_SPAETER_MS && !(vorher && !live());
+}
+
+// Alles, was von jetzt an fährt: aus der letzten Suche, solange sie stimmt, sonst neu gesucht. bis: bis wann man in der Schule sein will, oder 0
+// Zur Suche kommt dazu: reicht (bis dahin kennt sie alle Abfahrten), puenktlich (war eine dabei, mit der man es bis dahin in die Schule
+// schafft?) und gezeigt (die Verbindung, die zuletzt zu sehen war).
+const suchen = new Map(); // je Ziel die letzte
+async function fahrplanAbJetzt(von, jetzt, ziel, tempo, mitRad, bis) {
+  let s = suchen.get(ziel.pos);
+  const hier = s && s.gehen === tempo.gehen && amSelbenOrt(s.von, von);
+  // Scheitert stimmtNoch() an etwas Unerwartetem, sucht die App lieber neu.
+  if (!hier || jetzt - s.um >= SUCHE_GILT_MS || !await stimmtNoch(s, jetzt, bis).catch(f => { if (f.art) throw f; return false; })) {
+    suchen.delete(ziel.pos); // Scheitert die neue Suche, gilt auch die alte nicht mehr.
+    const voraus = Math.max(VORAUS_MS, bis - jetzt <= SCHULE_NAH_MS ? bis - jetzt : 0);
+    // Sie beginnt ein paar Minuten vor jetzt. So kennt die App auch, was man laut Auskunft eben verpasst hat.
+    s = await sucheFahrten(von, jetzt - NOCH_DA_S * 1000, ziel, tempo, {
+      searchWindow: NOCH_DA_S + Math.ceil(voraus / 1000), directModes: mitRad ? 'WALK,BIKE' : 'WALK', maxDirectTime: 21600, // Fußweg und Rad kommen
+      fastestDirectFactor: 10, directFilter: false, ...(mitRad && tempoAngabe('cyclingSpeed', tempo.rad)), // gleich mit, verdrängen aber keine Verbindung.
+    });
+    suchen.set(ziel.pos, Object.assign(s, { reicht: jetzt + voraus, puenktlich: erreichbar(s, jetzt).some(o => o.eta <= bis) }));
+  }
+  s.gezeigt = erreichbar(s, jetzt)[0]?.it;
+  return s;
+}
+// Sieht auf einmal nach allem, was zu sehen ist: nach der besten Verbindung jedes Mal, nach dem am Rand alle fünf Minuten. Die zuletzt gezeigte
+// und die eben verpassten kommen auch dran, vielleicht haben sie Verspätung. Ist danach eine andere die beste, folgt eine zweite Runde.
+async function stimmtNoch(s, jetzt, bis) {
+  const gefragt = new Set(), vorhin = [s.gezeigt, ...ebenVerpasst(s, jetzt)].filter(Boolean), wennAlt = (o, ab) => (o && jetzt - o.it.um > ab ? [o.it] : []);
+  for (let i = 0; i < 3; i += 1) {
+    const beste = besteFahrt(s, jetzt), plan = s.reicht >= bis ? spaeteste(s, bis) : null, letzte = plan && losgehen(plan) >= jetzt ? plan : null;
+    const dran = new Set([...vorhin, ...wennAlt(beste, 0), ...wennAlt(beste?.naechste, NEBENBEI_MS), ...wennAlt(letzte, eilt(letzte, jetzt) ? 0 : NEBENBEI_MS)]);
+    const liste = [...dran].filter(it => !gefragt.has(it));
+    if (!liste.length) {
+      // Neu suchen ist besser, wenn die beste nicht sicher stimmt, fast alle verpasst sind oder es auf einmal keine mehr rechtzeitig schafft.
+      const da = erreichbar(s, jetzt);
+      return beste?.it.um >= jetzt && da.length > 1 && (!s.puenktlich || da.some(o => o.eta <= bis));
+    }
+    const gut = await Promise.all(liste.map(it => {
+      gefragt.add(it);
+      return siehNach(s, it, jetzt).catch(f => {
+        if (it !== beste?.it) return true; // Am Rand gilt bei einer Störung weiter, was bekannt ist.
+        if (ohneZweck(f)) throw f;
+        return false;
+      });
+    }));
+    if (!gut.every(Boolean)) return false;
+  }
+  return false;
+}
 
 const linie = f => {
   const name = f.routeShortName || f.displayName || '';
@@ -1527,60 +1637,79 @@ function kaputt(l) {
 // In Nürnberg sind es Busse und U-Bahnen, die als Straßenbahn gelten. Dort verrät der Betreiber, was wirklich fährt.
 const ART = { 'Bus Nürnberg': 'BUS', 'U-Bahn Nürnberg': 'SUBWAY' };
 const fahrzeugart = l => ART[l.agencyName] ?? (/^(Kölner VB|Stadtwerke Bonn)$/.test(l.agencyName) && /^\d\d?$/.test(l.routeShortName) ? 'TRAM' : l.mode);
-// hin: Fußweg zur Haltestelle in s, ab und eta in ms. Null, wenn die Verbindung ausfällt, kaputt ist oder nur aus Fußweg besteht
+// Fährt zwar, hält aber heute dort nicht, wo man ein- oder aussteigen will. Eine neue Suche lässt solche Halte von selbst aus.
+const laesstAus = l => l.mode !== 'WALK' && ([l.from, l.to].some(ort => ort?.cancelled) || l.from?.pickupType === 'NOT_ALLOWED' || l.to?.dropoffType === 'NOT_ALLOWED');
+// hin: Fußweg zur Haltestelle in s, ab und eta in ms, it: wie sie ankam. Null, wenn sie ausfällt, kaputt ist oder nur aus Fußweg besteht
 function alsFahrt(it) {
   const i = it.legs.findIndex(l => l.mode !== 'WALK');
-  if (i < 0 || it.legs.some(l => l.cancelled || kaputt(l))) return null;
+  if (i < 0 || it.geplatzt || it.legs.some(l => l.cancelled || kaputt(l) || laesstAus(l))) return null;
   const fahrten = it.legs.filter(l => l.mode !== 'WALK').map(l => ({ ...l, mode: fahrzeugart(l) }));
-  return { hin: it.legs.slice(0, i).reduce((a, l) => a + l.duration, 0), ab: ms(fahrten[0].startTime), eta: ms(it.endTime), fahrten };
+  return { it, hin: it.legs.slice(0, i).reduce((a, l) => a + l.duration, 0), ab: ms(fahrten[0].startTime), eta: ms(it.endTime), fahrten };
 }
 
-// frisch: der Fahrplan von jetzt an
-async function besteFahrt(frisch, jetzt) {
-  const plan = await frisch;
-  if (!Array.isArray(plan?.itineraries)) throw unlesbar();
-  const auswahl = plan.itineraries
-    .map(alsFahrt)
-    .map(o => o && { ...o, warten: (o.ab - jetzt) / 1000 - o.hin })
-    .filter(o => o && Number.isFinite(o.warten + o.eta) && o.warten >= (o.hin <= AN_HALTESTELLE_S ? 0 : WARTEZEIT_S))
-    .sort((a, b) => a.eta - b.eta || a.fahrten.length - b.fahrten.length || b.ab - a.ab);
-  const [beste] = auswahl;
+// warten: wie lange man an der Haltestelle steht, wenn man jetzt losgeht. So viel muss es sein, damit man sie sicher schafft:
+const sicher = o => (o.hin <= AN_HALTESTELLE_S ? 0 : WARTEZEIT_S);
+const mitWarten = (it, jetzt) => { const o = alsFahrt(it); return o && { ...o, warten: (o.ab - jetzt) / 1000 - o.hin }; };
+// Was man laut Auskunft in den letzten Minuten verpasst hat, höchstens drei. Vielleicht kommt es doch noch: Manche Verspätung wird erst spät gemeldet.
+const ebenVerpasst = ({ itineraries }, jetzt) => itineraries
+  .map(it => mitWarten(it, jetzt))
+  .filter(o => o && o.warten < sicher(o) && o.warten > -NOCH_DA_S)
+  .sort((a, b) => b.warten - a.warten).slice(0, 3).map(o => o.it);
+// Was man von jetzt an noch erreicht, die früheste Ankunft zuerst
+const erreichbar = ({ itineraries }, jetzt) => itineraries
+  .map(it => mitWarten(it, jetzt))
+  .filter(o => o && Number.isFinite(o.warten + o.eta) && o.warten >= sicher(o))
+  .sort((a, b) => a.eta - b.eta || a.fahrten.length - b.fahrten.length || b.ab - a.ab);
+function besteFahrt(s, jetzt) {
+  const auswahl = erreichbar(s, jetzt), [beste] = auswahl;
   if (!beste) return null;
   // Wer sie verpasst, steht an der Haltestelle. Eine andere zählt nur, wenn man sie von hier aus danach noch erreicht.
   const spaeter = auswahl.filter(o => o.ab > beste.ab && fahrtId(o.fahrten[0]) !== fahrtId(beste.fahrten[0]));
   const naechste = spaeter.find(o => o.fahrten[0].from.name === beste.fahrten[0].from.name)
     ?? spaeter.find(o => o.ab - o.hin * 1000 >= beste.ab);
   // Fehlen die Live-Daten bei allen nahen Abfahrten, ist wohl die Schnittstelle des Betriebs ausgefallen.
-  const nahe = plan.itineraries.map(it => it.legs.find(l => l.mode !== 'WALK')).filter(l => l && ms(l.startTime) - jetzt < 2700000);
+  const nahe = s.itineraries.map(it => it.legs.find(l => l.mode !== 'WALK')).filter(l => l && ms(l.startTime) >= jetzt && ms(l.startTime) - jetzt < 2700000).slice(0, 7);
   return { ...beste, naechste, ohneLive: nahe.length >= 3 && nahe.every(l => !l.realTime) };
 }
 
 const losgehen = ({ ab, hin }) => ab - (hin + WARTEZEIT_S) * 1000;
+const eilt = (fahrt, jetzt) => Boolean(fahrt) && losgehen(fahrt) >= jetzt && losgehen(fahrt) - jetzt < BALD_MS;
 
-const spaeteste = (plan, bis) => plan.itineraries.map(alsFahrt).filter(o => o?.eta <= bis)
+const spaeteste = ({ itineraries }, bis) => itineraries.map(alsFahrt).filter(o => o?.eta <= bis)
   .sort((a, b) => losgehen(b) - losgehen(a) || a.eta - b.eta || a.fahrten.length - b.fahrten.length)[0] ?? null;
-// Reicht der Fahrplan bis zu dieser Fahrt? Dann steht sie selbst darin oder eine, für die man nicht früher los muss.
-const reichtBis = (plan, fahrt) => plan.itineraries.some(it => {
-  const erste = it.legs.find(l => l.mode !== 'WALK'), [gemerkt] = fahrt.fahrten, o = alsFahrt(it);
-  return (erste && fahrtId(erste) === fahrtId(gemerkt) && erste.scheduledStartTime === gemerkt.scheduledStartTime) || (o && losgehen(o) >= losgehen(fahrt));
-});
-// Die letzte Verbindung, mit der man bis zu einem Zeitpunkt da ist. Sie gilt zehn Minuten lang. Verspätet sie sich in der Zeit oder
-// fällt aus, steht das in frisch, dem Fahrplan von jetzt an, den der Vergleich ohnehin abfragt. Das spart eine eigene Abfrage.
-// Reicht frisch nicht bis zu ihr, weil sie noch weit voraus liegt oder der Takt sehr dicht ist, gilt die gemerkte weiter.
+// Die letzte Verbindung, mit der man bis zu einem Zeitpunkt da ist. Beginnt die Schule bald, hat die Suche von jetzt an sie schon dabei.
+// Sonst sucht die App einmal danach und sieht alle zehn Minuten nach, ob sie noch stimmt, kurz vor dem Losgehen jedes Mal.
 // Gemerkt wird je Ziel und Zeitpunkt: So verdrängen sich der Vergleich für heute und die Erinnerungen für die nächsten Schultage nicht.
 const MERK_MS = 600000, gemerkt = new Map();
-async function spaetesteFahrt(von, bis, ziel, gehen, frisch) {
-  const schluessel = [ziel.pos, bis, gehen].join(), alt = gemerkt.get(schluessel);
-  if (alt && Date.now() - alt.um < MERK_MS && abstand(...punkt(alt.von), ...punkt(von)) < GLEICHER_ORT_M) {
-    const neu = alt.fahrt && await frisch?.catch(() => null);
-    return Array.isArray(neu?.itineraries) && reichtBis(neu, alt.fahrt) ? spaeteste(neu, bis) : alt.fahrt;
+async function spaetesteFahrt(von, jetzt, ziel, tempo, bis, abJetzt) {
+  const schluessel = [ziel.pos, bis, tempo.gehen].join(), frueher = gemerkt.get(schluessel), alt = frueher && amSelbenOrt(frueher.von, von) ? frueher : null;
+  const merke = s => {
+    const letzte = spaeteste(s, bis); // zuerst, denn an einer unbrauchbaren Antwort scheitert es, und die soll sich die App nicht merken
+    for (const [k, m] of gemerkt) if (m.bis < jetzt) gemerkt.delete(k); // Was vorbei ist, fliegt raus, so bleibt die Liste kurz.
+    gemerkt.set(schluessel, { ...s, bis });
+    return letzte;
+  };
+  try {
+    if (bis - jetzt <= SCHULE_NAH_MS) {
+      const nah = await abJetzt;
+      if (nah.reicht >= bis) return merke(nah);
+    }
+    for (let i = 0; alt && i < 3; i += 1) { // Kommt die letzte jetzt zu spät, rückt die davor nach. Auch nach ihr sieht die App erst nach.
+      const fahrt = spaeteste(alt, bis);
+      if (fahrt && losgehen(fahrt) < jetzt) return spaeteste(await abJetzt, bis); // Was danach noch reicht, steht schon in der Suche von jetzt an.
+      if (jetzt - (fahrt?.it ?? alt).um < (eilt(fahrt, jetzt) ? 1 : MERK_MS)) return fahrt;
+      const stimmt = fahrt && await siehNach(alt, fahrt.it, jetzt).catch(f => {
+        if (ohneZweck(f) || jetzt - fahrt.it.um < MERK_MS) throw f;
+        return false; // Vielleicht klappt nur das Nachsehen nicht.
+      });
+      if (!stimmt) break;
+    }
+    return merke(await sucheFahrten(von, bis, ziel, tempo, { arriveBy: true }));
+  } catch (f) {
+    const fahrt = alt && spaeteste(alt, bis);
+    if (fahrt && jetzt - fahrt.it.um < MERK_MS) return fahrt; // Bei einer Störung gilt noch, was eben stimmte.
+    throw f;
   }
-  const plan = await fahrplan(von, bis, ziel, gehen, { arriveBy: true });
-  if (!Array.isArray(plan?.itineraries)) throw unlesbar();
-  const fahrt = spaeteste(plan, bis), um = Date.now();
-  for (const [s, m] of gemerkt) if (um - m.um >= MERK_MS) gemerkt.delete(s); // Abgelaufenes fliegt raus, so bleibt die Liste kurz
-  gemerkt.set(schluessel, { von, um, fahrt });
-  return fahrt;
 }
 
 // Wann muss man spätestens los, um vor dem Schulbeginn da zu sein? Je Weg, der längste Schlaf zuerst. Was nicht mehr reicht, fehlt.
@@ -1690,15 +1819,22 @@ async function vergleiche({ latitude, longitude, accuracy }, ziel, stadt, { mitR
   }
   const jetzt = Date.now();
   const von = `${latitude.toFixed(5)},${longitude.toFixed(5)}`;
-  const frisch = fahrplan(von, jetzt, ziel, tempo.gehen);
+  const bis = beginn ? beginn.um - LUFT_MIN * 60000 : 0;
+  // Ist das Ziel so nah, fragt die App erst nur nach dem Fußweg. Wer schon da ist, braucht keine Verbindung.
+  const nah = abstand(latitude, longitude, ...punkt(ziel.pos)) < SCHON_DA_M && !(accuracy > 200);
+  const schonDa = nah && (await versuche(direktweg(von, ziel.pos, 'WALK', tempo.gehen)))[0]?.m < SCHON_DA_M;
+  const abJetzt = schonDa ? Promise.resolve({ itineraries: [], reicht: bis }) : fahrplanAbJetzt(von, jetzt, ziel, tempo, mitRad, bis);
+  // Scheitert die Suche oder dauert sie lange, fragt die App nach Fußweg und Rad einzeln. Dann fehlen nur Bus und Bahn.
+  const gescheitert = Promise.race([abJetzt.then(() => null, f => f), new Promise(ok => setTimeout(ok, 8000))]);
+  const direkt = (modus, schnell) => gescheitert.then(f => direktweg(von, ziel.pos, modus, schnell, undefined, f));
   const [[fahrt, fehler], [fuss, fussFehler], [rad, radFehler], lage, ort, [leih, leihFehler], [planFahrt, planFehler]] = await Promise.all([
-    versuche(besteFahrt(frisch, jetzt)),
-    versuche(direktweg(von, ziel.pos, 'WALK', tempo.gehen)),
-    versuche(mitRad ? direktweg(von, ziel.pos, 'BIKE', tempo.rad) : null),
+    versuche(abJetzt.then(s => besteFahrt(s, jetzt))),
+    versuche(direkt('WALK', tempo.gehen)),
+    versuche(mitRad && !schonDa ? direkt('BIKE', tempo.rad) : null),
     wetter(latitude, longitude),
     ortsname(latitude, longitude, accuracy),
-    versuche(leihrad ? leihweg(von, ziel.pos, stadt.leihrad, tempo) : null),
-    versuche(beginn ? spaetesteFahrt(von, beginn.um - LUFT_MIN * 60000, ziel, tempo.gehen, frisch) : null),
+    versuche(leihrad && !schonDa ? leihweg(von, ziel.pos, stadt.leihrad, tempo) : null),
+    versuche(beginn && !schonDa ? spaetesteFahrt(von, jetzt, ziel, tempo, bis, abJetzt) : null),
   ]);
   if (!fahrt && !fuss && !rad) {
     throw fehler ?? fussFehler ?? new Error(ziel.schule ? 'Für diese Schule konnten keine Verbindungen geladen werden.' : 'Von hier habe ich keinen Weg zum Ziel gefunden.');
