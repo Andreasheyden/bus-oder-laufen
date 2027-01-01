@@ -6,6 +6,7 @@ import { stadtMit, vergleiche } from '../ios-app/src/logik.js';
 
 const SEITE = process.env.SEITE ?? 'https://www.busoderlaufen.de';
 const PAUSE_MS = Number(process.env.PAUSE_MS ?? 60000);
+const KENNUNG = 'bus-oder-laufen-pruefung/1.0 (+https://www.busoderlaufen.de/impressum.html)'; // Transitous verlangt Name, Version und Kontakt
 const RUHE_MS = 6 * 3600000; // dieselbe Störung meldet der Alarm höchstens alle sechs Stunden
 
 async function hole(adresse, kopf = {}) {
@@ -27,6 +28,19 @@ async function dienste() {
     probleme['Fahrplan fällt aus (Transitous)'] = f.message;
   }
   return probleme;
+}
+
+// Die Website sucht nur einmal (v6/plan) und sieht danach nach, ob die Verbindung noch stimmt. Transitous nennt dieses Nachsehen noch einen
+// Versuch. Fällt es weg, sucht die Website von selbst wieder jedes Mal neu. Das merkt dann niemand, außer Transitous an der vielen Arbeit.
+async function nachsehen() {
+  const api = async (pfad, angaben) => (await hole(`https://api.transitous.org/api/v6/${pfad}?${new URLSearchParams(angaben)}`, { 'User-Agent': KENNUNG })).json();
+  try {
+    const plan = await api('plan', { fromPlace: '50.9364,6.948', toPlace: '50.9502,6.9589', directModes: '', detailedLegs: false });
+    const neu = await api('refresh-itinerary', { itineraryId: plan.itineraries[0].id, detailedLegs: false });
+    return neu.legs.length ? {} : { 'Nachsehen fällt aus (Transitous)': 'Antwort ohne Abschnitte' };
+  } catch (f) {
+    return { 'Nachsehen fällt aus (Transitous)': f.message };
+  }
 }
 
 async function website() {
@@ -67,7 +81,7 @@ async function gemeldet() {
 let probleme;
 for (let versuch = 1; versuch <= 3; versuch++) {
   if (versuch > 1) await warte(PAUSE_MS);
-  probleme = Object.assign({}, ...await Promise.all([website(), dienste(), zaehler()]));
+  probleme = Object.assign({}, ...await Promise.all([website(), dienste(), nachsehen(), zaehler()]));
   if (!Object.keys(probleme).length) break;
 }
 if (process.env.PROBEALARM === 'true') probleme.Probealarm = 'Alles in Ordnung, das ist nur ein Test.';
