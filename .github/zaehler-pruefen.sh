@@ -58,7 +58,7 @@ erwarte "falsches Passwort" "$(frage -c "$kekse" -d 'passwort=falsch' "$zahlen")
 erwarte "Unsinn statt eines Passworts" "$(frage -d 'passwort[]=x' "$zahlen") $(frage -b 'zugang=x' "$zahlen") $(frage -b 'zugang[]=x' "$zahlen") $(frage -b 'zugang=9999999999.abc' "$zahlen")" '403 403 403 403'
 erwarte "richtiges Passwort führt zurück auf dieselbe Seite" "$(curl -s -o /dev/null -D "$ordner/kopf" -w '%{http_code} %{redirect_url}' -c "$kekse" --data-urlencode "passwort=$wort" "$start/variablen/")" "303 $start/variablen/"
 erwarte "das Cookie ist geschützt" "$(grep -ci '^set-cookie: zugang=.*path=/; secure; httponly; samesite=lax' "$ordner/kopf")" 1
-erwarte "angemeldet auf beiden Seiten" "$(frage -b "$kekse" "$start/variablen/") $(steht 'type="range"') $(frage -b "$kekse" "$zahlen") $(steht '<table')" '200 2 200 2'
+erwarte "angemeldet auf beiden Seiten" "$(frage -b "$kekse" "$start/variablen/") $(steht 'type="range"') $(frage -b "$kekse" "$zahlen") $(steht '<table')" '200 2 200 3'
 siegel() { php -r "\$_SERVER['SCRIPT_FILENAME'] = ''; require '$ordner/tuer.php'; echo '$1.' . siegel('$1', passwortHash());"; }
 erwarte "eine abgelaufene Anmeldung gilt nicht mehr" "$(frage -b "zugang=$(siegel $(($(date +%s) + 60)))" "$zahlen") $(frage -b "zugang=$(siegel $(($(date +%s) - 60)))" "$zahlen")" '200 403'
 mkdir "$ordner/dev" && cp -R "$ordner/tuer.php" "$ordner/zahlen.php" "$ordner/variablen" "$ordner/dev"
@@ -105,7 +105,7 @@ erwarte "Seite zeigt Köln je Stadt" "$(grep -c '<th scope="row">Köln</th><td>0
 tage=$ordner/zahlen-daten/tage.json
 cp "$tage" "$ordner/tage"
 echo '{"2025-11-30":{"aufruf":2},"2025-12-01":{"aufruf":1200,"vergleich":20,"route":600,"live":1,"live_koeln":1,"abruf_transitous":40},"2025-12-24":{"aufruf":5,"abruf_openmeteo":1},"2026-01-01":{"aufruf":7}}' > "$tage"
-waehle() { curl -fsS -b "$kekse" -o "$ordner/antwort" "$zahlen?$1"; }
+waehle() { curl -gfsS -b "$kekse" -o "$ordner/antwort" "$zahlen?$1"; }
 waehle 'jahr=2025&monat=12'
 erwarte "ein Monat zeigt seine 31 Tage, 2 davon mit Abrufen" "$(steht '<th scope="row">.. [0-9.]*</th>') $(steht '<dd>1.205</dd>') $(steht '<td class="auffaellig">600</td>')" '33 1 1'
 erwarte "je Stadt zählt nur dieser Monat" "$(steht '<th scope="row">Köln</th><td>0</td><td class="auffaellig">1</td></tr>')" 1
