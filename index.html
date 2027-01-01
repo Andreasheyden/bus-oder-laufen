@@ -979,12 +979,16 @@ const UMKREIS_M = 60000; // weiter weg ergibt ein Vergleich mit dem Fußweg kein
 const ausfall = (art, text) => Object.assign(new Error(text), { art });
 const unlesbar = () => ausfall('daten', 'Die Fahrplanauskunft liefert gerade fehlerhafte Daten.');
 
-// Wie viele Wege seit dem letzten Nachsehen abgefragt wurden. Transitous bittet ab 720 am Tag um Absprache (transitous.org/api).
-let routen = 0;
-function neueRouten() {
-  const anzahl = routen;
-  routen = 0;
-  return anzahl;
+// Wie oft fremde Dienste seit dem letzten Nachsehen abgefragt wurden. Wege bei Transitous zählen zusätzlich als „route“,
+// denn ab 720 Wegen am Tag bittet Transitous um Absprache (transitous.org/api).
+let abrufe = {};
+function merkeAbruf(was) {
+  abrufe[was] = (abrufe[was] ?? 0) + 1;
+}
+function neueAbrufe() {
+  const bisher = abrufe;
+  abrufe = {};
+  return bisher;
 }
 
 // Transitous bremst ab etwa sechs gleichzeitigen Abfragen mit Fehler 429, deshalb laufen höchstens vier auf einmal.
@@ -998,7 +1002,8 @@ async function api(pfad, parameter) {
   }
 }
 async function frage(pfad, parameter) {
-  if (pfad === 'v5/plan') routen += 1;
+  merkeAbruf('abruf_transitous');
+  if (pfad === 'v5/plan') merkeAbruf('route');
   const query = Object.entries(parameter)
     .map(([k, v]) => `${k}=${encodeURIComponent(v)}`)
     .join('&');
@@ -1157,6 +1162,7 @@ const EISREGEN = [56, 57, 66, 67];
 async function wetter(latitude, longitude) {
   const abbruch = new AbortController();
   const timer = setTimeout(() => abbruch.abort(), 5000);
+  merkeAbruf('abruf_openmeteo');
   try {
     // Auf etwa 1 km gerundet, genauer muss der Wetterdienst den Standort nicht kennen.
     const antwort = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${latitude.toFixed(2)}&longitude=${longitude.toFixed(2)}`
@@ -1376,6 +1382,7 @@ async function leihliste(liste, teil, giltMs) {
   if (alt && Date.now() - alt.um < giltMs) return alt.daten;
   const abbruch = new AbortController();
   const timer = setTimeout(() => abbruch.abort(), 8000);
+  merkeAbruf(adresse.startsWith(NEXTBIKE) ? 'abruf_nextbike' : 'abruf_mobidata');
   try {
     const antwort = await fetch(adresse, { signal: abbruch.signal });
     if (!antwort.ok) throw new Error(`Fehler ${antwort.status}`);
@@ -1820,6 +1827,10 @@ function sendeSummen() {
   if (Object.keys(summen).length) navigator.sendBeacon?.(ZAEHLER, new URLSearchParams(summen));
   summen = {};
 }
+// Die Adresssuche läuft außerhalb eines Vergleichs, ihre Abrufe kommen deshalb erst beim nächsten Mal mit.
+function zaehleAbrufe() {
+  for (const [was, anzahl] of Object.entries(neueAbrufe())) zaehle(was, anzahl);
+}
 
 // ---- Stadt, Ziele und Einstellungen ----
 let stadt = stadtMit(lade('stadt'));
@@ -1874,7 +1885,7 @@ async function rechne(position, wohin) {
     if (neu.wetterFehlt) zaehle('wetter');
     return neu;
   } finally {
-    zaehle('route', neueRouten());
+    zaehleAbrufe();
   }
 }
 function standort() {
@@ -2712,7 +2723,7 @@ function ticken() {
 setInterval(ticken, 1000);
 let verlassen = Date.now();
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { verlassen = Date.now(); sendeSummen(); return; }
+  if (document.hidden) { verlassen = Date.now(); zaehleAbrufe(); sendeSummen(); return; }
   if (Date.now() - verlassen > PAUSE_MS) zaehle('aufruf'); // nach langer Pause ist es ein neuer Besuch
   runden = 0;
   if (Date.now() - letzterVersuch > 15000 && phase === 'pd') auffrischen();
