@@ -2127,6 +2127,19 @@ function einstellungszeile() {
 }
 const WARTELISTE = () => h`<div class="kasten" aria-hidden="true">${[116, 92, 72].slice(0, RENNER().length).map(b => h`<div class="leer"><i></i><i style="--b:${b}px"></i><i></i></div>`)}</div>`;
 
+// Linien, die fahren, in den Fahrplandaten aber gerade fehlen: Im bundesweiten Datensatz (DELFI) hat die Bahn 1 in Köln vom 1. bis zum 30.1.2027
+// keine Fahrten, die 18 auch nicht in Bonn. bis: Von diesem Tag an sind sie wieder drin (Stand 1.1.2027) und der Hinweis ist von selbst weg.
+// Kommen sie früher zurück, den Eintrag löschen.
+const LUECKEN = { koeln: { linien: ['1', '18'], bis: '2027-01-31' }, bonn: { linien: ['18'], bis: '2027-01-31' } };
+// Nennt die Auskunft eine der Linien wieder, fehlt sie nicht mehr. Die 18 fährt auch in Bonn, deshalb führt der Link immer zur KVB.
+function luecke(e) {
+  const l = LUECKEN[stadt.id];
+  if (!l || Date.now() >= Date.parse(l.bis)) return null;
+  const auskunft = JSON.stringify(e), fehlt = l.linien.filter(n => !new RegExp(`Bahn\\s${n}(?!\\d)`).test(auskunft)), eine = fehlt.length === 1;
+  return fehlt.length ? tipp('aus', `Bahn ${fehlt.join(' und ')} ${eine ? 'fehlt' : 'fehlen'} gerade`, `Sie ${eine ? 'fährt' : 'fahren'}, aber uns fehlt dafür der Fahrplan`, 'gelb',
+    h`<a href="https://auskunft.kvb.koeln/" target="_blank" rel="noopener noreferrer">Bei der KVB nachsehen</a>`) : null;
+}
+
 function hinweise(e) {
   const teile = [], k = empfehlung(e), plan = planMorgen(), s = k && zurSchule(k.ankunft);
   if (stoerung && !(plan && stoerung.art === 'echtzeit')) {
@@ -2135,6 +2148,8 @@ function hinweise(e) {
   }
   if (panne) teile.push(panne.weit ? tipp('nadel', 'Bist du in einer anderen Stadt?', 'Dann wähle sie aus') : meldung(panne.message, panne.ort ? 'nadelaus' : 'warnung'));
   if (!e || e.veraltet || e.da) return teile;
+  const ohneLinien = (!stoerung || stoerung.art === 'echtzeit') && !plan?.fehler && luecke(e); // fehlt der ganze Fahrplan, steht das schon da
+  if (ohneLinien) teile.push(ohneLinien);
   if (plan) return plan.fehler ? [...teile, tipp('aus', 'Ohne Bus und Bahn', 'Für morgen ließen sie sich gerade nicht abfragen', 'gelb')] : teile;
   if (s?.art === 'spaet') teile.push(tipp('warnung', s.titel, s.text, 'rot'));
   const w = (k ?? e.karten[0]).wetter?.tipp;
