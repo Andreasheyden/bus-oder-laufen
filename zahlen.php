@@ -1,6 +1,7 @@
 <?php
 // Zählt die Nutzung der Web-App als Tagessummen, ohne IP-Adresse, Kennung, Standort oder Ziel.
 //   POST  aufruf=1&vergleich=1&route=3   zählt mit, nur von der eigenen Seite
+//         abruf_transitous=4             Abrufe bei fremden Diensten, je Dienst
 //         fahrplan=1&fahrplan_koeln=1    Ausfälle beim Verkehr zusätzlich je Stadt, die in der App gewählt ist
 //   GET   zeigt die letzten 30 Tage, aber nur mit Passwort (tuer.php)
 //         ?json  sagt .github/pruefen.mjs ohne Passwort, ob heute etwas auffällt, ohne die Zahlen zu nennen
@@ -14,6 +15,8 @@ const WERTE = ['aufruf', 'vergleich', 'route', ...AUSFAELLE];
 const VERKEHR = ['fahrplan', 'live'];
 const STAEDTE = ['berlin' => 'Berlin', 'bonn' => 'Bonn', 'frankfurt' => 'Frankfurt', 'koeln' => 'Köln', 'muenchen' => 'München', 'nuernberg' => 'Nürnberg', 'stuttgart' => 'Stuttgart'];
 const STAEDTE_SEIT = '22.12.2026';
+// Abrufe bei fremden Diensten kommen als abruf_transitous und so weiter. Neue Dienste hier und in index.html eintragen.
+const DIENSTE = ['transitous' => 'Transitous', 'openmeteo' => 'Open-Meteo', 'nextbike' => 'nextbike', 'mobidata' => 'MobiData BW'];
 const ZEITRAEUME = ['heute' => 1, '7 Tage' => 7, '30 Tage' => 30];
 const HOECHSTENS = 100;   // je Wert und Meldung, damit eine einzelne Meldung die Zahlen nicht sprengt
 const TAGE = 400;         // so lange bleiben die Summen gespeichert, steht auch in der Datenschutzerklärung
@@ -44,6 +47,12 @@ function jeStadt(): array
         }
     }
     return $schluessel;
+}
+
+// Alle Schlüssel für Abrufe je Dienst: abruf_transitous bis abruf_mobidata
+function jeDienst(): array
+{
+    return array_map(fn($dienst) => "abruf_$dienst", array_keys(DIENSTE));
 }
 
 function zaehle(array $werte): void
@@ -127,7 +136,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_POST['passwort'])) {
         exit;
     }
     $werte = [];
-    foreach ([...WERTE, ...jeStadt()] as $was) {
+    foreach ([...WERTE, ...jeDienst(), ...jeStadt()] as $was) {
         $anzahl = filter_var($_POST[$was] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         if ($anzahl) {
             $werte[$was] = min($anzahl, HOECHSTENS);
@@ -158,6 +167,7 @@ tuer();
 
 $erster = $tage ? min(array_keys($tage)) : date('Y-m-d');
 $zeilen = '';
+$abrufZeilen = '';
 $staedte = []; // je Schlüssel aus jeStadt() und Zeitraum
 $summen = ['Aufrufe heute' => 0, 'in 7 Tagen' => 0, 'in 30 Tagen' => 0];
 for ($i = 0; $i < 30; $i++) {
@@ -178,13 +188,18 @@ for ($i = 0; $i < 30; $i++) {
     $summen['in 30 Tagen'] += $aufrufe;
     $summen['in 7 Tagen'] += $i < 7 ? $aufrufe : 0;
     $summen['Aufrufe heute'] += $i === 0 ? $aufrufe : 0;
-    $zeilen .= '<tr><th scope="row">' . ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][(int) date('w', $zeit)] . date(' d.m.', $zeit) . '</th>';
+    $kopf = '<tr><th scope="row">' . ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][(int) date('w', $zeit)] . date(' d.m.', $zeit) . '</th>';
+    $zeilen .= $kopf;
     foreach (WERTE as $was) {
         $wert = $werte[$was] ?? 0;
         $auffaellig = $was === 'route' ? $wert >= VIELE_ROUTEN : $wert && in_array($was, AUSFAELLE, true);
         $zeilen .= '<td' . ($auffaellig ? ' class="auffaellig"' : '') . ">$wert</td>";
     }
     $zeilen .= "</tr>\n";
+    $abrufe = array_map(fn($was) => $werte[$was] ?? 0, jeDienst());
+    if (array_sum($abrufe)) { // Tage vor der Zählung fehlen, statt als 0 dazustehen
+        $abrufZeilen .= $kopf . '<td>' . implode('</td><td>', [...$abrufe, array_sum($abrufe)]) . "</td></tr>\n";
+    }
 }
 $stadtZeilen = '';
 foreach (STAEDTE as $stadt => $name) {
@@ -226,6 +241,7 @@ foreach (STAEDTE as $stadt => $name) {
   th:first-child { padding-left:10px; text-align:left; } td:last-child, thead th:last-child { padding-right:10px; }
   thead th { padding-block:0; border:0; color:var(--navy); font-size:11px; vertical-align:bottom; }
   thead tr:first-child th { padding-top:8px; } thead tr:last-child th { padding-top:3px; padding-left:2px; text-align:right; }
+  thead tr:only-child th { padding-top:8px; } thead tr:only-child th:first-child { padding-left:10px; text-align:left; }
   thead th[colspan] { padding-left:10px; text-align:center; }
   thead th[colspan] span { display:block; padding-bottom:2px; border-bottom:1px solid var(--linie); }
   tbody th { font-weight:normal; }
@@ -252,6 +268,15 @@ foreach (STAEDTE as $stadt => $name) {
 <?= $zeilen ?>
 </tbody>
 </table></div>
+<h2>Abrufe bei fremden Diensten</h2>
+<div class="breit"><table>
+<thead>
+<tr><th scope="col">Tag</th><?php foreach (DIENSTE as $name) { ?><th scope="col"><?= str_replace(['-', ' '], ['-<br>', '<br>'], $name) ?></th><?php } ?><th scope="col">Zusammen</th></tr>
+</thead>
+<tbody>
+<?= $abrufZeilen ?: '<tr><th scope="row" colspan="' . (count(DIENSTE) + 2) . '">Noch keine gezählt</th></tr>' ?>
+</tbody>
+</table></div>
 <h2>Ausfälle Verkehr nach Stadt</h2>
 <div class="breit"><table>
 <thead>
@@ -264,6 +289,7 @@ foreach (STAEDTE as $stadt => $name) {
 </table></div>
 <p><b>Aufrufe:</b> So oft wurde die Web-App geöffnet oder nach einer halben Stunde Pause wieder hervorgeholt. Wie viele verschiedene Menschen das sind, wird nicht erfasst.</p>
 <p><b>Vergleiche und Routen:</b> Eine offene App rechnet etwa alle zwei Minuten neu. Beim Öffnen fragt sie dafür bis zu sechs Routen bei Transitous ab, danach meist nur eine. Ab 720 am Tag bittet Transitous um Absprache.</p>
+<p><b>Abrufe bei fremden Diensten:</b> So oft hat die Web-App dort Daten geholt, gezählt seit Januar 2027. Transitous liefert die Routen, die Adresssuche und den Straßennamen zum Standort, Open-Meteo das Wetter. Freie Leihräder kommen von nextbike, in Frankfurt von MobiData BW. Open-Meteo ist bis 10.000 Abrufe am Tag kostenlos.</p>
 <p><b>Ausfälle:</b> Bei „Fahrplan“ war die Fahrplanauskunft Transitous nicht erreichbar, meldete einen Fehler oder lieferte fehlerhafte Daten. Bei „Live“ kamen zwar Abfahrten, aber keine der nächsten hatte Live-Daten. Beides sind Ausfälle beim Verkehr. Bei „Wetter“ antwortete Open-Meteo nicht. Hatte das Gerät selbst kein Internet, zählt das nicht. Ab <?= ALARM_AB ?> Ausfällen einer Art in einer Stunde verschickt die Website eine Mail an den Betreiber.</p>
 <p><b>Nach Stadt:</b> Gezählt wird die Stadt, die in der App gewählt ist, seit dem <?= STAEDTE_SEIT ?>. Ältere Ausfälle stehen nur oben in den Tagessummen.</p>
 <p>Die iPhone-App zählt hier nicht mit. Ihre Zahlen stehen in App Store Connect unter „Analytics“.</p>

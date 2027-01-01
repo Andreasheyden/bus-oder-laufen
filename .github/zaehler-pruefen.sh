@@ -88,9 +88,17 @@ erwarte "gleichzeitige Meldungen gehen nicht verloren" "$(heute)" '{"aufruf":61,
 melde 'fahrplan=2&fahrplan_muenchen=2&live=1&live_koeln=1' > /dev/null
 melde 'fahrplan_paris=5&live_=1&live_koeln=abc' > /dev/null
 erwarte "Ausfälle je Stadt kommen an, unbekannte Städte nicht" "$(heute)" '{"aufruf":61,"vergleich":1,"route":103,"fahrplan":62,"live":1,"fahrplan_muenchen":2,"live_koeln":1}'
+erwarte "ohne Abrufe bleibt die Tabelle leer" "$(curl -fsS -b "$kekse" "$zahlen" | grep -c 'Noch keine gezählt')" 1
+melde 'route=5&abruf_transitous=7&abruf_openmeteo=2' > /dev/null
+melde 'abruf_nextbike=3&abruf_mobidata=1&abruf_paris=9&abruf_=4&abruf_transitous[]=2' > /dev/null
+erwarte "Abrufe je Dienst kommen an, unbekannte Dienste nicht" "$(heute)" '{"aufruf":61,"vergleich":1,"route":108,"fahrplan":62,"live":1,"fahrplan_muenchen":2,"live_koeln":1,"abruf_transitous":7,"abruf_openmeteo":2,"abruf_nextbike":3,"abruf_mobidata":1}'
+# Ein Tag von früher, an dem Abrufe noch nicht gezählt wurden
+jq -c --arg tag "$(TZ=Europe/Berlin date -d yesterday +%F)" '{($tag): {"aufruf": 5, "route": 9}} + .' "$ordner/zahlen-daten/tage.json" > "$ordner/tage" && cp "$ordner/tage" "$ordner/zahlen-daten/tage.json"
 erwarte "die Prüfung erfährt ohne Passwort nur, ob etwas auffällt" "$(curl -fsS "$zahlen?json")" "{\"heute\":\"$tag\",\"vieleAusfaelle\":true,\"vieleRouten\":false}"
 seite=$(curl -fsS -b "$kekse" "$zahlen")
 erwarte "Seite zeigt die Zahlen" "$(grep -c '<td>61</td>' <<< "$seite")" 1
+erwarte "Seite zeigt die Abrufe je Dienst und zusammen" "$(grep -c '</th><td>7</td><td>2</td><td>3</td><td>1</td><td>13</td></tr>' <<< "$seite")" 1
+erwarte "Tage vor der Zählung stehen dort nicht als 0" "$(grep -c '<th scope="row">.. [0-9.]*</th>' <<< "$seite")" 3
 erwarte "Seite zeigt München je Stadt" "$(grep -c '<th scope="row">München</th><td class="auffaellig">2</td><td class="auffaellig">2</td><td class="auffaellig">2</td><td>0</td><td>0</td><td>0</td></tr>' <<< "$seite")" 1
 erwarte "Seite zeigt Köln je Stadt" "$(grep -c '<th scope="row">Köln</th><td>0</td><td>0</td><td>0</td><td class="auffaellig">1</td><td class="auffaellig">1</td><td class="auffaellig">1</td></tr>' <<< "$seite")" 1
 meldungen=$({ echo "$seite"; cat "$ordner/protokoll"; } | grep -c -i 'warning\|notice\|deprecated\|fatal' || true)
