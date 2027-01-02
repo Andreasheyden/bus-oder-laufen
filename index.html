@@ -1494,17 +1494,18 @@ const NAH_S = 1200, WEIT_S = 1800; // So lange darf man zur Haltestelle laufen, 
 // zeit: ab wann man losgehen kann, mit arriveBy: bis wann man da sein will
 // tempo.gehen: eigenes Tempo zu Fuß oder leer. Es gilt auch für die Wege zu und von den Haltestellen.
 let abgelegen = null; // wo in der Nähe nichts Passendes fuhr: { von, nach }
+const ABGELEGEN_M = 1000; // So weit ringsum sucht die App gleich im weiteren Umkreis. Sonst wären es unterwegs jedes Mal zwei Suchen.
 async function sucheFahrten(von, zeit, ziel, tempo, rest) {
   const um = Date.now(), nach = ziel.pos;
-  const plane = async (umkreis, mehr) => {
+  const plane = async (umkreis, mehr, frist) => {
     const plan = await api('v6/plan', {
       fromPlace: von, toPlace: nach, time: new Date(zeit).toISOString(), transitModes: VERKEHRSMITTEL, directModes: '', numItineraries: 6,
       maxPreTransitTime: umkreis, maxPostTransitTime: umkreis, detailedLegs: false, ...tempoAngabe('pedestrianSpeed', tempo.gehen), ...mehr,
-    });
+    }, frist);
     if (!Array.isArray(plan?.itineraries)) throw unlesbar();
     return plan;
   };
-  let umkreis = abgelegen?.nach === nach && amSelbenOrt(abgelegen.von, von) ? WEIT_S : NAH_S;
+  let umkreis = abgelegen?.nach === nach && abstand(...punkt(abgelegen.von), ...punkt(von)) < ABGELEGEN_M ? WEIT_S : NAH_S;
   let plan = await plane(umkreis, rest);
   for (const modus of rest.directModes?.split(',') ?? []) {
     const treffer = plan.direct?.find(d => d.legs.some(l => l.mode === 'BIKE') === (modus === 'BIKE'));
@@ -1516,7 +1517,8 @@ async function sucheFahrten(von, zeit, ziel, tempo, rest) {
   if (umkreis < WEIT_S && !nah.some(o => (rest.arriveBy ? zeit - o.eta : o.warten * 1000) < VORAUS_MS)) {
     abgelegen = { von, nach };
     umkreis = WEIT_S;
-    plan = await plane(umkreis, { ...rest, directModes: '' }).catch(f => { if (!nah.length) throw f; return plan; });
+    // Gibt es schon etwas zu zeigen, wartet die App darauf nur kurz.
+    plan = await plane(umkreis, { ...rest, directModes: '' }, nah.length ? 8000 : undefined).catch(f => { if (!nah.length) throw f; return plan; });
   }
   // um: von wann die Angaben sind, soll: Ankunft bei der Suche
   return { von, nach, gehen: tempo.gehen, um, umkreis, itineraries: plan.itineraries.map(it => ({ ...it, um, soll: ms(it.endTime) })) };
