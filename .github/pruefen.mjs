@@ -34,12 +34,16 @@ async function dienste() {
 // Versuch. Fällt es weg, sucht die Website von selbst wieder jedes Mal neu. Das merkt dann niemand, außer Transitous an der vielen Arbeit.
 async function nachsehen() {
   const api = async (pfad, angaben) => (await hole(`https://api.transitous.org/api/v6/${pfad}?${new URLSearchParams(angaben)}`, { 'User-Agent': KENNUNG })).json();
+  let was = 'Suche der Website fällt aus (Transitous)';
   try {
-    const plan = await api('plan', { fromPlace: '50.9364,6.948', toPlace: '50.9502,6.9589', directModes: '', detailedLegs: false });
-    const neu = await api('refresh-itinerary', { itineraryId: plan.itineraries[0].id, detailedLegs: false });
-    return neu.legs.length ? {} : { 'Nachsehen fällt aus (Transitous)': 'Antwort ohne Abschnitte' };
+    const { itineraries: [erste] } = await api('plan', { fromPlace: '50.9364,6.948', toPlace: '50.9502,6.9589', directModes: '', detailedLegs: false });
+    if (!erste) throw new Error('Keine Verbindung gefunden');
+    was = 'Nachsehen fällt aus (Transitous)';
+    const neu = await api('refresh-itinerary', { itineraryId: erste.id, detailedLegs: false });
+    if (!neu.legs.length) throw new Error('Antwort ohne Abschnitte');
+    return {};
   } catch (f) {
-    return { 'Nachsehen fällt aus (Transitous)': f.message };
+    return { [was]: f.message };
   }
 }
 
